@@ -489,3 +489,113 @@
 .login-film-grain {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.032'/%3E%3C/svg%3E");
 }
+
+/* Animated Walk-in Student Character Keyframes */
+@keyframes student-walk-enter {
+  0% {
+    transform: translate3d(-340px, 0, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes student-step-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4.5px);
+  }
+}
+
+@keyframes student-idle-breathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes student-stride-a {
+  0% {
+    transform: rotate(-22deg);
+  }
+  100% {
+    transform: rotate(22deg);
+  }
+}
+
+@keyframes student-stride-b {
+  0% {
+    transform: rotate(22deg);
+  }
+  100% {
+    transform: rotate(-22deg);
+  }
+}
+
+@keyframes student-wave-arm {
+  0%,
+  100% {
+    transform: rotate(-132deg);
+  }
+  50% {
+    transform: rotate(-98deg);
+  }
+}
+
+@keyframes student-eye-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+
+.animate-student-enter {
+  animation: student-walk-enter 2.45s cubic-bezier(0.22, 0.88, 0.36, 1) forwards;
+}
+
+.animate-student-bob {
+  animation: student-step-bob 0.42s ease-in-out infinite;
+}
+
+.animate-student-breathe {
+  animation: student-idle-breathe 3.2s ease-in-out infinite;
+}
+
+.animate-student-leg-a {
+  animation: student-stride-a 0.42s ease-in-out infinite alternate;
+}
+
+.animate-student-leg-b {
+  animation: student-stride-b 0.42s ease-in-out infinite alternate;
+}
+
+.animate-student-arm-a {
+  animation: student-stride-b 0.42s ease-in-out infinite alternate;
+}
+
+.animate-student-arm-b {
+  animation: student-stride-a 0.42s ease-in-out infinite alternate;
+}
+
+.animate-student-wave {
+  animation: student-wave-arm 0.5s ease-in-out infinite;
+}
+
+.animate-student-blink {
+  animation: student-eye-blink 4.2s ease-in-out infinite;
+}

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import AmbientCanvas from "../components/auth/AmbientCanvas";
+import AnimatedStudentWalker from "../components/auth/AnimatedStudentWalker";
 import { demoCredentialsList } from "../api/mockData";
 import { useAuth } from "../context/useAuth";
 import { homeByRole } from "../utils/apaar";
@@ -58,6 +59,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -297,18 +299,25 @@ export default function Login() {
 
           {/* Right Frosted Glass Login Card Column */}
           <section
-            className="flex justify-center lg:col-span-6 lg:justify-end"
+            className="mt-14 flex justify-center lg:col-span-6 lg:mt-0 lg:justify-end"
             style={{ perspective: "1100px" }}
           >
-            <div
-              ref={cardRef}
-              onPointerMove={handleCardPointerMove}
-              onPointerLeave={handleCardPointerLeave}
-              style={{
-                transform: `rotateX(${cardTilt.rx.toFixed(2)}deg) rotateY(${cardTilt.ry.toFixed(2)}deg)`,
-              }}
-              className="login-glass-card animate-card-enter pointer-events-auto relative w-full max-w-[376px] overflow-hidden rounded-[24px] p-5 sm:p-7"
-            >
+            <div className="relative w-full max-w-[376px]">
+              <AnimatedStudentWalker
+                isPrivacyMode={passwordFocused && !showPassword}
+                isSubmitting={submitting}
+                activeRole={currentRole.id}
+              />
+
+              <div
+                ref={cardRef}
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={handleCardPointerLeave}
+                style={{
+                  transform: `rotateX(${cardTilt.rx.toFixed(2)}deg) rotateY(${cardTilt.ry.toFixed(2)}deg)`,
+                }}
+                className="login-glass-card animate-card-enter pointer-events-auto relative w-full overflow-hidden rounded-[24px] p-5 sm:p-7"
+              >
               {/* Subtle Role-Aware Ambient Glow Inside Glass Card */}
               <div
                 aria-hidden="true"
@@ -513,6 +522,8 @@ export default function Login() {
                       type={showPassword ? "text" : "password"}
                       required
                       value={password}
+                      onFocus={() => setPasswordFocused(true)}
+                      onBlur={() => setPasswordFocused(false)}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter your password"
                       className="w-full rounded-xl border border-white bg-white/90 py-2 pr-9 pl-9 text-[12.5px] text-[#113127] placeholder-[#82998e] shadow-[0_2px_8px_rgba(17,49,39,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#195e4a]/30 focus:outline-none"
@@ -581,6 +592,7 @@ export default function Login() {
                   {authMode === "signin" ? "Create an account →" : "Sign in →"}
                 </button>
               </p>
+            </div>
             </div>
           </section>
         </div>
