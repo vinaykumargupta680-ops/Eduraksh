@@ -18,12 +18,12 @@ function categoryBadge(cat) {
     return "bg-amber-50 text-amber-800 border-amber-200";
   }
   if (cat === "System Notice") return "bg-slate-100 text-slate-700 border-slate-200";
-  return "bg-blue-50 text-blue-800 border-blue-200";
+  return "bg-[#e7f4ed] text-[#13352b] border-[#c7e2d3]";
 }
 
 /**
  * Notifications & Announcements: broadcast compliance guidelines, verification reminders,
- * or submission deadlines globally or to a specific participating institution.
+ * or submission deadlines globally or to a specific participating institution (V22 emerald theme).
  */
 export default function AdminNotificationsSection({
   institutes = [],
@@ -66,11 +66,11 @@ export default function AdminNotificationsSection({
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
+      <div className="animate-bento-in rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
         <div className="flex items-center gap-2">
-          <Megaphone className="h-5 w-5 text-[#0f2454]" />
-          <h2 className="text-base font-extrabold text-[#0f2454] sm:text-lg">
-            Institutional Notifications & Announcements
+          <Megaphone className="h-5 w-5 text-[#13352b]" />
+          <h2 className="text-base font-extrabold text-[#112e25] sm:text-lg">
+            Institutional Notifications &amp; Announcements
           </h2>
         </div>
         <p className="mt-0.5 text-xs text-slate-500">
@@ -82,9 +82,9 @@ export default function AdminNotificationsSection({
         {/* Compose Announcement */}
         <form
           onSubmit={handleSubmit}
-          className="animate-bento-in stagger-1 space-y-3.5 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs lg:col-span-5"
+          className="animate-bento-in stagger-1 space-y-3.5 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-5"
         >
-          <h3 className="text-sm font-bold text-[#0f2454]">
+          <h3 className="text-sm font-bold text-[#112e25]">
             Compose New Notice
           </h3>
 
@@ -97,7 +97,7 @@ export default function AdminNotificationsSection({
               value={form.title}
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
               placeholder="e.g., Semester-End APAAR Verification Deadline"
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+              className="w-full rounded-2xl border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-[#195e4a] focus:bg-white"
             />
           </div>
 
@@ -111,7 +111,7 @@ export default function AdminNotificationsSection({
                 onChange={(e) =>
                   setForm((f) => ({ ...f, category: e.target.value }))
                 }
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-medium text-slate-800 outline-none focus:border-blue-500 focus:bg-white"
+                className="w-full rounded-2xl border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2.5 text-xs font-medium text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -130,7 +130,7 @@ export default function AdminNotificationsSection({
                 onChange={(e) =>
                   setForm((f) => ({ ...f, targetInstituteId: e.target.value }))
                 }
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-medium text-slate-800 outline-none focus:border-blue-500 focus:bg-white"
+                className="w-full rounded-2xl border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2.5 text-xs font-medium text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
               >
                 <option value="all">All Participating Institutions</option>
                 {institutes.map((inst) => (
@@ -151,14 +151,14 @@ export default function AdminNotificationsSection({
               value={form.message}
               onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
               placeholder="Write clear instructions, timelines, and nodal officer follow-up steps..."
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+              className="w-full rounded-2xl border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-[#195e4a] focus:bg-white"
             />
           </div>
 
           <button
             type="submit"
             disabled={sending}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0f2454] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-blue-900 disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#13352b] px-4 py-2.5 text-xs font-bold text-[#9ce5c4] shadow-xs transition hover:bg-[#1a473a] disabled:opacity-60"
           >
             <Send className="h-3.5 w-3.5" />
             {sending ? "Dispatching Notice..." : "Publish Announcement"}
@@ -166,18 +166,18 @@ export default function AdminNotificationsSection({
         </form>
 
         {/* Sent Announcements Feed */}
-        <div className="animate-bento-in stagger-2 space-y-3 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs lg:col-span-7">
+        <div className="animate-bento-in stagger-2 space-y-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-7">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#0f2454]">
-              Sent Notices & Delivery Tracker
+            <h3 className="text-sm font-bold text-[#112e25]">
+              Sent Notices &amp; Delivery Tracker
             </h3>
-            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-800">
+            <span className="rounded-full bg-[#e7f4ed] px-2.5 py-0.5 text-xs font-bold text-[#13352b]">
               {announcements.length} Sent
             </span>
           </div>
 
           {announcements.length === 0 ? (
-            <p className="rounded-2xl bg-slate-50 p-6 text-center text-xs text-slate-500">
+            <p className="rounded-2xl bg-[#f8fbf9] p-6 text-center text-xs text-slate-500">
               No announcements dispatched yet.
             </p>
           ) : (
@@ -185,7 +185,7 @@ export default function AdminNotificationsSection({
               {announcements.map((ann) => (
                 <div
                   key={ann.id}
-                  className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4 transition hover:bg-slate-50"
+                  className="rounded-2xl border border-emerald-950/5 bg-[#f8fbf9] p-4 transition hover:border-emerald-200 hover:bg-[#f2f8f4]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
@@ -200,15 +200,15 @@ export default function AdminNotificationsSection({
                       {formatDateTime(ann.sentAt)}
                     </span>
                   </div>
-                  <h4 className="mt-2 text-sm font-bold text-slate-900">
+                  <h4 className="mt-2 text-sm font-bold text-[#112e25]">
                     {ann.title}
                   </h4>
                   <p className="mt-1 text-xs leading-relaxed text-slate-600">
                     {ann.message}
                   </p>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 text-[11px] text-slate-500">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-emerald-950/5 pt-2.5 text-[11px] text-slate-500">
                     <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-                      <Building2 className="h-3.5 w-3.5 text-blue-700" />
+                      <Building2 className="h-3.5 w-3.5 text-[#195e4a]" />
                       {ann.targetLabel}
                     </span>
                     <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">

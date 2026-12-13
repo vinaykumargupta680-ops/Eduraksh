@@ -14,7 +14,7 @@ const MONTHLY_TREND = [
 
 /**
  * Analytics & Reports: institution registration chart, completion %,
- * monthly trends, course/branch stats, comparison table, and CSV/PDF export with audit logging.
+ * monthly capsule trends, course/branch stats, comparison table, and CSV/PDF export (V22 emerald theme).
  */
 export default function AdminAnalyticsSection({
   institutes = [],
@@ -30,6 +30,9 @@ export default function AdminAnalyticsSection({
   );
   const maxInstStudents = Math.max(1, ...institutes.map((i) => i.studentsCount || 0));
   const maxTrend = Math.max(1, ...MONTHLY_TREND.map((m) => m.verifications));
+
+  const totalTicks = 20;
+  const filledTicks = Math.round((completionPct / 100) * totalTicks);
 
   const courseCounts = {};
   for (const s of students) {
@@ -102,7 +105,7 @@ export default function AdminAnalyticsSection({
           row.studentsCount > 0
             ? Math.round(((row.verifiedStudentsCount || 0) / row.studentsCount) * 100)
             : 0;
-        return <span className="font-bold text-emerald-700">{pct}%</span>;
+        return <span className="font-bold text-[#13352b]">{pct}%</span>;
       },
     },
     {
@@ -117,12 +120,18 @@ export default function AdminAnalyticsSection({
     },
   ];
 
+  const barGradients = [
+    "from-[#6fd4a6] to-[#cbeee0]",
+    "from-[#f29f74] to-[#fbe1d2]",
+    "from-[#1b5e4a] to-[#74d3a7]",
+  ];
+
   return (
     <div className="space-y-4">
       {/* Export Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
+      <div className="animate-bento-in flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
         <div>
-          <h2 className="text-base font-bold text-[#0f2454]">
+          <h2 className="text-base font-bold text-[#112e25]">
             Analytics &amp; Permitted Summary Reports
           </h2>
           <p className="text-xs text-slate-500">
@@ -134,7 +143,7 @@ export default function AdminAnalyticsSection({
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0f2454] px-4 py-2 text-xs font-bold text-white hover:bg-blue-900"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-4 py-2 text-xs font-bold text-[#9ce5c4] hover:bg-[#1b4a3c]"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             Export CSV
@@ -142,7 +151,7 @@ export default function AdminAnalyticsSection({
           <button
             type="button"
             onClick={handleExportPdf}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-950/10 bg-[#f3f8f5] px-4 py-2 text-xs font-semibold text-[#112e25] hover:bg-[#e7f4ed]"
           >
             <Download className="h-3.5 w-3.5" />
             Export PDF / Print
@@ -152,22 +161,28 @@ export default function AdminAnalyticsSection({
 
       {/* Completion % + Monthly Verification Trend */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs lg:col-span-5">
+        <div className="animate-bento-in stagger-1 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-5">
           <div className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4 text-blue-700" />
-            <h3 className="text-sm font-bold text-[#0f2454]">
+            <BarChart3 className="h-4 w-4 text-[#195e4a]" />
+            <h3 className="text-sm font-bold text-[#112e25]">
               APAAR Verification Completion
             </h3>
           </div>
-          <p className="mt-3 text-4xl font-extrabold text-[#0f2454]">{completionPct}%</p>
+          <p className="mt-3 text-4xl font-extrabold text-[#112e25]">{completionPct}%</p>
           <p className="mt-1 text-xs text-slate-500">
             {stats.verifiedStudents || 0} of {stats.totalStudents || 0} students verified (Demo / Simulated)
           </p>
-          <div className="mt-4 h-3.5 w-full overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full rounded-full bg-blue-700 transition-all duration-500"
-              style={{ width: `${completionPct}%` }}
-            />
+
+          {/* Segmented Pill Meter */}
+          <div className="mt-4 flex items-center gap-0.5 sm:gap-1">
+            {Array.from({ length: totalTicks }).map((_, idx) => (
+              <span
+                key={idx}
+                className={`h-5 flex-1 rounded-full transition-colors duration-300 ${
+                  idx < filledTicks ? "bg-[#195e4a]" : "bg-[#dce9e2]"
+                }`}
+              />
+            ))}
           </div>
 
           {/* Course & Branch Breakdown */}
@@ -177,9 +192,9 @@ export default function AdminAnalyticsSection({
             </p>
             <div className="space-y-2">
               {courseEntries.map(([label, count]) => (
-                <div key={label} className="flex justify-between text-xs">
+                <div key={label} className="flex justify-between rounded-xl bg-[#f7fbf9] px-3 py-1.5 text-xs">
                   <span className="truncate font-medium text-slate-700">{label}</span>
-                  <span className="font-bold text-[#0f2454]">{count}</span>
+                  <span className="font-bold text-[#13352b]">{count}</span>
                 </div>
               ))}
             </div>
@@ -187,25 +202,27 @@ export default function AdminAnalyticsSection({
         </div>
 
         {/* Monthly Trends + Institution Chart */}
-        <div className="space-y-4 lg:col-span-7">
-          <div className="rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
+        <div className="animate-bento-in stagger-2 space-y-4 lg:col-span-7">
+          <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
             <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-blue-700" />
-              <h3 className="text-sm font-bold text-[#0f2454]">
+              <TrendingUp className="h-4 w-4 text-[#195e4a]" />
+              <h3 className="text-sm font-bold text-[#112e25]">
                 Monthly Verification Trends (Demo)
               </h3>
             </div>
             <div className="mt-4 flex h-32 items-end justify-around gap-3">
-              {MONTHLY_TREND.map((m) => {
+              {MONTHLY_TREND.map((m, idx) => {
                 const pct = Math.max(15, Math.round((m.verifications / maxTrend) * 100));
                 return (
                   <div key={m.month} className="flex flex-1 flex-col items-center gap-1.5">
-                    <span className="text-[11px] font-bold text-[#0f2454]">
+                    <span className="text-[11px] font-bold text-[#112e25]">
                       {m.verifications}
                     </span>
-                    <div className="flex h-20 w-full max-w-[40px] items-end rounded-2xl bg-slate-100 p-1">
+                    <div className="flex h-20 w-full max-w-[40px] items-end rounded-2xl bg-[#eef4f0] p-1">
                       <div
-                        className="animate-bar-rise w-full rounded-xl bg-gradient-to-t from-[#0f2454] to-blue-500"
+                        className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${
+                          barGradients[idx % barGradients.length]
+                        }`}
                         style={{ height: `${pct}%` }}
                       />
                     </div>
@@ -216,8 +233,8 @@ export default function AdminAnalyticsSection({
             </div>
           </div>
 
-          <div className="rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
-            <h3 className="text-sm font-bold text-[#0f2454]">
+          <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+            <h3 className="text-sm font-bold text-[#112e25]">
               Institution-wise Student Registrations
             </h3>
             <div className="mt-3 space-y-2.5">
@@ -227,11 +244,11 @@ export default function AdminAnalyticsSection({
                   <div key={inst.id}>
                     <div className="mb-1 flex justify-between text-xs">
                       <span className="font-semibold text-slate-800">{inst.name}</span>
-                      <span className="font-bold text-blue-700">{inst.studentsCount}</span>
+                      <span className="font-bold text-[#13352b]">{inst.studentsCount}</span>
                     </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#e6efe9]">
                       <div
-                        className="h-full rounded-full bg-blue-700"
+                        className="h-full rounded-full bg-gradient-to-r from-[#13352b] to-[#5ec499]"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -244,11 +261,11 @@ export default function AdminAnalyticsSection({
       </div>
 
       {/* Institution Comparison Table */}
-      <div>
-        <h3 className="mb-3 text-sm font-bold text-[#0f2454]">
+      <div className="animate-bento-in stagger-3">
+        <h3 className="mb-3 text-sm font-bold text-[#112e25]">
           Institution Comparison Metrics
         </h3>
-        <DataTable columns={comparisonColumns} data={institutes} />
+        <DataTable variant="emerald" columns={comparisonColumns} data={institutes} />
       </div>
     </div>
   );

@@ -13,12 +13,12 @@ function actionTone(action = "") {
   if (action.includes("ACCESS") || action.includes("EXPORT")) {
     return "bg-amber-50 text-amber-800 border-amber-200";
   }
-  return "bg-blue-50 text-blue-800 border-blue-200";
+  return "bg-[#e7f4ed] text-[#13352b] border-[#c7e2d3]";
 }
 
 /**
  * Activity & Audit Logs: filterable chronological log of institutional approvals,
- * verification updates, sensitive record views, exports, and admin role changes.
+ * verification updates, sensitive record views, exports, and admin role changes (V22 emerald theme).
  */
 export default function AdminAuditSection({ auditLogs = [] }) {
   const [search, setSearch] = useState("");
@@ -66,7 +66,7 @@ export default function AdminAuditSection({ auditLogs = [] }) {
       render: (row) => (
         <div>
           <p className="font-semibold text-slate-900">{row.actorName}</p>
-          <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+          <span className="inline-block rounded-full bg-[#eef5f1] px-2 py-0.5 text-[10px] font-bold text-[#13352b]">
             {row.actorRole}
           </span>
         </div>
@@ -77,7 +77,7 @@ export default function AdminAuditSection({ auditLogs = [] }) {
       key: "action",
       render: (row) => (
         <span
-          className={`inline-flex rounded-xl border px-2 py-0.5 font-mono text-[11px] font-bold ${actionTone(
+          className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold ${actionTone(
             row.action
           )}`}
         >
@@ -103,25 +103,25 @@ export default function AdminAuditSection({ auditLogs = [] }) {
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in flex flex-col gap-3 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="animate-bento-in flex flex-col gap-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <ScrollText className="h-5 w-5 text-[#0f2454]" />
-            <h2 className="text-base font-extrabold text-[#0f2454] sm:text-lg">
-              Platform Activity & Audit Trail
+            <ScrollText className="h-5 w-5 text-[#13352b]" />
+            <h2 className="text-base font-extrabold text-[#112e25] sm:text-lg">
+              Platform Activity &amp; Audit Trail
             </h2>
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
             Immutable operational history recording actor, action, target, details, and timestamp.
           </p>
         </div>
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f4ed] px-3 py-1 text-xs font-semibold text-[#13352b]">
           <ShieldCheck className="h-3.5 w-3.5" />
           {filteredLogs.length} of {auditLogs.length} Events
         </div>
       </div>
 
-      <div className="animate-bento-in stagger-1 flex flex-col gap-3 rounded-3xl border border-blue-950/5 bg-white p-4 shadow-xs lg:flex-row lg:items-center">
+      <div className="animate-bento-in stagger-1 flex flex-col gap-3 rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs lg:flex-row lg:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -129,14 +129,14 @@ export default function AdminAuditSection({ auditLogs = [] }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by actor, target, action, or event details..."
-            className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-2.5 pr-4 pl-10 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+            className="w-full rounded-full border border-emerald-950/10 bg-[#f7fbf9] py-2.5 pr-4 pl-10 text-xs text-slate-900 outline-none focus:border-[#195e4a] focus:bg-white"
           />
         </div>
         <div className="flex flex-wrap gap-2">
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500"
+            className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] outline-none focus:border-[#195e4a]"
           >
             <option value="all">All Roles</option>
             {roles.map((r) => (
@@ -148,7 +148,7 @@ export default function AdminAuditSection({ auditLogs = [] }) {
           <select
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value)}
-            className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500"
+            className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] outline-none focus:border-[#195e4a]"
           >
             <option value="all">All Actions</option>
             {actions.map((a) => (
@@ -160,9 +160,9 @@ export default function AdminAuditSection({ auditLogs = [] }) {
         </div>
       </div>
 
-      <div className="animate-bento-in stagger-2 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
+      <div className="animate-bento-in stagger-2 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
         <DataTable
-          variant="v22"
+          variant="emerald"
           columns={columns}
           data={filteredLogs}
           emptyTitle="No matching audit events"

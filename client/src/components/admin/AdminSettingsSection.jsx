@@ -13,7 +13,7 @@ import { useAuth } from "../../context/useAuth";
 
 /**
  * Admin Settings: profile summary, password update, prototype & safety disclosures,
- * session auto-logout status, sign out, and fictional demo store reset.
+ * session auto-logout status, sign out, and fictional demo store reset (V22 emerald theme).
  */
 export default function AdminSettingsSection({ onUpdated }) {
   const { user, logout } = useAuth();
@@ -65,11 +65,11 @@ export default function AdminSettingsSection({ onUpdated }) {
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
+      <div className="animate-bento-in rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
         <div className="flex items-center gap-2">
-          <Settings className="h-5 w-5 text-[#0f2454]" />
-          <h2 className="text-base font-extrabold text-[#0f2454] sm:text-lg">
-            Administrator Account & Prototype Settings
+          <Settings className="h-5 w-5 text-[#13352b]" />
+          <h2 className="text-base font-extrabold text-[#112e25] sm:text-lg">
+            Administrator Account &amp; Prototype Settings
           </h2>
         </div>
         <p className="mt-0.5 text-xs text-slate-500">
@@ -80,30 +80,30 @@ export default function AdminSettingsSection({ onUpdated }) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Profile + Governance Disclosures */}
         <div className="animate-bento-in stagger-1 space-y-4 lg:col-span-5">
-          <div className="rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
-            <h3 className="text-sm font-bold text-[#0f2454]">
+          <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+            <h3 className="text-sm font-bold text-[#112e25]">
               Active Administrator Profile
             </h3>
             <dl className="mt-3 space-y-2 text-xs">
-              <div className="flex justify-between gap-2 rounded-2xl bg-slate-50 px-3.5 py-2.5">
+              <div className="flex justify-between gap-2 rounded-2xl bg-[#f7fbf9] px-3.5 py-2.5">
                 <dt className="text-slate-500">Name</dt>
-                <dd className="font-bold text-slate-900">{user?.name}</dd>
+                <dd className="font-bold text-[#112e25]">{user?.name}</dd>
               </div>
-              <div className="flex justify-between gap-2 rounded-2xl bg-slate-50 px-3.5 py-2.5">
+              <div className="flex justify-between gap-2 rounded-2xl bg-[#f7fbf9] px-3.5 py-2.5">
                 <dt className="text-slate-500">Email</dt>
                 <dd className="font-semibold text-slate-800">{user?.email}</dd>
               </div>
-              <div className="flex justify-between gap-2 rounded-2xl bg-slate-50 px-3.5 py-2.5">
+              <div className="flex justify-between gap-2 rounded-2xl bg-[#f7fbf9] px-3.5 py-2.5">
                 <dt className="text-slate-500">Role</dt>
-                <dd className="rounded-full bg-[#0f2454] px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                <dd className="rounded-full bg-[#13352b] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#9ce5c4]">
                   {user?.role || "admin"}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-emerald-50/80 px-3.5 py-2.5">
-                <dt className="flex items-center gap-1.5 font-medium text-emerald-900">
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-3.5 py-2.5">
+                <dt className="flex items-center gap-1.5 font-medium text-[#13352b]">
                   <Lock className="h-3.5 w-3.5" /> Session Policy
                 </dt>
-                <dd className="font-bold text-emerald-700">
+                <dd className="font-bold text-[#112e25]">
                   Auto-Logout on Close
                 </dd>
               </div>
@@ -113,7 +113,7 @@ export default function AdminSettingsSection({ onUpdated }) {
               <button
                 type="button"
                 onClick={logout}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-700"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign Out
@@ -121,7 +121,7 @@ export default function AdminSettingsSection({ onUpdated }) {
               <button
                 type="button"
                 onClick={handleResetDemo}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-emerald-950/10 bg-[#f3f8f5] px-4 py-2 text-xs font-bold text-[#112e25] transition hover:bg-[#e7f4ed]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset Demo Data
@@ -129,14 +129,14 @@ export default function AdminSettingsSection({ onUpdated }) {
             </div>
           </div>
 
-          <div className="rounded-3xl border border-amber-200 bg-amber-50/70 p-5 shadow-xs">
+          <div className="rounded-3xl border border-[#f5d0a1] bg-[#fff7eb] p-5 shadow-xs">
             <div className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-amber-800" />
-              <h3 className="text-sm font-bold text-amber-950">
+              <h3 className="text-sm font-bold text-[#462c0b]">
                 Prototype Governance Notice
               </h3>
             </div>
-            <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-amber-900">
+            <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-[#5e3d12]">
               <li>
                 • <strong>Proposed Hackathon Prototype:</strong> This AICTE Admin
                 Console demonstrates governance workflows and is not an official
@@ -158,11 +158,11 @@ export default function AdminSettingsSection({ onUpdated }) {
         {/* Change Password */}
         <form
           onSubmit={handlePasswordSubmit}
-          className="animate-bento-in stagger-2 space-y-3.5 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs lg:col-span-7"
+          className="animate-bento-in stagger-2 space-y-3.5 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-7"
         >
           <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-blue-700" />
-            <h3 className="text-sm font-bold text-[#0f2454]">
+            <KeyRound className="h-4 w-4 text-[#195e4a]" />
+            <h3 className="text-sm font-bold text-[#112e25]">
               Change Administrator Password
             </h3>
           </div>
@@ -181,7 +181,7 @@ export default function AdminSettingsSection({ onUpdated }) {
                 setPwForm((f) => ({ ...f, currentPassword: e.target.value }))
               }
               placeholder="Enter current password (default: demo123)"
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs outline-none focus:border-blue-500 focus:bg-white"
+              className="w-full rounded-2xl border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2.5 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
             />
           </div>
 
@@ -197,7 +197,7 @@ export default function AdminSettingsSection({ onUpdated }) {
                   setPwForm((f) => ({ ...f, newPassword: e.target.value }))
                 }
                 placeholder="Min 6 characters"
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs outline-none focus:border-blue-500 focus:bg-white"
+                className="w-full rounded-2xl border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2.5 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
               />
             </div>
 
@@ -212,7 +212,7 @@ export default function AdminSettingsSection({ onUpdated }) {
                   setPwForm((f) => ({ ...f, confirmPassword: e.target.value }))
                 }
                 placeholder="Re-enter new password"
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs outline-none focus:border-blue-500 focus:bg-white"
+                className="w-full rounded-2xl border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2.5 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
               />
             </div>
           </div>
@@ -221,7 +221,7 @@ export default function AdminSettingsSection({ onUpdated }) {
             <button
               type="submit"
               disabled={savingPw}
-              className="rounded-2xl bg-[#0f2454] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-blue-900 disabled:opacity-60"
+              className="rounded-full bg-[#13352b] px-5 py-2.5 text-xs font-bold text-[#9ce5c4] shadow-xs transition hover:bg-[#1a473a] disabled:opacity-60"
             >
               {savingPw ? "Updating Password..." : "Update Password"}
             </button>

@@ -102,7 +102,7 @@ export default function AdminComplianceSection({
       {
         label: "Unverified / Pending APAAR IDs",
         count: unverifiedStudents,
-        tone: "text-amber-700 bg-amber-50 border-amber-200",
+        tone: "text-amber-800 bg-amber-50 border-amber-200",
       },
       {
         label: "Potential Duplicate Identifiers",
@@ -117,7 +117,7 @@ export default function AdminComplianceSection({
       {
         label: "Documents Awaiting Review",
         count: docsPending,
-        tone: "text-blue-700 bg-blue-50 border-blue-200",
+        tone: "text-[#13352b] bg-[#e7f4ed] border-[#c7e2d3]",
       },
     ];
   }, [students, documents]);
@@ -181,12 +181,12 @@ export default function AdminComplianceSection({
       render: (row) => (
         <div className="min-w-[110px]">
           <div className="mb-1 flex justify-between text-xs">
-            <span className="font-bold text-[#0f2454]">{row.verifiedPct}%</span>
+            <span className="font-bold text-[#112e25]">{row.verifiedPct}%</span>
             <span className="text-slate-500">{row.studentsCount} students</span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e6efe9]">
             <div
-              className="h-full rounded-full bg-blue-600"
+              className="h-full rounded-full bg-[#195e4a]"
               style={{ width: `${row.verifiedPct}%` }}
             />
           </div>
@@ -209,7 +209,7 @@ export default function AdminComplianceSection({
       header: "Pending Actions",
       key: "pendingActionsCount",
       render: (row) => (
-        <span className="font-bold text-slate-800">{row.pendingActionsCount}</span>
+        <span className="font-bold text-[#112e25]">{row.pendingActionsCount}</span>
       ),
     },
     {
@@ -230,12 +230,12 @@ export default function AdminComplianceSection({
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in flex flex-col gap-3 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="animate-bento-in flex flex-col gap-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-[#0f2454]" />
-            <h2 className="text-base font-extrabold text-[#0f2454] sm:text-lg">
-              Compliance & Data Governance
+            <ShieldCheck className="h-5 w-5 text-[#13352b]" />
+            <h2 className="text-base font-extrabold text-[#112e25] sm:text-lg">
+              Compliance &amp; Data Governance
             </h2>
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -245,7 +245,7 @@ export default function AdminComplianceSection({
         <button
           type="button"
           onClick={handleExportCompliance}
-          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0f2454] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-blue-900"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#13352b] px-4 py-2 text-xs font-bold text-[#9ce5c4] shadow-xs transition hover:bg-[#1a473a]"
         >
           <FileDown className="h-3.5 w-3.5" />
           Export Compliance Summary
@@ -257,7 +257,7 @@ export default function AdminComplianceSection({
         {incompleteSummary.map((item) => (
           <div
             key={item.label}
-            className="rounded-3xl border border-blue-950/5 bg-white p-4 shadow-xs"
+            className="rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm"
           >
             <div className="flex items-center justify-between">
               <span
@@ -265,7 +265,7 @@ export default function AdminComplianceSection({
               >
                 <AlertTriangle className="h-3 w-3" /> Attention
               </span>
-              <span className="text-2xl font-extrabold text-[#0f2454]">
+              <span className="text-2xl font-extrabold text-[#112e25]">
                 {item.count}
               </span>
             </div>
@@ -277,17 +277,17 @@ export default function AdminComplianceSection({
       </div>
 
       {/* Institutional Submission Status Table */}
-      <div className="animate-bento-in stagger-2 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
+      <div className="animate-bento-in stagger-2 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[#0f2454]">
+          <h3 className="text-sm font-bold text-[#112e25]">
             Institutional Submission Status
           </h3>
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f4ed] px-2.5 py-0.5 text-[11px] font-semibold text-[#13352b]">
             <Lock className="h-3 w-3" /> Permitted Metadata Only
           </span>
         </div>
         <DataTable
-          variant="v22"
+          variant="emerald"
           columns={columns}
           data={complianceRows}
           emptyTitle="No institutions enrolled"
@@ -297,11 +297,11 @@ export default function AdminComplianceSection({
 
       {/* Sensitive Access & Student Consent Events */}
       <div className="animate-bento-in stagger-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
+        <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
           <div className="flex items-center gap-2">
-            <Eye className="h-4 w-4 text-blue-700" />
-            <h3 className="text-sm font-bold text-[#0f2454]">
-              Sensitive Record Access & Governance Log
+            <Eye className="h-4 w-4 text-[#195e4a]" />
+            <h3 className="text-sm font-bold text-[#112e25]">
+              Sensitive Record Access &amp; Governance Log
             </h3>
           </div>
           <div className="mt-3 space-y-2.5">
@@ -313,10 +313,10 @@ export default function AdminComplianceSection({
               sensitiveEvents.map((ev) => (
                 <div
                   key={ev.id}
-                  className="rounded-2xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5"
+                  className="rounded-2xl border border-emerald-950/5 bg-[#f8fbf9] px-3.5 py-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-lg bg-blue-100 px-2 py-0.5 font-mono text-[10px] font-bold text-blue-900">
+                    <span className="rounded-full bg-[#e7f4ed] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#13352b]">
                       {ev.action}
                     </span>
                     <span className="text-[11px] text-slate-400">
@@ -333,11 +333,11 @@ export default function AdminComplianceSection({
           </div>
         </div>
 
-        <div className="rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
+        <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            <h3 className="text-sm font-bold text-[#0f2454]">
-              Verification & Student Consent History
+            <h3 className="text-sm font-bold text-[#112e25]">
+              Verification &amp; Student Consent History
             </h3>
           </div>
           <div className="mt-3 space-y-2.5">
@@ -347,10 +347,10 @@ export default function AdminComplianceSection({
               consentEvents.slice(0, 8).map((ce) => (
                 <div
                   key={ce.id}
-                  className="rounded-2xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5"
+                  className="rounded-2xl border border-emerald-950/5 bg-[#f8fbf9] px-3.5 py-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#0f2454]">
+                    <span className="text-xs font-bold text-[#112e25]">
                       {ce.studentName}
                     </span>
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">

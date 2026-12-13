@@ -11,6 +11,7 @@ import {
   Megaphone,
   UserCog,
   Settings,
+  Sparkles,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../../api/client";
@@ -87,24 +88,72 @@ const TAB_META = {
 
 function AdminSkeleton() {
   return (
-    <div className="space-y-4">
-      <div className="v22-skeleton h-32 w-full rounded-3xl" />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="v22-skeleton h-28 rounded-3xl" />
-        <div className="v22-skeleton h-28 rounded-3xl" />
-        <div className="v22-skeleton h-28 rounded-3xl" />
-        <div className="v22-skeleton h-28 rounded-3xl" />
+    <div className="animate-fade-slide space-y-4">
+      <div className="inline-flex items-center gap-2 rounded-full border border-[#c7e2d3] bg-white/85 px-3.5 py-1.5 text-xs font-semibold text-[#13352b] shadow-2xs">
+        <Sparkles className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+        <span>Syncing AICTE Admin governance workspace...</span>
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="v22-skeleton h-64 rounded-3xl lg:col-span-7" />
-        <div className="v22-skeleton h-64 rounded-3xl lg:col-span-5" />
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div className="space-y-4 xl:col-span-8">
+          <div className="rounded-[26px] bg-gradient-to-r from-[#13352b] via-[#173f33] to-[#1d4c3e] p-6 shadow-md">
+            <div className="v22-skeleton-dark h-4 w-44 rounded-full" />
+            <div className="v22-skeleton-dark mt-3 h-8 w-72 rounded-xl" />
+            <div className="v22-skeleton-dark mt-2 h-4 w-60 rounded-lg" />
+            <div className="mt-4 flex gap-2.5">
+              <div className="v22-skeleton-dark h-9 w-36 rounded-full" />
+              <div className="v22-skeleton-dark h-9 w-32 rounded-full" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs"
+              >
+                <div className="v22-skeleton h-4 w-24 rounded-full" />
+                <div className="v22-skeleton mt-4 h-9 w-20 rounded-xl" />
+                <div className="v22-skeleton mt-4 h-3 w-full rounded-full" />
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+            <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs md:col-span-7">
+              <div className="v22-skeleton h-4 w-36 rounded-full" />
+              <div className="v22-skeleton mt-4 h-6 w-full rounded-full" />
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="v22-skeleton h-16 rounded-2xl" />
+                <div className="v22-skeleton h-16 rounded-2xl" />
+                <div className="v22-skeleton h-16 rounded-2xl" />
+                <div className="v22-skeleton h-16 rounded-2xl" />
+              </div>
+            </div>
+            <div className="space-y-4 md:col-span-5">
+              <div className="v22-skeleton h-11 rounded-full" />
+              <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+                <div className="v22-skeleton h-8 w-8 rounded-xl" />
+                <div className="v22-skeleton mt-3 h-5 w-40 rounded-lg" />
+                <div className="v22-skeleton mt-4 h-9 w-full rounded-full" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4 xl:col-span-4">
+          <div className="v22-skeleton h-32 rounded-3xl" />
+          <div className="v22-skeleton h-40 rounded-3xl" />
+          <div className="v22-skeleton h-52 rounded-3xl" />
+        </div>
       </div>
     </div>
   );
 }
 
 /**
- * Modular 11-section AICTE / Platform Admin Console for APAAR Connect (VidyaSatya).
+ * Modular 11-section AICTE / Platform Admin Console for APAAR Connect (VidyaSatya),
+ * styled in the cohesive V22 sage-mint and deep forest-emerald bento theme.
  */
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState("dashboard");
@@ -192,6 +241,7 @@ export default function AdminDashboard() {
   }, [data]);
 
   const meta = TAB_META[activeTab] || TAB_META.dashboard;
+  const noticeCount = (data?.announcements || []).length;
 
   const renderSection = () => {
     if (loading || !data) return <AdminSkeleton />;
@@ -284,6 +334,7 @@ export default function AdminDashboard() {
       activeId={activeTab}
       onSelect={setActiveTab}
       onResetComplete={loadData}
+      noticeCount={noticeCount}
     >
       <div key={activeTab} className="animate-tab-enter">
         {renderSection()}

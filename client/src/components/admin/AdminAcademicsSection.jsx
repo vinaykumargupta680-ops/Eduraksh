@@ -14,7 +14,7 @@ const docStatusBadge = {
 
 /**
  * Academic Records Monitoring: institution submissions by course/branch/semester,
- * missing record indicators, and authorized document review workflow.
+ * missing record indicators, and authorized document review workflow (V22 emerald theme).
  */
 export default function AdminAcademicsSection({
   students = [],
@@ -107,7 +107,7 @@ export default function AdminAcademicsSection({
           0
         );
         return (
-          <span className="text-xs font-semibold text-slate-800">
+          <span className="text-xs font-semibold text-[#112e25]">
             {count} sem(s) · {credits} credits
           </span>
         );
@@ -190,7 +190,7 @@ export default function AdminAcademicsSection({
                 type="button"
                 disabled={busyDocKey === key}
                 onClick={() => handleReviewDoc(row, "Verified")}
-                className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full bg-[#13352b] px-2.5 py-1 text-xs font-semibold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-50"
               >
                 <Check className="h-3 w-3" />
                 Verify
@@ -216,11 +216,11 @@ export default function AdminAcademicsSection({
   return (
     <div className="space-y-5">
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-blue-950/5 bg-white p-4 shadow-xs">
+      <div className="animate-bento-in flex flex-wrap items-center gap-3 rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs">
         <select
           value={courseFilter}
           onChange={(e) => setCourseFilter(e.target.value)}
-          className="rounded-full border border-slate-200 bg-[#f7f9fc] px-3.5 py-2 text-xs font-semibold text-slate-700"
+          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
         >
           <option value="all">All Courses</option>
           {courses.map((c) => (
@@ -233,7 +233,7 @@ export default function AdminAcademicsSection({
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="rounded-full border border-slate-200 bg-[#f7f9fc] px-3.5 py-2 text-xs font-semibold text-slate-700"
+          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
         >
           <option value="all">All Branches</option>
           {branches.map((b) => (
@@ -245,25 +245,26 @@ export default function AdminAcademicsSection({
       </div>
 
       {/* Semester Submissions */}
-      <div>
+      <div className="animate-bento-in stagger-1">
         <div className="mb-3 flex items-center gap-2">
-          <GraduationCap className="h-4 w-4 text-[#0f2454]" />
-          <h3 className="text-sm font-bold text-[#0f2454]">
+          <GraduationCap className="h-4 w-4 text-[#13352b]" />
+          <h3 className="text-sm font-bold text-[#112e25]">
             Academic Record Submissions ({filteredStudents.length})
           </h3>
         </div>
-        <DataTable columns={recordColumns} data={filteredStudents} />
+        <DataTable variant="emerald" columns={recordColumns} data={filteredStudents} />
       </div>
 
       {/* Uploaded Document Review Queue */}
-      <div>
+      <div className="animate-bento-in stagger-2">
         <div className="mb-3 flex items-center gap-2">
-          <FileText className="h-4 w-4 text-[#0f2454]" />
-          <h3 className="text-sm font-bold text-[#0f2454]">
+          <FileText className="h-4 w-4 text-[#13352b]" />
+          <h3 className="text-sm font-bold text-[#112e25]">
             Document Review &amp; Quality Indicators ({filteredDocs.length})
           </h3>
         </div>
         <DataTable
+          variant="emerald"
           columns={docColumns}
           data={filteredDocs}
           emptyTitle="No documents uploaded for selected filter"

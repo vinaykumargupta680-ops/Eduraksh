@@ -12,28 +12,28 @@ const ROLE_HIERARCHY = [
     scope: "System-wide Oversight",
     permissions:
       "Institution onboarding, role assignment, audit trail, compliance export, system settings",
-    cls: "bg-[#0f2454] text-white",
+    cls: "bg-[#13352b] text-[#9ce5c4]",
   },
   {
     role: "Authorized Officer / AICTE Reviewer",
     scope: "Cross-Institution Monitoring",
     permissions:
       "Review APAAR verifications, academic dossiers, analytics, announcements (APAAR IDs masked)",
-    cls: "bg-blue-700 text-white",
+    cls: "bg-[#195e4a] text-white",
   },
   {
     role: "Institute Admin / Nodal Officer",
     scope: "Single College Scope",
     permissions:
       "Submit student enrollment records, verify institutional documents, issue credentials",
-    cls: "bg-emerald-700 text-white",
+    cls: "bg-[#f4b975] text-[#102d24]",
   },
   {
     role: "Student (Record Owner)",
     scope: "Self Profile & Consent",
     permissions:
       "Manage academic wallet, submit simulated APAAR status, approve/revoke QR verification consent",
-    cls: "bg-slate-700 text-white",
+    cls: "bg-[#e7f4ed] text-[#13352b]",
   },
 ];
 
@@ -47,7 +47,7 @@ const GOVERNANCE_ACTIONS = new Set([
 
 /**
  * Admin & Role Management: hierarchical role matrix, assign college/admin role accounts,
- * enable/disable accounts, and admin governance activity logs.
+ * enable/disable accounts, and admin governance activity logs (V22 emerald theme).
  */
 export default function AdminRolesSection({
   users = [],
@@ -139,7 +139,7 @@ export default function AdminRolesSection({
       key: "role",
       render: (row) => (
         <div>
-          <span className="inline-block rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold uppercase text-blue-800">
+          <span className="inline-block rounded-full bg-[#e7f4ed] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#13352b]">
             {row.role}
           </span>
           {row.instituteId && (
@@ -175,7 +175,7 @@ export default function AdminRolesSection({
             type="button"
             disabled={isSelf || busyUserId === row.id}
             onClick={() => handleToggleUser(row)}
-            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
               row.status === "Active"
                 ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
                 : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
@@ -191,12 +191,12 @@ export default function AdminRolesSection({
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in flex flex-col gap-3 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="animate-bento-in flex flex-col gap-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <UserCog className="h-5 w-5 text-[#0f2454]" />
-            <h2 className="text-base font-extrabold text-[#0f2454] sm:text-lg">
-              Admin & Role Governance
+            <UserCog className="h-5 w-5 text-[#13352b]" />
+            <h2 className="text-base font-extrabold text-[#112e25] sm:text-lg">
+              Admin &amp; Role Governance
             </h2>
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -206,7 +206,7 @@ export default function AdminRolesSection({
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#0f2454] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-blue-900"
+          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#13352b] px-4 py-2 text-xs font-bold text-[#9ce5c4] shadow-xs transition hover:bg-[#1a473a]"
         >
           <Plus className="h-4 w-4" />
           Assign Admin / College Role
@@ -218,14 +218,14 @@ export default function AdminRolesSection({
         {ROLE_HIERARCHY.map((item) => (
           <div
             key={item.role}
-            className="rounded-3xl border border-blue-950/5 bg-white p-4 shadow-xs"
+            className="rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm"
           >
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${item.cls}`}
             >
               <Shield className="h-3 w-3" /> {item.scope}
             </span>
-            <h3 className="mt-2.5 text-sm font-bold text-[#0f2454]">
+            <h3 className="mt-2.5 text-sm font-bold text-[#112e25]">
               {item.role}
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
@@ -236,17 +236,17 @@ export default function AdminRolesSection({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="animate-bento-in stagger-2 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs lg:col-span-8">
+        <div className="animate-bento-in stagger-2 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-8">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#0f2454]">
-              Platform & Institutional Accounts
+            <h3 className="text-sm font-bold text-[#112e25]">
+              Platform &amp; Institutional Accounts
             </h3>
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f4ed] px-2.5 py-0.5 text-[11px] font-semibold text-[#13352b]">
               <Lock className="h-3 w-3" /> Role-Protected
             </span>
           </div>
           <DataTable
-            variant="v22"
+            variant="emerald"
             columns={columns}
             data={users}
             emptyTitle="No accounts found"
@@ -254,8 +254,8 @@ export default function AdminRolesSection({
           />
         </div>
 
-        <div className="animate-bento-in stagger-3 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs lg:col-span-4">
-          <h3 className="text-sm font-bold text-[#0f2454]">
+        <div className="animate-bento-in stagger-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-4">
+          <h3 className="text-sm font-bold text-[#112e25]">
             Admin Governance Activity
           </h3>
           <div className="mt-3 space-y-2.5">
@@ -265,10 +265,10 @@ export default function AdminRolesSection({
               adminLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-2xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5"
+                  className="rounded-2xl border border-emerald-950/5 bg-[#f8fbf9] px-3.5 py-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-bold text-blue-800">
+                    <span className="font-mono text-[10px] font-bold text-[#13352b]">
                       {log.action}
                     </span>
                     <span className="text-[10px] text-slate-400">
@@ -288,19 +288,19 @@ export default function AdminRolesSection({
 
       {/* Assign Role Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-xs">
           <form
             onSubmit={handleAssignUser}
-            className="animate-tab-enter w-full max-w-md space-y-3.5 rounded-3xl bg-white p-6 shadow-2xl"
+            className="animate-tab-enter w-full max-w-md space-y-3.5 rounded-3xl border border-emerald-950/10 bg-white p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#0f2454]">
+              <h3 className="text-base font-extrabold text-[#112e25]">
                 Assign Admin / Nodal Officer
               </h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
+                className="rounded-full p-1.5 text-slate-400 hover:bg-[#eef5f1]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -316,7 +316,7 @@ export default function AdminRolesSection({
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder="e.g., Dr. Rituja Kulkarni"
-                className="w-full rounded-2xl border border-slate-200 px-3.5 py-2 text-xs outline-none focus:border-blue-500"
+                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
               />
             </div>
 
@@ -330,7 +330,7 @@ export default function AdminRolesSection({
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                 placeholder="nodal.officer@vidyasatya.edu.in"
-                className="w-full rounded-2xl border border-slate-200 px-3.5 py-2 text-xs outline-none focus:border-blue-500"
+                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
               />
             </div>
 
@@ -341,7 +341,7 @@ export default function AdminRolesSection({
               <select
                 value={form.role}
                 onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-                className="w-full rounded-2xl border border-slate-200 px-3.5 py-2 text-xs font-medium outline-none focus:border-blue-500"
+                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-medium text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
               >
                 <option value="institute">Institute Admin (College Nodal)</option>
                 <option value="aicte">Authorized AICTE Officer</option>
@@ -359,7 +359,7 @@ export default function AdminRolesSection({
                   onChange={(e) =>
                     setForm((f) => ({ ...f, instituteId: e.target.value }))
                   }
-                  className="w-full rounded-2xl border border-slate-200 px-3.5 py-2 text-xs font-medium outline-none focus:border-blue-500"
+                  className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-medium text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
                 >
                   {institutes.map((inst) => (
                     <option key={inst.id} value={inst.id}>
@@ -381,7 +381,7 @@ export default function AdminRolesSection({
                   setForm((f) => ({ ...f, password: e.target.value }))
                 }
                 placeholder="Defaults to demo123"
-                className="w-full rounded-2xl border border-slate-200 px-3.5 py-2 text-xs outline-none focus:border-blue-500"
+                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
               />
             </div>
 
@@ -389,14 +389,14 @@ export default function AdminRolesSection({
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-2xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-2xl bg-[#0f2454] px-4 py-2 text-xs font-bold text-white hover:bg-blue-900 disabled:opacity-60"
+                className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-bold text-white hover:bg-[#1a473a] disabled:opacity-60"
               >
                 {submitting ? "Assigning..." : "Create Account"}
               </button>
