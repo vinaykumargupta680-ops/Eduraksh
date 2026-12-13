@@ -155,13 +155,13 @@ export default function StudentDashboard() {
   const sidebarItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "profile", label: "My Profile", icon: User },
-    { id: "verification", label: "APAAR Verification", icon: ShieldCheck },
-    { id: "academics", label: "Academic Records", icon: GraduationCap },
+    { id: "verification", label: "APAAR Verify", icon: ShieldCheck },
+    { id: "academics", label: "Academics", icon: GraduationCap },
     { id: "documents", label: "Document Vault", icon: FolderOpen },
     { id: "qr", label: "My QR Code", icon: QrCode },
     {
       id: "requests",
-      label: "Verification Requests",
+      label: "Verify Requests",
       icon: ClipboardCheck,
       badge: pendingRequestCount,
     },
@@ -215,9 +215,10 @@ export default function StudentDashboard() {
       sidebarItems={sidebarItems}
       activeSidebarId={activeTab}
       onSidebarSelect={setActiveTab}
+      compactSidebar
       sidebarNote={{
         title: "APAAR Connect (Demo)",
-        body: "Demo / Simulated student portal. Fictional data only — consent & masked fields protect your identity.",
+        body: "Demo / Simulated portal with consent-first privacy.",
       }}
     >
       {loading && (

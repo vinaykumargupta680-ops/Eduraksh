@@ -38,6 +38,7 @@ export default function DashboardLayout({
   activeSidebarId,
   onSidebarSelect,
   sidebarNote,
+  compactSidebar = false,
   children,
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -74,9 +75,9 @@ export default function DashboardLayout({
 
         {/* Sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 w-64 transform border-r border-slate-200 bg-white pt-4 transition-transform duration-200 lg:static lg:z-auto lg:min-h-[calc(100vh-4rem)] lg:translate-x-0 ${
-            sidebarOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
+          className={`fixed inset-y-0 left-0 z-50 transform border-r border-slate-200 bg-white transition-transform duration-200 lg:static lg:z-auto lg:min-h-[calc(100vh-4rem)] lg:translate-x-0 ${
+            compactSidebar ? "w-52 pt-3" : "w-64 pt-4"
+          } ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
         >
           <div className="flex items-center justify-between px-4 pb-3 lg:hidden">
             <span className="text-sm font-bold text-slate-900">Navigation</span>
@@ -89,11 +90,15 @@ export default function DashboardLayout({
             </button>
           </div>
 
-          <div className="px-3">
-            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <div className={compactSidebar ? "px-2" : "px-3"}>
+            <p
+              className={`font-semibold uppercase tracking-wider text-slate-400 ${
+                compactSidebar ? "px-2.5 pb-1.5 text-[10px]" : "px-3 pb-2 text-[11px]"
+              }`}
+            >
               Workspace
             </p>
-            <nav className="space-y-1">
+            <nav className={compactSidebar ? "space-y-0.5" : "space-y-1"}>
               {navItems.map((item) => {
                 const Icon = item.icon;
                 if (item.id && onSidebarSelect) {
@@ -106,19 +111,29 @@ export default function DashboardLayout({
                         onSidebarSelect(item.id);
                         setSidebarOpen(false);
                       }}
-                      className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition ${
+                      className={`flex w-full items-center justify-between gap-2 rounded-lg text-left font-medium transition ${
+                        compactSidebar ? "px-2.5 py-1.5 text-xs" : "px-3 py-2.5 text-sm"
+                      } ${
                         active
                           ? "bg-blue-50 text-blue-700"
                           : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                       }`}
                     >
-                      <span className="flex items-center gap-3">
-                        <Icon className="h-4 w-4 shrink-0" />
-                        {item.label}
+                      <span
+                        className={`flex min-w-0 items-center ${
+                          compactSidebar ? "gap-2" : "gap-3"
+                        }`}
+                      >
+                        <Icon
+                          className={`shrink-0 ${compactSidebar ? "h-3.5 w-3.5" : "h-4 w-4"}`}
+                        />
+                        <span className="truncate">{item.label}</span>
                       </span>
                       {item.badge > 0 && (
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          className={`rounded-full font-bold ${
+                            compactSidebar ? "px-1.5 py-0 text-[10px]" : "px-2 py-0.5 text-[11px]"
+                          } ${
                             active
                               ? "bg-blue-700 text-white"
                               : "bg-blue-100 text-blue-700"
@@ -137,32 +152,52 @@ export default function DashboardLayout({
                     key={item.to}
                     to={item.to}
                     onClick={() => setSidebarOpen(false)}
-                    className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                    className={`flex items-center rounded-lg font-medium transition ${
+                      compactSidebar
+                        ? "gap-2 px-2.5 py-1.5 text-xs"
+                        : "gap-3 px-3 py-2.5 text-sm"
+                    } ${
                       active
                         ? "bg-blue-50 text-blue-700"
                         : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon
+                      className={`shrink-0 ${compactSidebar ? "h-3.5 w-3.5" : "h-4 w-4"}`}
+                    />
                     {item.label}
                   </Link>
                 );
               })}
             </nav>
 
-            <div className="mt-6 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5">
-              <p className="text-xs font-semibold text-blue-900">
+            <div
+              className={`rounded-xl border border-blue-100 bg-blue-50/70 ${
+                compactSidebar ? "mt-4 p-2.5" : "mt-6 p-3.5"
+              }`}
+            >
+              <p
+                className={`font-semibold text-blue-900 ${
+                  compactSidebar ? "text-[11px]" : "text-xs"
+                }`}
+              >
                 {sidebarNote?.title || "APAAR Hackathon Flow"}
               </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-blue-800/80">
+              <p
+                className={`mt-1 leading-relaxed text-blue-800/80 ${
+                  compactSidebar ? "text-[10px]" : "text-[11px]"
+                }`}
+              >
                 {sidebarNote?.body ||
                   "AICTE approves Institute → Institute adds Student & Records → Student grants Consent → Public Verifier scans QR."}
               </p>
               <Link
                 to={user ? homeByRole[user.role] : "/login"}
-                className="mt-2 inline-block text-[11px] font-semibold text-blue-700 hover:underline"
+                className={`inline-block font-semibold text-blue-700 hover:underline ${
+                  compactSidebar ? "mt-1.5 text-[10px]" : "mt-2 text-[11px]"
+                }`}
               >
-                Active Role: {user?.role?.toUpperCase()}
+                Role: {user?.role?.toUpperCase()}
               </Link>
             </div>
           </div>
