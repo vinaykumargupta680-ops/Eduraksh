@@ -6,15 +6,30 @@ const ROLE_THEMES = {
   Admin: { r: 224, g: 162, b: 84, warmth: 0.96 },
 };
 
+function traceRoundedRect(ctx, x, y, w, h, radius) {
+  const r = Math.min(radius, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
 /**
- * Full-viewport interactive optical canvas powering 4 ambient login backdrops:
- * 1. Luminous Glass Orbs ('spheres')
+ * Full-viewport interactive optical canvas powering 4 Education-themed ambient login backdrops:
+ * 1. Floating Student, College & Academic Emblems ('education')
  * 2. Prismatic Light Caustics ('caustics')
- * 3. Consent Constellation ('nodes')
- * 4. Liquid Silk & Aura ('aurora')
+ * 3. Academic Trust Constellation ('nodes')
+ * 4. Liquid Silk & Mint Aura ('aurora')
  */
 export default function AmbientCanvas({
-  mode = "spheres",
+  mode = "education",
   activeRole = "College",
   pulseTrigger = null,
 }) {
@@ -65,7 +80,8 @@ export default function AmbientCanvas({
     };
 
     let shockwaves = [];
-    let spheres = [];
+    let eduObjects = [];
+    let eduSparks = [];
     let prismBeams = [];
     let dustMotes = [];
     let nodes = [];
@@ -87,56 +103,71 @@ export default function AmbientCanvas({
       const minDim = Math.min(width, height);
       const isMobile = width < 768;
 
-      spheres = [
+      // 1. Sculpted Education, Student & College Glass Emblems
+      eduObjects = [
         {
+          // Large Hero Academic Graduation Crest Medallion behind headline
+          kind: "gradCapMedallion",
           bx: isMobile ? width * 0.24 : width * 0.175,
           by: isMobile ? height * 0.25 : height * 0.37,
           x: isMobile ? width * 0.24 : width * 0.175,
           y: isMobile ? height * 0.25 : height * 0.37,
           vx: 0,
           vy: 0,
-          r: isMobile ? minDim * 0.23 : Math.min(width * 0.118, 168),
-          floatAmpX: 12,
-          floatAmpY: 16,
-          floatSpeed: 0.00075,
+          r: isMobile ? minDim * 0.22 : Math.min(width * 0.118, 166),
+          floatAmpX: 11,
+          floatAmpY: 15,
+          floatSpeed: 0.00072,
           phase: 0.4,
           mass: 2.3,
+          tiltBase: -0.05,
+          tiltAmp: 0.03,
           material: "porcelain",
-          warmTint: 0.08,
+          warmTint: 0.1,
         },
         {
-          bx: isMobile ? width * 0.74 : width * 0.535,
-          by: isMobile ? height * 0.65 : height * 0.75,
-          x: isMobile ? width * 0.74 : width * 0.535,
-          y: isMobile ? height * 0.65 : height * 0.75,
+          // Floating Frosted APAAR Student ID Pass Card in midground
+          kind: "studentIdCard",
+          bx: isMobile ? width * 0.72 : width * 0.525,
+          by: isMobile ? height * 0.67 : height * 0.76,
+          x: isMobile ? width * 0.72 : width * 0.525,
+          y: isMobile ? height * 0.67 : height * 0.76,
           vx: 0,
           vy: 0,
-          r: isMobile ? minDim * 0.095 : Math.min(width * 0.046, 65),
-          floatAmpX: 14,
+          r: isMobile ? 48 : 74,
+          floatAmpX: 13,
           floatAmpY: 12,
-          floatSpeed: 0.00105,
+          floatSpeed: 0.001,
           phase: 2.1,
-          mass: 1.25,
+          mass: 1.3,
+          tiltBase: -0.08,
+          tiltAmp: 0.045,
           material: "glass",
           warmTint: 0.22,
         },
         {
+          // Small Open Book Knowledge Tile bottom-left
+          kind: "openBook",
           bx: width * 0.27,
-          by: height * 0.805,
+          by: height * 0.81,
           x: width * 0.27,
-          y: height * 0.805,
+          y: height * 0.81,
           vx: 0,
           vy: 0,
-          r: isMobile ? 11 : 14,
+          r: isMobile ? 20 : 28,
           floatAmpX: 10,
-          floatAmpY: 14,
-          floatSpeed: 0.0014,
+          floatAmpY: 13,
+          floatSpeed: 0.00135,
           phase: 4.0,
-          mass: 0.7,
+          mass: 0.75,
+          tiltBase: 0.1,
+          tiltAmp: 0.06,
           material: "porcelain",
-          warmTint: 0.12,
+          warmTint: 0.14,
         },
         {
+          // University / College Campus Columns Glass Medallion behind auth card corner
+          kind: "collegeCampus",
           bx: width * 0.86,
           by: height * 0.22,
           x: width * 0.86,
@@ -144,31 +175,55 @@ export default function AmbientCanvas({
           vx: 0,
           vy: 0,
           r: isMobile ? 44 : 82,
-          floatAmpX: 16,
-          floatAmpY: 18,
+          floatAmpX: 15,
+          floatAmpY: 17,
           floatSpeed: 0.00065,
           phase: 1.3,
           mass: 1.6,
+          tiltBase: 0.06,
+          tiltAmp: 0.035,
           material: "glass",
-          warmTint: 0.38,
+          warmTint: 0.36,
         },
         {
-          bx: width * 0.065,
+          // Floating Degree Certificate / Academic Seal mid-left
+          kind: "diplomaScroll",
+          bx: width * 0.068,
           by: height * 0.67,
-          x: width * 0.065,
+          x: width * 0.068,
           y: height * 0.67,
           vx: 0,
           vy: 0,
-          r: isMobile ? 15 : 24,
+          r: isMobile ? 22 : 34,
           floatAmpX: 11,
-          floatAmpY: 15,
-          floatSpeed: 0.00115,
+          floatAmpY: 14,
+          floatSpeed: 0.00112,
           phase: 5.2,
           mass: 0.9,
+          tiltBase: -0.1,
+          tiltAmp: 0.055,
           material: "glass",
-          warmTint: 0.16,
+          warmTint: 0.18,
         },
       ];
+
+      // Floating miniature academic knowledge motes (diamonds, book Vs, degree dots)
+      eduSparks = [];
+      const sparkCount = isMobile ? 14 : 24;
+      for (let i = 0; i < sparkCount; i++) {
+        eduSparks.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          size: Math.random() * 4 + 3.5,
+          vx: (Math.random() - 0.5) * 0.18,
+          vy: -Math.random() * 0.22 - 0.06,
+          rot: Math.random() * Math.PI,
+          vRot: (Math.random() - 0.5) * 0.012,
+          shape: i % 3 === 0 ? "capDiamond" : i % 3 === 1 ? "bookV" : "mintDot",
+          phase: Math.random() * Math.PI * 2,
+          gold: i % 5 === 0,
+        });
+      }
 
       prismBeams = [
         { angle: 0.42, pos: 0.16, width: 170, speed: 0.00045, hue: "pearl", alpha: 0.34 },
@@ -265,9 +320,102 @@ export default function AmbientCanvas({
       ctx.fillRect(0, 0, width, height);
     };
 
-    const drawLuminousOrb = (s) => {
+    const drawEduEmblem = (s) => {
+      const tilt = s.tiltBase + Math.sin(time * s.floatSpeed * 0.9 + s.phase) * s.tiltAmp;
+
+      if (s.kind === "studentIdCard") {
+        const cardW = s.r * 2.18;
+        const cardH = s.r * 1.38;
+        const cornerR = Math.max(12, s.r * 0.24);
+
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(tilt);
+
+        // Soft caustic ground shadow under Student ID card
+        const shadowGrad = ctx.createRadialGradient(
+          s.r * 0.14,
+          s.r * 0.24,
+          s.r * 0.1,
+          s.r * 0.14,
+          s.r * 0.24,
+          s.r * 1.48
+        );
+        shadowGrad.addColorStop(0, "rgba(17, 49, 39, 0.22)");
+        shadowGrad.addColorStop(0.55, "rgba(25, 94, 74, 0.1)");
+        shadowGrad.addColorStop(1, "rgba(25, 94, 74, 0)");
+        ctx.fillStyle = shadowGrad;
+        ctx.beginPath();
+        ctx.ellipse(s.r * 0.12, s.r * 0.28, cardW * 0.62, cardH * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Frosted glass card surface
+        const cardGrad = ctx.createLinearGradient(-cardW / 2, -cardH / 2, cardW / 2, cardH / 2);
+        cardGrad.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+        cardGrad.addColorStop(0.55, "rgba(238, 248, 243, 0.65)");
+        cardGrad.addColorStop(1, "rgba(204, 232, 217, 0.52)");
+
+        traceRoundedRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, cornerR);
+        ctx.fillStyle = cardGrad;
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Student Avatar Emblem (Left)
+        const avX = -cardW * 0.26;
+        const avY = -cardH * 0.04;
+        const avR = cardH * 0.22;
+        ctx.fillStyle = "rgba(155, 226, 194, 0.45)";
+        ctx.beginPath();
+        ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(17, 49, 39, 0.42)";
+        ctx.beginPath();
+        ctx.arc(avX, avY - avR * 0.18, avR * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(avX, avY + avR * 0.56, avR * 0.55, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.fill();
+
+        // Gold Verified Dot + Credential Lines (Right)
+        ctx.fillStyle = "rgba(244, 185, 117, 0.92)";
+        ctx.beginPath();
+        ctx.arc(-cardW * 0.02, -cardH * 0.22, cardH * 0.055, 0, Math.PI * 2);
+        ctx.fill();
+
+        traceRoundedRect(ctx, cardW * 0.06, -cardH * 0.26, cardW * 0.34, cardH * 0.08, 4);
+        ctx.fillStyle = "rgba(25, 94, 74, 0.28)";
+        ctx.fill();
+
+        traceRoundedRect(ctx, -cardW * 0.04, -cardH * 0.04, cardW * 0.44, cardH * 0.09, 4);
+        ctx.fillStyle = "rgba(17, 49, 39, 0.22)";
+        ctx.fill();
+
+        traceRoundedRect(ctx, -cardW * 0.04, cardH * 0.14, cardW * 0.3, cardH * 0.075, 4);
+        ctx.fillStyle = "rgba(25, 94, 74, 0.16)";
+        ctx.fill();
+
+        // Bottom-right miniature 2x2 QR mark
+        const qrS = cardH * 0.08;
+        const qrX = cardW * 0.28;
+        const qrY = cardH * 0.12;
+        ctx.fillStyle = "rgba(17, 49, 39, 0.25)";
+        ctx.fillRect(qrX, qrY, qrS, qrS);
+        ctx.fillRect(qrX + qrS * 1.35, qrY, qrS, qrS);
+        ctx.fillRect(qrX, qrY + qrS * 1.35, qrS, qrS);
+        ctx.fillStyle = "rgba(25, 94, 74, 0.45)";
+        ctx.fillRect(qrX + qrS * 1.35, qrY + qrS * 1.35, qrS, qrS);
+
+        ctx.restore();
+        return;
+      }
+
       ctx.save();
 
+      // 1. Caustic Ground Shadow under Medallion
       const shadowOffsetX = s.r * 0.16;
       const shadowOffsetY = s.r * 0.24;
       const shadowGrad = ctx.createRadialGradient(
@@ -296,6 +444,7 @@ export default function AmbientCanvas({
       ctx.arc(s.x + shadowOffsetX, s.y + shadowOffsetY, s.r * 1.36, 0, Math.PI * 2);
       ctx.fill();
 
+      // 2. Sculpted Porcelain / Frosted Optical Disc
       const lightX = s.x - s.r * 0.35;
       const lightY = s.y - s.r * 0.38;
       const bodyGrad = ctx.createRadialGradient(lightX, lightY, s.r * 0.04, s.x, s.y, s.r);
@@ -317,6 +466,7 @@ export default function AmbientCanvas({
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
 
+      // Subsurface Emerald Rim Bounce Light
       const rimGrad = ctx.createRadialGradient(
         s.x + s.r * 0.46,
         s.y + s.r * 0.18,
@@ -336,6 +486,136 @@ export default function AmbientCanvas({
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
 
+      // 3. Engraved Minimal Academic / College / Student Emblem Inside Medallion
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(tilt);
+
+      const u = s.r;
+      if (s.kind === "gradCapMedallion") {
+        // Graduation Mortarboard Diamond + Crown + Gold Tassel
+        ctx.strokeStyle = "rgba(17, 49, 39, 0.24)";
+        ctx.fillStyle = "rgba(25, 94, 74, 0.1)";
+        ctx.lineWidth = Math.max(1.5, u * 0.02);
+        ctx.lineJoin = "round";
+
+        // Outer concentric academic crest ring
+        ctx.beginPath();
+        ctx.arc(0, 0, u * 0.72, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(25, 94, 74, 0.12)";
+        ctx.stroke();
+
+        // Mortarboard Top Diamond
+        ctx.beginPath();
+        ctx.moveTo(0, -u * 0.34);
+        ctx.lineTo(u * 0.42, -u * 0.14);
+        ctx.lineTo(0, u * 0.06);
+        ctx.lineTo(-u * 0.42, -u * 0.14);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(17, 49, 39, 0.12)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(17, 49, 39, 0.28)";
+        ctx.stroke();
+
+        // Mortarboard Skullcap Base
+        ctx.beginPath();
+        ctx.moveTo(-u * 0.23, -u * 0.02);
+        ctx.lineTo(-u * 0.23, u * 0.15);
+        ctx.quadraticCurveTo(0, u * 0.27, u * 0.23, u * 0.15);
+        ctx.lineTo(u * 0.23, -u * 0.02);
+        ctx.stroke();
+
+        // Hanging Tassel with Amber-Gold Tip
+        ctx.beginPath();
+        ctx.moveTo(u * 0.35, -u * 0.1);
+        ctx.lineTo(u * 0.35, u * 0.16);
+        ctx.strokeStyle = "rgba(25, 94, 74, 0.35)";
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(244, 185, 117, 0.78)";
+        ctx.beginPath();
+        ctx.arc(u * 0.35, u * 0.19, Math.max(3, u * 0.045), 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle Open Book Arc at bottom
+        ctx.strokeStyle = "rgba(25, 94, 74, 0.2)";
+        ctx.beginPath();
+        ctx.moveTo(-u * 0.28, u * 0.38);
+        ctx.quadraticCurveTo(-u * 0.14, u * 0.32, 0, u * 0.39);
+        ctx.quadraticCurveTo(u * 0.14, u * 0.32, u * 0.28, u * 0.38);
+        ctx.stroke();
+      } else if (s.kind === "collegeCampus") {
+        // Architectural College Pediment, Pillars & Steps
+        ctx.strokeStyle = "rgba(17, 49, 39, 0.34)";
+        ctx.fillStyle = "rgba(25, 94, 74, 0.12)";
+        ctx.lineWidth = Math.max(1.4, u * 0.026);
+        ctx.lineJoin = "round";
+
+        // Triangular Pediment Roof
+        ctx.beginPath();
+        ctx.moveTo(0, -u * 0.38);
+        ctx.lineTo(u * 0.44, -u * 0.14);
+        ctx.lineTo(-u * 0.44, -u * 0.14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 4 Classical Pillars
+        const pillarOffsets = [-0.3, -0.1, 0.1, 0.3];
+        pillarOffsets.forEach((px) => {
+          ctx.beginPath();
+          ctx.moveTo(u * px, -u * 0.12);
+          ctx.lineTo(u * px, u * 0.24);
+          ctx.stroke();
+        });
+
+        // Base Plinth Steps
+        ctx.beginPath();
+        ctx.moveTo(-u * 0.4, u * 0.25);
+        ctx.lineTo(u * 0.4, u * 0.25);
+        ctx.moveTo(-u * 0.46, u * 0.34);
+        ctx.lineTo(u * 0.46, u * 0.34);
+        ctx.stroke();
+      } else if (s.kind === "openBook") {
+        // Crisp Open Textbook Emblem
+        ctx.strokeStyle = "rgba(17, 49, 39, 0.4)";
+        ctx.lineWidth = Math.max(1.3, u * 0.055);
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+
+        ctx.beginPath();
+        ctx.moveTo(0, -u * 0.24);
+        ctx.quadraticCurveTo(-u * 0.25, -u * 0.34, -u * 0.46, -u * 0.2);
+        ctx.lineTo(-u * 0.46, u * 0.28);
+        ctx.quadraticCurveTo(-u * 0.25, u * 0.16, 0, u * 0.28);
+        ctx.quadraticCurveTo(u * 0.25, u * 0.16, u * 0.46, u * 0.28);
+        ctx.lineTo(u * 0.46, -u * 0.2);
+        ctx.quadraticCurveTo(u * 0.25, -u * 0.34, 0, -u * 0.24);
+        ctx.lineTo(0, u * 0.28);
+        ctx.stroke();
+      } else if (s.kind === "diplomaScroll") {
+        // Degree Certificate Sheet & Award Seal
+        ctx.strokeStyle = "rgba(17, 49, 39, 0.38)";
+        ctx.lineWidth = Math.max(1.3, u * 0.05);
+        traceRoundedRect(ctx, -u * 0.36, -u * 0.26, u * 0.72, u * 0.52, u * 0.08);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-u * 0.2, -u * 0.08);
+        ctx.lineTo(u * 0.14, -u * 0.08);
+        ctx.moveTo(-u * 0.2, u * 0.06);
+        ctx.lineTo(u * 0.08, u * 0.06);
+        ctx.stroke();
+
+        // Gold Academic Seal
+        ctx.fillStyle = "rgba(244, 185, 117, 0.9)";
+        ctx.beginPath();
+        ctx.arc(u * 0.2, u * 0.1, u * 0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+
       if (s.material === "glass") {
         ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
         ctx.lineWidth = 1.25;
@@ -352,6 +632,58 @@ export default function AmbientCanvas({
       }
 
       ctx.restore();
+    };
+
+    const updateAndDrawEduSparks = () => {
+      for (let i = 0; i < eduSparks.length; i++) {
+        const sp = eduSparks[i];
+        sp.x += sp.vx + Math.sin(time * 0.001 + sp.phase) * 0.16;
+        sp.y += sp.vy;
+        sp.rot += sp.vRot;
+
+        if (sp.y < -18) {
+          sp.y = height + 18;
+          sp.x = Math.random() * width;
+        }
+        if (sp.x < -18) sp.x = width + 18;
+        if (sp.x > width + 18) sp.x = -18;
+
+        const alpha = 0.28 + Math.sin(time * 0.0024 + sp.phase) * 0.16;
+        ctx.save();
+        ctx.translate(sp.x, sp.y);
+        ctx.rotate(sp.rot);
+
+        if (sp.shape === "capDiamond") {
+          ctx.strokeStyle = sp.gold
+            ? `rgba(244, 185, 117, ${alpha * 1.4})`
+            : `rgba(17, 49, 39, ${alpha})`;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(0, -sp.size);
+          ctx.lineTo(sp.size * 1.25, 0);
+          ctx.lineTo(0, sp.size);
+          ctx.lineTo(-sp.size * 1.25, 0);
+          ctx.closePath();
+          ctx.stroke();
+        } else if (sp.shape === "bookV") {
+          ctx.strokeStyle = `rgba(25, 94, 74, ${alpha * 1.15})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-sp.size, -sp.size * 0.4);
+          ctx.quadraticCurveTo(-sp.size * 0.4, -sp.size * 0.7, 0, -sp.size * 0.2);
+          ctx.quadraticCurveTo(sp.size * 0.4, -sp.size * 0.7, sp.size, -sp.size * 0.4);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = sp.gold
+            ? `rgba(244, 185, 117, ${alpha * 1.2})`
+            : `rgba(155, 226, 194, ${alpha * 1.5})`;
+          ctx.beginPath();
+          ctx.arc(0, 0, sp.size * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
     };
 
     const updateAndDrawShockwaves = () => {
@@ -383,8 +715,9 @@ export default function AmbientCanvas({
       }
     };
 
-    const renderSpheresMode = () => {
+    const renderEducationMode = () => {
       drawSignatureBackdrop(1.0);
+      updateAndDrawEduSparks();
 
       if (pointer.active) {
         const spot = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 260);
@@ -395,8 +728,8 @@ export default function AmbientCanvas({
         ctx.fillRect(0, 0, width, height);
       }
 
-      for (let i = 0; i < spheres.length; i++) {
-        const s = spheres[i];
+      for (let i = 0; i < eduObjects.length; i++) {
+        const s = eduObjects[i];
         const targetX = s.bx + Math.sin(time * s.floatSpeed + s.phase) * s.floatAmpX;
         const targetY = s.by + Math.cos(time * s.floatSpeed * 0.9 + s.phase) * s.floatAmpY;
 
@@ -431,7 +764,7 @@ export default function AmbientCanvas({
         s.x += s.vx;
         s.y += s.vy;
 
-        drawLuminousOrb(s);
+        drawEduEmblem(s);
       }
     };
 
@@ -519,9 +852,9 @@ export default function AmbientCanvas({
         ctx.fill();
       }
 
-      spheres.slice(0, 2).forEach((s) => {
+      eduObjects.filter((s) => s.kind === "gradCapMedallion" || s.kind === "collegeCampus").forEach((s) => {
         ctx.globalAlpha = 0.72;
-        drawLuminousOrb({ ...s, material: "glass" });
+        drawEduEmblem({ ...s, material: "glass" });
         ctx.globalAlpha = 1;
       });
 
@@ -736,8 +1069,8 @@ export default function AmbientCanvas({
       pointer.pulse *= 0.92;
 
       const activeMode = modeRef.current;
-      if (activeMode === "spheres") {
-        renderSpheresMode();
+      if (activeMode === "education" || activeMode === "spheres") {
+        renderEducationMode();
       } else if (activeMode === "caustics") {
         renderCausticsMode();
       } else if (activeMode === "nodes") {

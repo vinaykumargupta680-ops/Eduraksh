@@ -41,16 +41,16 @@ const ROLE_PILLS = [
   },
 ];
 
-const BACKGROUND_MODES = ["spheres", "caustics", "nodes", "aurora"];
+const BACKGROUND_MODES = ["education", "caustics", "nodes", "aurora"];
 
 /**
  * Editorial Frosted Glass & Interactive Optical Canvas Login page for Eduraksh:
- * Double-click the page background/center to cycle 4 interactive optical animations,
+ * Double-click the page background/center to cycle 4 interactive Education optical animations,
  * 3D specular card tilt, sliding role selector, Sign In / Create Account flow, and 1-click demo login.
  */
 export default function Login() {
   const [authMode, setAuthMode] = useState("signin"); // "signin" | "signup"
-  const [bgMode, setBgMode] = useState("spheres");
+  const [bgMode, setBgMode] = useState("education");
   const [activeRoleIndex, setActiveRoleIndex] = useState(0);
 
   const [fullName, setFullName] = useState("");
