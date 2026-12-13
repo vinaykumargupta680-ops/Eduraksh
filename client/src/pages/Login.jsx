@@ -211,7 +211,7 @@ export default function Login() {
   return (
     <div
       onDoubleClick={handlePageDoubleClick}
-      className="relative flex min-h-screen flex-col justify-between overflow-x-hidden bg-[#ECEEF1] text-[#16181D] selection:bg-[#FF6B4A]/20 selection:text-[#16181D]"
+      className="relative flex min-h-screen flex-col justify-between overflow-x-hidden bg-[#C8D0DC] text-[#16181D] selection:bg-[#FF6B4A]/20 selection:text-[#16181D]"
     >
       {/* Full-Viewport Interactive Optical Canvas */}
       <AmbientCanvas
@@ -222,7 +222,7 @@ export default function Login() {
 
       {/* Subtle Procedural Grain & Depth Vignette */}
       <div className="login-film-grain pointer-events-none fixed inset-0 z-[1]" />
-      <div className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(circle_at_center,transparent_52%,rgba(214,220,230,0.48)_100%)]" />
+      <div className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(circle_at_center,transparent_45%,rgba(148,159,178,0.52)_100%)]" />
 
       {/* Top Navigation Header */}
       <header className="pointer-events-none relative z-10 mx-auto flex w-full max-w-[1380px] items-center justify-between px-6 pt-6 sm:px-10 sm:pt-8">
@@ -275,7 +275,7 @@ export default function Login() {
               the surface.
             </h1>
 
-            <p className="max-w-[405px] text-[14.5px] leading-[1.6] font-normal text-[#4E5562] select-none sm:text-[15.5px]">
+            <p className="max-w-[405px] text-[14.5px] leading-[1.6] font-normal text-[#3B4250] select-none sm:text-[15.5px]">
               Eduraksh identity, reimagined through clarity. Verified APAAR credentials
               built from consented records and transparent light.
             </p>

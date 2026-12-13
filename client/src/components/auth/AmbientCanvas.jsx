@@ -234,7 +234,7 @@ export default function AmbientCanvas({
 
       const { r, g, b, warmth } = currentRoleTheme;
 
-      ctx.fillStyle = "#ECEEF1";
+      ctx.fillStyle = "#C8D0DC";
       ctx.fillRect(0, 0, width, height);
 
       const coolGrad = ctx.createRadialGradient(
@@ -245,9 +245,9 @@ export default function AmbientCanvas({
         height * 0.36,
         Math.max(width, height) * 0.78
       );
-      coolGrad.addColorStop(0, "rgba(249, 250, 253, 0.92)");
-      coolGrad.addColorStop(0.55, "rgba(232, 236, 243, 0.42)");
-      coolGrad.addColorStop(1, "rgba(222, 227, 235, 0)");
+      coolGrad.addColorStop(0, "rgba(226, 232, 241, 0.72)");
+      coolGrad.addColorStop(0.55, "rgba(196, 205, 219, 0.35)");
+      coolGrad.addColorStop(1, "rgba(176, 186, 203, 0)");
       ctx.fillStyle = coolGrad;
       ctx.fillRect(0, 0, width, height);
 
@@ -257,10 +257,10 @@ export default function AmbientCanvas({
       const wMul = warmBoost * warmth;
 
       const warmGrad = ctx.createRadialGradient(warmX, warmY, 10, warmX, warmY, warmRadius);
-      warmGrad.addColorStop(0, `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${0.34 * wMul})`);
-      warmGrad.addColorStop(0.4, `rgba(248, 177, 149, ${0.22 * wMul})`);
-      warmGrad.addColorStop(0.75, `rgba(242, 206, 194, ${0.08 * wMul})`);
-      warmGrad.addColorStop(1, "rgba(236, 238, 241, 0)");
+      warmGrad.addColorStop(0, `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${0.38 * wMul})`);
+      warmGrad.addColorStop(0.4, `rgba(248, 177, 149, ${0.24 * wMul})`);
+      warmGrad.addColorStop(0.75, `rgba(228, 186, 178, ${0.1 * wMul})`);
+      warmGrad.addColorStop(1, "rgba(200, 208, 220, 0)");
       ctx.fillStyle = warmGrad;
       ctx.fillRect(0, 0, width, height);
     };
@@ -281,15 +281,15 @@ export default function AmbientCanvas({
       if (s.material === "glass") {
         shadowGrad.addColorStop(
           0,
-          `rgba(${Math.round(currentRoleTheme.r)}, ${Math.round(currentRoleTheme.g)}, ${Math.round(currentRoleTheme.b)}, 0.18)`
+          `rgba(${Math.round(currentRoleTheme.r)}, ${Math.round(currentRoleTheme.g)}, ${Math.round(currentRoleTheme.b)}, 0.22)`
         );
-        shadowGrad.addColorStop(0.35, "rgba(130, 138, 154, 0.16)");
-        shadowGrad.addColorStop(0.7, "rgba(155, 163, 176, 0.06)");
-        shadowGrad.addColorStop(1, "rgba(155, 163, 176, 0)");
+        shadowGrad.addColorStop(0.35, "rgba(88, 98, 118, 0.22)");
+        shadowGrad.addColorStop(0.7, "rgba(110, 122, 142, 0.1)");
+        shadowGrad.addColorStop(1, "rgba(110, 122, 142, 0)");
       } else {
-        shadowGrad.addColorStop(0, "rgba(126, 134, 148, 0.26)");
-        shadowGrad.addColorStop(0.55, "rgba(155, 163, 176, 0.10)");
-        shadowGrad.addColorStop(1, "rgba(155, 163, 176, 0)");
+        shadowGrad.addColorStop(0, "rgba(72, 82, 98, 0.34)");
+        shadowGrad.addColorStop(0.55, "rgba(92, 102, 120, 0.14)");
+        shadowGrad.addColorStop(1, "rgba(92, 102, 120, 0)");
       }
       ctx.fillStyle = shadowGrad;
       ctx.beginPath();
