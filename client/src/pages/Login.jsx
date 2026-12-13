@@ -65,6 +65,7 @@ export default function Login() {
   const [glintPos, setGlintPos] = useState({ x: "50%", y: "20%", visible: false });
   const [pulseTrigger, setPulseTrigger] = useState(null);
   const [cardBanner, setCardBanner] = useState("");
+  const [studyGlow, setStudyGlow] = useState(false);
 
   const cardRef = useRef(null);
   const { login, register, isAuthenticated, user } = useAuth();
@@ -81,12 +82,13 @@ export default function Login() {
     }
   }, [isAuthenticated, user, navigate]);
 
-  const firePulse = (x, y, strength = 1, burstNodes = false) => {
+  const firePulse = (x, y, strength = 1, burstNodes = false, comet = false) => {
     setPulseTrigger({
       x,
       y,
       strength,
       burstNodes,
+      comet,
       seq: Date.now() + Math.random(),
     });
   };
@@ -107,7 +109,7 @@ export default function Login() {
     }
     if (cardRef.current) {
       const rect = cardRef.current.getBoundingClientRect();
-      firePulse(rect.left + rect.width * 0.5, rect.top + 85, 0.75);
+      firePulse(rect.left + rect.width * 0.5, rect.top + 85, 0.75, false, true);
     }
   };
 
@@ -218,6 +220,7 @@ export default function Login() {
         mode={bgMode}
         activeRole={currentRole.id}
         pulseTrigger={pulseTrigger}
+        studyGlow={studyGlow}
       />
 
       {/* Subtle Procedural Grain & Depth Vignette */}
@@ -250,14 +253,23 @@ export default function Login() {
           </span>
         </Link>
 
-        <div className="hidden items-center gap-2.5 text-[10px] font-semibold tracking-[0.22em] text-[#456256] uppercase select-none sm:flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#195e4a]" />
+        <button
+          type="button"
+          onClick={() => setStudyGlow((prev) => !prev)}
+          title="Click to toggle Campus Study Dusk Glow"
+          className="pointer-events-auto hidden items-center gap-2.5 rounded-full border border-white/60 bg-white/35 px-3.5 py-1.5 text-[10px] font-semibold tracking-[0.2em] text-[#456256] uppercase backdrop-blur-md transition hover:bg-white/65 select-none sm:flex"
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full transition-colors ${
+              studyGlow ? "bg-[#f4b975] shadow-[0_0_8px_#f4b975]" : "bg-[#195e4a]"
+            }`}
+          />
           <span>APAAR REGISTRY</span>
           <span className="text-[#88a396]">/</span>
           <span>CONSENT</span>
           <span className="text-[#88a396]">/</span>
           <span>VERIFIED ACCESS</span>
-        </div>
+        </button>
       </header>
 
       {/* Main Two-Column Split Layout */}
@@ -265,17 +277,19 @@ export default function Login() {
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
           {/* Left Hero Column */}
           <section className="flex flex-col items-start text-left lg:col-span-6 lg:pr-6">
-            <p className="mb-3.5 text-[10.5px] font-semibold tracking-[0.24em] text-[#3f5d50] uppercase select-none sm:text-[11px]">
+            <p className="animate-fade-slide mb-3.5 text-[10.5px] font-semibold tracking-[0.24em] text-[#3f5d50] uppercase select-none sm:text-[11px]">
               In The Art Of Academic Trust
             </p>
 
-            <h1 className="font-display-jakarta mb-5 text-[3.1rem] leading-[0.98] font-extrabold tracking-[-0.035em] text-[#113127] select-none sm:text-[4.15rem] xl:text-[4.65rem]">
+            <h1 className="font-display-jakarta animate-bento-in mb-5 text-[3.1rem] leading-[0.98] font-extrabold tracking-[-0.035em] text-[#113127] select-none sm:text-[4.15rem] xl:text-[4.65rem]">
               Beyond
               <br />
-              the surface.
+              <span className="bg-gradient-to-r from-[#113127] via-[#195e4a] to-[#0e2a21] bg-clip-text text-transparent">
+                the surface.
+              </span>
             </h1>
 
-            <p className="max-w-[405px] text-[14.5px] leading-[1.6] font-normal text-[#2e483d] select-none sm:text-[15.5px]">
+            <p className="animate-bento-in stagger-1 max-w-[405px] text-[14.5px] leading-[1.6] font-normal text-[#2e483d] select-none sm:text-[15.5px]">
               Eduraksh identity, reimagined through clarity. Verified APAAR credentials
               built from consented records and transparent light.
             </p>
@@ -293,8 +307,22 @@ export default function Login() {
               style={{
                 transform: `rotateX(${cardTilt.rx.toFixed(2)}deg) rotateY(${cardTilt.ry.toFixed(2)}deg)`,
               }}
-              className="login-glass-card pointer-events-auto relative w-full max-w-[376px] overflow-hidden rounded-[24px] p-5 sm:p-7"
+              className="login-glass-card animate-card-enter pointer-events-auto relative w-full max-w-[376px] overflow-hidden rounded-[24px] p-5 sm:p-7"
             >
+              {/* Subtle Role-Aware Ambient Glow Inside Glass Card */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-14 -right-14 h-44 w-44 rounded-full blur-2xl transition-colors duration-500"
+                style={{
+                  backgroundColor:
+                    currentRole.id === "Admin"
+                      ? "rgba(244, 185, 117, 0.34)"
+                      : currentRole.id === "Student"
+                        ? "rgba(155, 226, 194, 0.44)"
+                        : "rgba(25, 94, 74, 0.2)",
+                }}
+              />
+
               {/* Dynamic Specular Glint Overlay */}
               <div
                 className="login-card-glint absolute inset-0 rounded-[24px] transition-opacity duration-300"

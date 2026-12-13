@@ -32,15 +32,21 @@ export default function AmbientCanvas({
   mode = "education",
   activeRole = "College",
   pulseTrigger = null,
+  studyGlow = false,
 }) {
   const canvasRef = useRef(null);
   const modeRef = useRef(mode);
+  const studyGlowRef = useRef(studyGlow);
   const targetThemeRef = useRef({ ...(ROLE_THEMES[activeRole] || ROLE_THEMES.College) });
   const triggerActionsRef = useRef(null);
 
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
+
+  useEffect(() => {
+    studyGlowRef.current = studyGlow;
+  }, [studyGlow]);
 
   useEffect(() => {
     targetThemeRef.current = { ...(ROLE_THEMES[activeRole] || ROLE_THEMES.College) };
@@ -52,7 +58,8 @@ export default function AmbientCanvas({
       pulseTrigger.x,
       pulseTrigger.y,
       pulseTrigger.strength ?? 1,
-      pulseTrigger.burstNodes ?? false
+      pulseTrigger.burstNodes ?? false,
+      pulseTrigger.comet ?? false
     );
   }, [pulseTrigger]);
 
@@ -80,6 +87,8 @@ export default function AmbientCanvas({
     };
 
     let shockwaves = [];
+    let comets = [];
+    let birds = [];
     let eduObjects = [];
     let eduSparks = [];
     let prismBeams = [];
@@ -87,6 +96,7 @@ export default function AmbientCanvas({
     let nodes = [];
     let pulses = [];
     let silkRibbons = [];
+    let duskBlend = 0;
 
     const spawnShockwave = (x, y, strength = 1) => {
       shockwaves.push({
@@ -96,6 +106,19 @@ export default function AmbientCanvas({
         maxRadius: Math.max(width, height) * (0.48 * strength),
         alpha: 0.45 * strength,
         speed: 7.5 * strength,
+      });
+    };
+
+    const spawnVerificationComet = (targetX, targetY) => {
+      const startX = width < 768 ? width * 0.5 : width * 0.365;
+      const startY = height - (width < 768 ? 140 : 210);
+      comets.push({
+        sx: startX,
+        sy: startY,
+        tx: targetX ?? width * 0.72,
+        ty: targetY ?? height * 0.48,
+        t: 0,
+        speed: 0.022,
       });
     };
 
@@ -268,6 +291,14 @@ export default function AmbientCanvas({
         { baseY: height * 0.68, amp: 64, freq: 0.0025, speed: 0.0013, phase: 3.3, warm: true, thickness: 160 },
         { baseY: height * 0.84, amp: 48, freq: 0.002, speed: 0.00095, phase: 4.8, warm: false, thickness: 120 },
       ];
+
+      // Graceful campus swallows gliding across the upper skyline
+      birds = [
+        { x: width * 0.24, y: height * 0.64, vx: 0.28, vy: -0.04, size: 7, phase: 0.2 },
+        { x: width * 0.29, y: height * 0.61, vx: 0.31, vy: -0.03, size: 5.5, phase: 1.4 },
+        { x: width * 0.46, y: height * 0.58, vx: 0.24, vy: -0.02, size: 6, phase: 2.7 },
+        { x: width * 0.52, y: height * 0.63, vx: 0.27, vy: -0.035, size: 4.8, phase: 3.9 },
+      ];
     };
 
     const resizeCanvas = () => {
@@ -343,15 +374,19 @@ export default function AmbientCanvas({
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      // Glowing Study Windows on Left Library Wing
+      // Glowing Study Windows on Left Library Wing (warm near cursor or in Study Dusk)
       for (let row = 0; row < 2; row++) {
         for (let col = 0; col < 5; col++) {
           const wx = libX + (18 + col * 28) * s;
           const wy = baseY - libH + (18 + row * 28) * s;
           const glowPhase = Math.sin(time * 0.0012 + col * 0.9 + row) * 0.5 + 0.5;
+          const nearCursor = pointer.active
+            ? Math.max(0, 1 - Math.hypot(pointer.x - wx, pointer.y - wy) / 140)
+            : 0;
+          const amberBoost = duskBlend * 0.38 + nearCursor * 0.45;
           ctx.fillStyle =
-            (col + row) % 2 === 0
-              ? `rgba(244, 185, 117, ${(0.24 + glowPhase * 0.14) * warmth})`
+            (col + row) % 2 === 0 || amberBoost > 0.2
+              ? `rgba(244, 185, 117, ${(0.24 + glowPhase * 0.14 + amberBoost) * warmth})`
               : `rgba(155, 226, 194, ${0.24 + glowPhase * 0.12})`;
           traceRoundedRect(ctx, wx, wy, 14 * s, 18 * s, 4 * s);
           ctx.fill();
@@ -379,33 +414,80 @@ export default function AmbientCanvas({
       ctx.fillStyle = "rgba(17, 49, 39, 0.19)";
       ctx.fill();
 
+      const spireTopY = baseY - towerH - 48 * s;
       ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(hallCenterX, baseY - towerH - 25 * s);
-      ctx.lineTo(hallCenterX, baseY - towerH - 46 * s);
+      ctx.lineTo(hallCenterX, spireTopY);
       ctx.stroke();
 
-      // Illuminated Campus Clock Face
+      // Fluttering Emerald & Gold Campus Pennant Flag at Spire Peak
+      const wave1 = Math.sin(time * 0.005) * 3.5 * s;
+      const wave2 = Math.cos(time * 0.005) * 4 * s;
+      ctx.beginPath();
+      ctx.moveTo(hallCenterX, spireTopY + 2 * s);
+      ctx.quadraticCurveTo(
+        hallCenterX + 14 * s,
+        spireTopY - 2 * s + wave1,
+        hallCenterX + 26 * s,
+        spireTopY + 4 * s + wave2
+      );
+      ctx.lineTo(hallCenterX + 21 * s, spireTopY + 10 * s + wave2 * 0.7);
+      ctx.quadraticCurveTo(
+        hallCenterX + 12 * s,
+        spireTopY + 7 * s + wave1,
+        hallCenterX,
+        spireTopY + 13 * s
+      );
+      ctx.closePath();
+      ctx.fillStyle = duskBlend > 0.3 ? "rgba(244, 185, 117, 0.78)" : "rgba(25, 94, 74, 0.58)";
+      ctx.fill();
+
+      // Illuminated Campus Clock Face with Real-Time Hands + Interactive Chime Pulse
       const clockY = baseY - towerH + 30 * s;
       const clockR = 13 * s;
-      ctx.fillStyle = `rgba(244, 185, 117, ${0.42 * warmth})`;
+      const clockHover = pointer.active
+        ? Math.max(0, 1 - Math.hypot(pointer.x - hallCenterX, pointer.y - clockY) / 120)
+        : 0;
+
+      if (clockHover > 0.1 || duskBlend > 0.15) {
+        const ringR = clockR + 6 * s + (Math.sin(time * 0.004) * 0.5 + 0.5) * 14 * s;
+        ctx.strokeStyle = `rgba(244, 185, 117, ${(clockHover * 0.5 + duskBlend * 0.25)})`;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(hallCenterX, clockY, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = `rgba(244, 185, 117, ${(0.42 + duskBlend * 0.35 + clockHover * 0.3) * warmth})`;
       ctx.beginPath();
       ctx.arc(hallCenterX, clockY, clockR + 3 * s, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
       ctx.beginPath();
       ctx.arc(hallCenterX, clockY, clockR, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = "rgba(17, 49, 39, 0.65)";
-      ctx.lineWidth = Math.max(1, 1.3 * s);
+      const now = new Date();
+      const hourAngle = ((now.getHours() % 12) + now.getMinutes() / 60) * (Math.PI / 6) - Math.PI / 2;
+      const minAngle = (now.getMinutes() + now.getSeconds() / 60) * (Math.PI / 30) - Math.PI / 2;
+
+      ctx.strokeStyle = "rgba(17, 49, 39, 0.78)";
+      ctx.lineWidth = Math.max(1.1, 1.35 * s);
+      ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(hallCenterX, clockY);
-      ctx.lineTo(hallCenterX, clockY - clockR * 0.55);
+      ctx.lineTo(
+        hallCenterX + Math.cos(hourAngle) * clockR * 0.5,
+        clockY + Math.sin(hourAngle) * clockR * 0.5
+      );
       ctx.moveTo(hallCenterX, clockY);
-      ctx.lineTo(hallCenterX + clockR * 0.48, clockY + clockR * 0.18);
+      ctx.lineTo(
+        hallCenterX + Math.cos(minAngle) * clockR * 0.72,
+        clockY + Math.sin(minAngle) * clockR * 0.72
+      );
       ctx.stroke();
 
       // Main Classical Hall Body + Triangular Pediment + 6 Pillars
@@ -497,10 +579,48 @@ export default function AmbientCanvas({
         ctx.fill();
       });
 
+      // Campus Courtyard Lantern Lights
+      const lanterns = [
+        libX + 20 * s,
+        hallX - 10 * s,
+        hallCenterX - 42 * s,
+        hallCenterX + 42 * s,
+        rightStartX + 30 * s,
+      ];
+      lanterns.forEach((lx, idx) => {
+        const lPulse = 0.55 + Math.sin(time * 0.003 + idx * 1.4) * 0.25 + duskBlend * 0.35;
+        const lGrad = ctx.createRadialGradient(lx, baseY - 12 * s, 0, lx, baseY - 12 * s, 16 * s);
+        lGrad.addColorStop(0, `rgba(244, 185, 117, ${0.75 * lPulse})`);
+        lGrad.addColorStop(1, "rgba(244, 185, 117, 0)");
+        ctx.fillStyle = lGrad;
+        ctx.beginPath();
+        ctx.arc(lx, baseY - 12 * s, 16 * s, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Graceful Campus Birds Gliding Over Horizon
+      birds.forEach((b) => {
+        b.x += b.vx;
+        b.y += b.vy + Math.sin(time * 0.0015 + b.phase) * 0.06;
+        if (b.x > width + 40) {
+          b.x = -30;
+          b.y = height * (0.55 + ((b.phase * 0.07) % 0.14));
+        }
+        const flap = Math.sin(time * 0.0065 + b.phase) * (b.size * 0.55);
+        ctx.strokeStyle = "rgba(17, 49, 39, 0.34)";
+        ctx.lineWidth = 1.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(b.x - b.size, b.y - flap);
+        ctx.quadraticCurveTo(b.x - b.size * 0.45, b.y - b.size * 0.45, b.x, b.y);
+        ctx.quadraticCurveTo(b.x + b.size * 0.45, b.y - b.size * 0.45, b.x + b.size, b.y - flap);
+        ctx.stroke();
+      });
+
       // Campus Ground Blending Mist
       const groundMist = ctx.createLinearGradient(0, baseY - 38 * s, 0, baseY);
       groundMist.addColorStop(0, "rgba(193, 211, 201, 0)");
-      groundMist.addColorStop(1, "rgba(176, 200, 187, 0.45)");
+      groundMist.addColorStop(1, duskBlend > 0.2 ? "rgba(155, 182, 168, 0.52)" : "rgba(176, 200, 187, 0.45)");
       ctx.fillStyle = groundMist;
       ctx.fillRect(0, baseY - 38 * s, width, 38 * s);
 
@@ -513,11 +633,21 @@ export default function AmbientCanvas({
       currentRoleTheme.g += (target.g - currentRoleTheme.g) * 0.05;
       currentRoleTheme.b += (target.b - currentRoleTheme.b) * 0.05;
       currentRoleTheme.warmth += (target.warmth - currentRoleTheme.warmth) * 0.05;
+      duskBlend += ((studyGlowRef.current ? 1 : 0) - duskBlend) * 0.045;
 
       const { r, g, b, warmth } = currentRoleTheme;
 
-      ctx.fillStyle = "#C1D3C9";
+      ctx.fillStyle = duskBlend > 0.02 ? "#B6C9BF" : "#C1D3C9";
       ctx.fillRect(0, 0, width, height);
+
+      if (duskBlend > 0.01) {
+        const duskOverlay = ctx.createLinearGradient(0, 0, 0, height);
+        duskOverlay.addColorStop(0, `rgba(17, 49, 39, ${0.18 * duskBlend})`);
+        duskOverlay.addColorStop(0.65, `rgba(244, 185, 117, ${0.14 * duskBlend})`);
+        duskOverlay.addColorStop(1, `rgba(17, 49, 39, ${0.22 * duskBlend})`);
+        ctx.fillStyle = duskOverlay;
+        ctx.fillRect(0, 0, width, height);
+      }
 
       const coolGrad = ctx.createRadialGradient(
         width * 0.14,
@@ -942,11 +1072,80 @@ export default function AmbientCanvas({
         }
         ctx.restore();
       }
+
+      // Sweeping Parabolic Verification Light Comets
+      for (let i = comets.length - 1; i >= 0; i--) {
+        const c = comets[i];
+        c.t += c.speed;
+        if (c.t >= 1) {
+          comets.splice(i, 1);
+          continue;
+        }
+        const ctrlX = (c.sx + c.tx) * 0.5;
+        const ctrlY = Math.min(c.sy, c.ty) - 135;
+        const u = 1 - c.t;
+        const cx = u * u * c.sx + 2 * u * c.t * ctrlX + c.t * c.t * c.tx;
+        const cy = u * u * c.sy + 2 * u * c.t * ctrlY + c.t * c.t * c.ty;
+
+        const pt = Math.max(0, c.t - 0.09);
+        const pu = 1 - pt;
+        const px0 = pu * pu * c.sx + 2 * pu * pt * ctrlX + pt * pt * c.tx;
+        const py0 = pu * pu * c.sy + 2 * pu * pt * ctrlY + pt * pt * c.ty;
+
+        ctx.save();
+        const trailGrad = ctx.createLinearGradient(px0, py0, cx, cy);
+        trailGrad.addColorStop(0, "rgba(155, 226, 194, 0)");
+        trailGrad.addColorStop(1, "rgba(244, 185, 117, 0.85)");
+        ctx.strokeStyle = trailGrad;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(px0, py0);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+
+        const headGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 12);
+        headGlow.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+        headGlow.addColorStop(0.4, "rgba(155, 226, 194, 0.65)");
+        headGlow.addColorStop(1, "rgba(25, 94, 74, 0)");
+        ctx.fillStyle = headGlow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     };
 
     const renderEducationMode = () => {
       drawSignatureBackdrop(1.0);
       updateAndDrawEduSparks();
+
+      // Subtle Rotating Academic Orbital Halo around Hero Crest
+      const heroCrest = eduObjects[0];
+      if (heroCrest) {
+        ctx.save();
+        ctx.translate(heroCrest.x, heroCrest.y);
+        ctx.rotate(time * 0.00016);
+        ctx.setLineDash([5, 9]);
+        ctx.strokeStyle = "rgba(17, 49, 39, 0.14)";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(0, 0, heroCrest.r * 1.18, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(244, 185, 117, 0.78)";
+        ctx.beginPath();
+        ctx.arc(heroCrest.r * 1.18, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.rotate(-time * 0.0003);
+        ctx.fillStyle = "rgba(155, 226, 194, 0.85)";
+        ctx.beginPath();
+        ctx.arc(0, -heroCrest.r * 1.18, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       if (pointer.active) {
         const spot = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 260);
@@ -1326,9 +1525,12 @@ export default function AmbientCanvas({
     };
 
     triggerActionsRef.current = {
-      triggerPulse(x, y, strength = 1, burstNodes = false) {
+      triggerPulse(x, y, strength = 1, burstNodes = false, emitComet = false) {
         pointer.pulse = 1.6;
         spawnShockwave(x, y, strength);
+        if (emitComet) {
+          spawnVerificationComet(x, y);
+        }
         if (burstNodes && modeRef.current === "nodes") {
           for (let i = 0; i < Math.min(10, nodes.length - 1); i++) {
             pulses.push({
