@@ -43,8 +43,8 @@ export default function V22Shell({
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[#EDF2FA] text-slate-900">
-      <div className="mx-auto flex max-w-[1440px] gap-3 p-2.5 sm:gap-4 sm:p-5">
+    <div className="min-h-screen overflow-x-clip bg-[#EDF2FA] text-slate-900">
+      <div className="mx-auto flex max-w-[1440px] gap-3 p-2 sm:gap-4 sm:p-5">
         {mobileOpen && (
           <div
             className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-xs lg:hidden"
@@ -124,7 +124,7 @@ export default function V22Shell({
 
         {/* Mobile Drawer */}
         <aside
-          className={`fixed inset-y-3 left-3 z-50 flex w-64 flex-col justify-between rounded-[28px] bg-[#0F254A] p-4 text-white shadow-2xl transition-transform duration-200 lg:hidden ${
+          className={`fixed inset-y-3 left-3 z-50 flex w-64 max-w-[calc(100vw-24px)] flex-col justify-between rounded-[28px] bg-[#0F254A] p-4 text-white shadow-2xl transition-transform duration-200 lg:hidden ${
             mobileOpen ? "translate-x-0" : "-translate-x-[120%]"
           }`}
         >
@@ -199,23 +199,23 @@ export default function V22Shell({
         {/* Main Workspace Container */}
         <div className="min-w-0 flex-1">
           {/* Clean Top Strip (only on non-overview tabs OR subtle bar matching V22 minimal feel) */}
-          <header className="mb-3 flex flex-wrap items-center justify-between gap-2.5 px-1 py-1 sm:mb-4">
-            <div className="flex items-center gap-3">
+          <header className="mb-3 flex flex-wrap items-center justify-between gap-2 px-0.5 py-1 sm:mb-4 sm:gap-2.5 sm:px-1">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#0F254A]/10 bg-white text-[#0B1D3A] shadow-2xs hover:bg-slate-50 lg:hidden"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#0F254A]/10 bg-white text-[#0B1D3A] shadow-2xs hover:bg-slate-50 lg:hidden"
               >
                 <Menu className="h-4 w-4" />
               </button>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-lg font-extrabold tracking-tight text-[#0B1D3A] sm:text-xl">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <h1 className="truncate text-base leading-snug font-extrabold tracking-tight text-[#0B1D3A] sm:text-xl">
                     {title}
                   </h1>
                   {badgeLabel && (
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8] ring-1 ring-[#0F254A]/10">
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#1D4ED8] ring-1 ring-[#0F254A]/10 sm:px-2.5 sm:text-[10px]">
                       {badgeLabel}
                     </span>
                   )}
@@ -269,7 +269,7 @@ export default function V22Shell({
           {/* Mobile Quick Pill Nav */}
           <nav
             aria-label="Dashboard sections"
-            className="no-scrollbar mb-3.5 flex items-center gap-1.5 overflow-x-auto rounded-2xl bg-[#0F254A] p-1.5 shadow-sm lg:hidden"
+            className="no-scrollbar sticky top-2 z-30 mb-3.5 flex items-center gap-1.5 overflow-x-auto rounded-2xl bg-[#0F254A]/95 p-1.5 shadow-md backdrop-blur-md lg:hidden"
           >
             {items.map((item) => {
               const Icon = item.icon;

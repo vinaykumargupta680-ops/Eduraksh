@@ -108,17 +108,17 @@ export default function AdminOverviewSection({ data, onNavigate }) {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
       {/* LEFT / CENTER 8 COLUMNS */}
       <div className="space-y-4 xl:col-span-8">
-        <div className="animate-bento-in v22-hero relative overflow-hidden rounded-[26px] p-5 text-white sm:p-6">
+        <div className="animate-bento-in v22-hero relative overflow-hidden rounded-[24px] p-4 text-white sm:rounded-[26px] sm:p-6">
           <div className="pointer-events-none absolute -top-20 -right-10 h-56 w-56 rounded-full bg-[#93C5FD]/15 blur-2xl" />
 
-          <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+          <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center sm:gap-5">
             <div className="max-w-lg">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
                 <Sparkles className="h-3 w-3" />
                 Central Monitoring Console (Demo / Simulated)
               </div>
 
-              <h2 className="mt-2.5 text-2xl font-extrabold leading-tight tracking-tight sm:text-[30px]">
+              <h2 className="mt-2.5 text-xl font-extrabold leading-tight tracking-tight sm:text-[30px]">
                 Institution-wide{" "}
                 <span className="font-serif font-normal italic text-[#f5c07a]">
                   visibility
@@ -294,8 +294,8 @@ export default function AdminOverviewSection({ data, onNavigate }) {
 
         {/* Bottom 2 Video-Style Cards */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-          <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5 hover:-translate-y-1 md:col-span-7">
-            <div className="flex items-center justify-between gap-2">
+          <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-4 hover:-translate-y-1 sm:p-5 md:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-extrabold text-[#0B1D3A]">Statistics</p>
               <div className="inline-flex rounded-full bg-[#EDF2FA] p-0.5 text-[11px] font-semibold">
                 <button
@@ -336,11 +336,11 @@ export default function AdminOverviewSection({ data, onNavigate }) {
               </span>
             </div>
 
-            <div className="mt-3.5 flex items-center gap-0.5 sm:gap-1">
+            <div className="mt-3.5 flex items-center gap-[2px] sm:gap-1">
               {Array.from({ length: totalTicks }).map((_, idx) => (
                 <span
                   key={idx}
-                  className={`h-5 flex-1 rounded-full transition-colors duration-300 ${
+                  className={`h-4 flex-1 rounded-full transition-colors duration-300 sm:h-5 ${
                     idx < filledTicks ? "bg-[#1D4ED8]" : "bg-[#D7E3F5]"
                   }`}
                 />
@@ -447,7 +447,7 @@ export default function AdminOverviewSection({ data, onNavigate }) {
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-7 gap-1 text-center">
+          <div className="mt-4 grid grid-cols-7 gap-0.5 text-center sm:gap-1">
             {WEEK_DAYS.map((item) => {
               const displayDate = Math.max(1, Math.min(31, item.date + weekOffset));
               const active = selectedDay === displayDate;
@@ -456,7 +456,7 @@ export default function AdminOverviewSection({ data, onNavigate }) {
                   key={item.day}
                   type="button"
                   onClick={() => setSelectedDay(displayDate)}
-                  className={`flex flex-col items-center rounded-full py-2 text-[11px] transition ${
+                  className={`flex flex-col items-center rounded-full py-1.5 text-[10px] transition sm:py-2 sm:text-[11px] ${
                     active
                       ? "bg-[#0F254A] text-white shadow-sm"
                       : "text-slate-600 hover:bg-[#EDF2FA]"
@@ -517,8 +517,8 @@ export default function AdminOverviewSection({ data, onNavigate }) {
         </div>
 
         {/* Live Updates Feed */}
-        <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5 hover:-translate-y-1">
-          <div className="flex items-center justify-between">
+        <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-4 hover:-translate-y-1 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-[#0F254A]" />
               <h3 className="text-sm font-extrabold text-[#0B1D3A]">Live Activity</h3>

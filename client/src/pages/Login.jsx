@@ -228,10 +228,10 @@ export default function Login() {
       <div className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(circle_at_center,transparent_45%,rgba(84,112,158,0.48)_100%)]" />
 
       {/* Top Navigation Header */}
-      <header className="pointer-events-none relative z-10 mx-auto flex w-full max-w-[1380px] items-center justify-between px-6 pt-6 sm:px-10 sm:pt-8">
+      <header className="pointer-events-none relative z-10 mx-auto flex w-full max-w-[1380px] items-center justify-between gap-2 px-4 pt-4 sm:px-10 sm:pt-8">
         <Link
           to="/"
-          className="group pointer-events-auto inline-flex items-center gap-2.5"
+          className="group pointer-events-auto inline-flex items-center gap-2 sm:gap-2.5"
         >
           <div className="flex h-8 w-8 items-center justify-center rounded-full border border-white bg-[#0F254A] shadow-[0_4px_12px_rgba(11,29,58,0.2)] transition-transform duration-300 group-hover:scale-105">
             <svg
@@ -248,7 +248,7 @@ export default function Login() {
               <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
             </svg>
           </div>
-          <span className="font-display-jakarta text-[17px] font-bold tracking-tight text-[#0F254A]">
+          <span className="font-display-jakarta text-base font-bold tracking-tight text-[#0F254A] sm:text-[17px]">
             Eduraksh
           </span>
         </Link>
@@ -257,31 +257,34 @@ export default function Login() {
           type="button"
           onClick={() => setStudyGlow((prev) => !prev)}
           title="Click to toggle Campus Study Dusk Glow"
-          className="pointer-events-auto hidden items-center gap-2.5 rounded-full border border-white/60 bg-white/35 px-3.5 py-1.5 text-[10px] font-semibold tracking-[0.2em] text-[#3D5278] uppercase backdrop-blur-md transition hover:bg-white/65 select-none sm:flex"
+          className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/60 bg-white/40 px-3 py-1.5 text-[9.5px] font-semibold tracking-[0.16em] text-[#3D5278] uppercase backdrop-blur-md transition hover:bg-white/65 select-none sm:gap-2.5 sm:px-3.5 sm:text-[10px] sm:tracking-[0.2em]"
         >
           <span
             className={`h-1.5 w-1.5 rounded-full transition-colors ${
               studyGlow ? "bg-[#f4b975] shadow-[0_0_8px_#f4b975]" : "bg-[#1D4ED8]"
             }`}
           />
-          <span>APAAR REGISTRY</span>
-          <span className="text-[#6C82A3]">/</span>
-          <span>CONSENT</span>
-          <span className="text-[#6C82A3]">/</span>
-          <span>VERIFIED ACCESS</span>
+          <span className="sm:hidden">{studyGlow ? "Study Dusk" : "APAAR · 2026"}</span>
+          <span className="hidden items-center gap-2.5 sm:inline-flex">
+            <span>APAAR REGISTRY</span>
+            <span className="text-[#6C82A3]">/</span>
+            <span>CONSENT</span>
+            <span className="text-[#6C82A3]">/</span>
+            <span>VERIFIED ACCESS</span>
+          </span>
         </button>
       </header>
 
       {/* Main Two-Column Split Layout */}
-      <main className="pointer-events-none relative z-10 mx-auto my-auto w-full max-w-[1220px] px-6 py-8 sm:px-10 lg:py-0">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
+      <main className="pointer-events-none relative z-10 mx-auto my-auto w-full max-w-[1220px] px-4 py-4 sm:px-10 sm:py-8 lg:py-0">
+        <div className="grid grid-cols-1 items-center gap-6 sm:gap-10 lg:grid-cols-12 lg:gap-8">
           {/* Left Hero Column */}
           <section className="flex flex-col items-start text-left lg:col-span-6 lg:pr-6">
-            <p className="animate-fade-slide mb-3.5 text-[10.5px] font-semibold tracking-[0.24em] text-[#273C63] uppercase select-none sm:text-[11px]">
+            <p className="animate-fade-slide mb-2.5 text-[9.5px] font-semibold tracking-[0.22em] text-[#273C63] uppercase select-none sm:mb-3.5 sm:text-[11px] sm:tracking-[0.24em]">
               In The Art Of Academic Trust
             </p>
 
-            <h1 className="font-display-jakarta animate-bento-in mb-5 text-[3.1rem] leading-[0.98] font-extrabold tracking-[-0.035em] text-[#0F254A] select-none sm:text-[4.15rem] xl:text-[4.65rem]">
+            <h1 className="font-display-jakarta animate-bento-in mb-3.5 text-[2.45rem] leading-[0.98] font-extrabold tracking-[-0.035em] text-[#0F254A] select-none sm:mb-5 sm:text-[3.75rem] xl:text-[4.65rem]">
               Beyond
               <br />
               <span className="bg-gradient-to-r from-[#0F254A] via-[#1D4ED8] to-[#0B1D3A] bg-clip-text text-transparent">
@@ -289,7 +292,7 @@ export default function Login() {
               </span>
             </h1>
 
-            <p className="animate-bento-in stagger-1 max-w-[405px] text-[14.5px] leading-[1.6] font-normal text-[#273C63] select-none sm:text-[15.5px]">
+            <p className="animate-bento-in stagger-1 max-w-[405px] text-[13.5px] leading-[1.55] font-normal text-[#273C63] select-none sm:text-[15.5px] sm:leading-[1.6]">
               Eduraksh identity, reimagined through clarity. Verified APAAR credentials
               built from consented records and transparent light.
             </p>
@@ -307,7 +310,7 @@ export default function Login() {
               style={{
                 transform: `rotateX(${cardTilt.rx.toFixed(2)}deg) rotateY(${cardTilt.ry.toFixed(2)}deg)`,
               }}
-              className="login-glass-card animate-card-enter pointer-events-auto relative w-full max-w-[376px] overflow-hidden rounded-[24px] p-5 sm:p-7"
+              className="login-glass-card animate-card-enter pointer-events-auto relative w-full max-w-[376px] overflow-hidden rounded-[22px] p-4 sm:rounded-[24px] sm:p-7"
             >
               {/* Subtle Role-Aware Ambient Glow Inside Glass Card */}
               <div
@@ -447,7 +450,7 @@ export default function Login() {
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Aarav Sharma"
-                          className="w-full rounded-xl border border-white bg-white/90 py-2 pr-3.5 pl-9 text-[12.5px] text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                          className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-3.5 pl-9 text-sm text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none sm:py-2 sm:text-[12.5px]"
                         />
                       </div>
                     </div>
@@ -492,7 +495,7 @@ export default function Login() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder={currentRole.placeholder}
-                      className="w-full rounded-xl border border-white bg-white/90 py-2 pr-3.5 pl-9 text-[12.5px] text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                      className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-3.5 pl-9 text-sm text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none sm:py-2 sm:text-[12.5px]"
                     />
                   </div>
                 </div>
@@ -515,7 +518,7 @@ export default function Login() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="w-full rounded-xl border border-white bg-white/90 py-2 pr-9 pl-9 text-[12.5px] text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                      className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-9 pl-9 text-sm text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none sm:py-2 sm:text-[12.5px]"
                     />
                     <button
                       type="button"
