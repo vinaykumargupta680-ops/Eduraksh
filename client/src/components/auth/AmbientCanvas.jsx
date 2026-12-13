@@ -280,6 +280,233 @@ export default function AmbientCanvas({
       initEntities();
     };
 
+    const drawCollegeCampusSkyline = (warmth = 1) => {
+      const px = width > 0 ? pointer.x / width - 0.5 : 0;
+      const isMobile = width < 768;
+      const s = isMobile ? Math.max(0.58, width / 620) : Math.min(1.12, Math.max(0.82, width / 1280));
+      const baseY = height;
+
+      ctx.save();
+
+      // 1. Distant Soft Campus Quad Tree Canopy & Dome Horizon
+      const farShift = -px * 8;
+      ctx.fillStyle = "rgba(17, 49, 39, 0.065)";
+      ctx.beginPath();
+      ctx.moveTo(-40, baseY);
+      const canopyPoints = [
+        [0.02, 108],
+        [0.08, 126],
+        [0.14, 102],
+        [0.21, 134],
+        [0.29, 98],
+        [0.44, 114],
+        [0.52, 138],
+        [0.64, 104],
+        [0.74, 128],
+        [0.86, 102],
+        [0.95, 124],
+        [1.03, 96],
+      ];
+      canopyPoints.forEach(([xPct, hPx]) => {
+        ctx.lineTo(width * xPct + farShift, baseY - hPx * s);
+      });
+      ctx.lineTo(width + 40, baseY);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. Main University / College Campus Buildings (Left Wing, Clocktower Hall, Right Wing)
+      const midShift = -px * 16;
+      const hallCenterX = (isMobile ? width * 0.5 : width * 0.365) + midShift;
+
+      const buildGrad = ctx.createLinearGradient(0, baseY - 240 * s, 0, baseY);
+      buildGrad.addColorStop(0, "rgba(17, 49, 39, 0.17)");
+      buildGrad.addColorStop(0.6, "rgba(25, 94, 74, 0.13)");
+      buildGrad.addColorStop(1, "rgba(17, 49, 39, 0.2)");
+
+      // Left Academic Library Wing
+      const libX = hallCenterX - 300 * s;
+      const libW = 165 * s;
+      const libH = 92 * s;
+      ctx.fillStyle = buildGrad;
+      traceRoundedRect(ctx, libX, baseY - libH, libW, libH, 4 * s);
+      ctx.fill();
+
+      // Pitched Roof Cornice on Library Wing
+      ctx.beginPath();
+      ctx.moveTo(libX - 8 * s, baseY - libH);
+      ctx.lineTo(libX + libW * 0.5, baseY - libH - 26 * s);
+      ctx.lineTo(libX + libW + 8 * s, baseY - libH);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(17, 49, 39, 0.16)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Glowing Study Windows on Left Library Wing
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 5; col++) {
+          const wx = libX + (18 + col * 28) * s;
+          const wy = baseY - libH + (18 + row * 28) * s;
+          const glowPhase = Math.sin(time * 0.0012 + col * 0.9 + row) * 0.5 + 0.5;
+          ctx.fillStyle =
+            (col + row) % 2 === 0
+              ? `rgba(244, 185, 117, ${(0.24 + glowPhase * 0.14) * warmth})`
+              : `rgba(155, 226, 194, ${0.24 + glowPhase * 0.12})`;
+          traceRoundedRect(ctx, wx, wy, 14 * s, 18 * s, 4 * s);
+          ctx.fill();
+        }
+      }
+
+      // Connector Cloister Walkways
+      ctx.fillStyle = "rgba(17, 49, 39, 0.12)";
+      ctx.fillRect(libX + libW - 4 * s, baseY - 56 * s, 42 * s, 56 * s);
+
+      // Center Heritage College Clocktower & Classical Portico
+      const towerW = 54 * s;
+      const towerH = 212 * s;
+      const towerX = hallCenterX - towerW / 2;
+
+      // Clocktower Shaft
+      ctx.fillStyle = buildGrad;
+      ctx.fillRect(towerX, baseY - towerH, towerW, towerH);
+
+      // Clocktower Cupola Dome & Finial Spire
+      ctx.beginPath();
+      ctx.moveTo(towerX - 5 * s, baseY - towerH);
+      ctx.quadraticCurveTo(hallCenterX, baseY - towerH - 34 * s, towerX + towerW + 5 * s, baseY - towerH);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(17, 49, 39, 0.19)";
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(hallCenterX, baseY - towerH - 25 * s);
+      ctx.lineTo(hallCenterX, baseY - towerH - 46 * s);
+      ctx.stroke();
+
+      // Illuminated Campus Clock Face
+      const clockY = baseY - towerH + 30 * s;
+      const clockR = 13 * s;
+      ctx.fillStyle = `rgba(244, 185, 117, ${0.42 * warmth})`;
+      ctx.beginPath();
+      ctx.arc(hallCenterX, clockY, clockR + 3 * s, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.beginPath();
+      ctx.arc(hallCenterX, clockY, clockR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(17, 49, 39, 0.65)";
+      ctx.lineWidth = Math.max(1, 1.3 * s);
+      ctx.beginPath();
+      ctx.moveTo(hallCenterX, clockY);
+      ctx.lineTo(hallCenterX, clockY - clockR * 0.55);
+      ctx.moveTo(hallCenterX, clockY);
+      ctx.lineTo(hallCenterX + clockR * 0.48, clockY + clockR * 0.18);
+      ctx.stroke();
+
+      // Main Classical Hall Body + Triangular Pediment + 6 Pillars
+      const hallW = 216 * s;
+      const hallH = 114 * s;
+      const hallX = hallCenterX - hallW / 2;
+
+      ctx.fillStyle = buildGrad;
+      ctx.fillRect(hallX, baseY - hallH, hallW, hallH);
+
+      // Triangular Classical Pediment Roof
+      ctx.beginPath();
+      ctx.moveTo(hallCenterX, baseY - hallH - 36 * s);
+      ctx.lineTo(hallX + hallW + 10 * s, baseY - hallH);
+      ctx.lineTo(hallX - 10 * s, baseY - hallH);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(17, 49, 39, 0.18)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Pediment Inner Mint Crest Accent
+      ctx.fillStyle = "rgba(155, 226, 194, 0.48)";
+      ctx.beginPath();
+      ctx.arc(hallCenterX, baseY - hallH - 12 * s, 5.5 * s, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 6 Architectural Pillars across Portico
+      const pillarTopY = baseY - hallH + 10 * s;
+      const pillarH = hallH - 22 * s;
+      for (let p = 0; p < 6; p++) {
+        const pxPos = hallX + (20 + p * 33) * s;
+        ctx.fillStyle = "rgba(241, 248, 244, 0.5)";
+        ctx.fillRect(pxPos, pillarTopY, 8 * s, pillarH);
+        ctx.fillStyle = "rgba(17, 49, 39, 0.14)";
+        ctx.fillRect(pxPos + 5 * s, pillarTopY, 3 * s, pillarH);
+      }
+
+      // Grand Arched Entrance Portal
+      ctx.fillStyle = "rgba(17, 49, 39, 0.24)";
+      traceRoundedRect(ctx, hallCenterX - 16 * s, baseY - 46 * s, 32 * s, 46 * s, 16 * s);
+      ctx.fill();
+
+      // Right Engineering & Academic Innovation Wing (extending softly behind right card)
+      const rightStartX = hallX + hallW + 24 * s;
+      ctx.fillStyle = "rgba(17, 49, 39, 0.11)";
+      ctx.fillRect(hallX + hallW - 2 * s, baseY - 58 * s, 30 * s, 58 * s);
+
+      const block1W = 190 * s;
+      const block1H = 104 * s;
+      ctx.fillStyle = buildGrad;
+      traceRoundedRect(ctx, rightStartX, baseY - block1H, block1W, block1H, 4 * s);
+      ctx.fill();
+
+      // Modern Glass Ribbon Floors on Right Wing
+      for (let f = 0; f < 3; f++) {
+        const fy = baseY - block1H + (18 + f * 24) * s;
+        ctx.fillStyle = f === 1 ? "rgba(244, 185, 117, 0.24)" : "rgba(155, 226, 194, 0.26)";
+        traceRoundedRect(ctx, rightStartX + 14 * s, fy, block1W - 28 * s, 10 * s, 3 * s);
+        ctx.fill();
+      }
+
+      // Far-Right Campus Science Dome Pavilion
+      const sciX = rightStartX + block1W + 18 * s;
+      const sciW = 140 * s;
+      const sciH = 82 * s;
+      ctx.fillStyle = buildGrad;
+      ctx.fillRect(sciX, baseY - sciH, sciW, sciH);
+
+      ctx.beginPath();
+      ctx.arc(sciX + sciW * 0.5, baseY - sciH, 34 * s, Math.PI, 0);
+      ctx.fillStyle = "rgba(25, 94, 74, 0.14)";
+      ctx.fill();
+
+      // 3. Soft Campus Quad Trees & Courtyard Pathway Mist
+      const treePositions = [
+        { x: libX - 24 * s, r: 22 * s },
+        { x: hallX - 18 * s, r: 20 * s },
+        { x: hallX + hallW + 14 * s, r: 19 * s },
+        { x: rightStartX + block1W + 8 * s, r: 23 * s },
+      ];
+      treePositions.forEach((tr) => {
+        ctx.fillStyle = "rgba(25, 94, 74, 0.14)";
+        ctx.beginPath();
+        ctx.arc(tr.x, baseY - tr.r * 1.15, tr.r, 0, Math.PI * 2);
+        ctx.arc(tr.x - tr.r * 0.55, baseY - tr.r * 0.75, tr.r * 0.72, 0, Math.PI * 2);
+        ctx.arc(tr.x + tr.r * 0.55, baseY - tr.r * 0.75, tr.r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Campus Ground Blending Mist
+      const groundMist = ctx.createLinearGradient(0, baseY - 38 * s, 0, baseY);
+      groundMist.addColorStop(0, "rgba(193, 211, 201, 0)");
+      groundMist.addColorStop(1, "rgba(176, 200, 187, 0.45)");
+      ctx.fillStyle = groundMist;
+      ctx.fillRect(0, baseY - 38 * s, width, 38 * s);
+
+      ctx.restore();
+    };
+
     const drawSignatureBackdrop = (warmBoost = 1) => {
       const target = targetThemeRef.current;
       currentRoleTheme.r += (target.r - currentRoleTheme.r) * 0.05;
@@ -318,6 +545,8 @@ export default function AmbientCanvas({
       warmGrad.addColorStop(1, "rgba(193, 211, 201, 0)");
       ctx.fillStyle = warmGrad;
       ctx.fillRect(0, 0, width, height);
+
+      drawCollegeCampusSkyline(warmth);
     };
 
     const drawEduEmblem = (s) => {
