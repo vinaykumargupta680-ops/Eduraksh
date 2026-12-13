@@ -293,11 +293,11 @@ export default function Login() {
               style={{
                 transform: `rotateX(${cardTilt.rx.toFixed(2)}deg) rotateY(${cardTilt.ry.toFixed(2)}deg)`,
               }}
-              className="login-glass-card pointer-events-auto relative w-full max-w-[430px] overflow-hidden rounded-[28px] p-7 sm:p-9"
+              className="login-glass-card pointer-events-auto relative w-full max-w-[376px] overflow-hidden rounded-[24px] p-5 sm:p-7"
             >
               {/* Dynamic Specular Glint Overlay */}
               <div
-                className="login-card-glint absolute inset-0 rounded-[28px] transition-opacity duration-300"
+                className="login-card-glint absolute inset-0 rounded-[24px] transition-opacity duration-300"
                 style={{
                   "--glint-x": glintPos.x,
                   "--glint-y": glintPos.y,
@@ -307,7 +307,7 @@ export default function Login() {
 
               {/* Subtle Top Verification Toast Feedback */}
               <div
-                className={`pointer-events-none absolute top-3.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#113127]/95 px-4 py-1.5 text-[11px] font-medium whitespace-nowrap text-white shadow-lg backdrop-blur-md transition-all duration-300 ${
+                className={`pointer-events-none absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#113127]/95 px-3.5 py-1 text-[10.5px] font-medium whitespace-nowrap text-white shadow-lg backdrop-blur-md transition-all duration-300 ${
                   cardBanner ? "opacity-100" : "opacity-0"
                 }`}
               >
@@ -316,11 +316,11 @@ export default function Login() {
               </div>
 
               {/* Card Header */}
-              <div key={`heading-${authMode}`} className="animate-fade-slide relative z-10 mb-6">
-                <h2 className="font-display-jakarta text-[24px] leading-tight font-bold tracking-[-0.02em] text-[#113127] sm:text-[26px]">
+              <div key={`heading-${authMode}`} className="animate-fade-slide relative z-10 mb-4">
+                <h2 className="font-display-jakarta text-xl leading-tight font-bold tracking-[-0.02em] text-[#113127] sm:text-[22px]">
                   {authMode === "signin" ? "Welcome back." : "Create an account."}
                 </h2>
-                <p className="mt-1 text-[13px] text-[#526e61]">
+                <p className="mt-0.5 text-[12px] text-[#526e61]">
                   {authMode === "signin"
                     ? "Enter your credentials to access your Eduraksh workspace."
                     : "Register a Student or College Admin Eduraksh account."}
@@ -329,7 +329,7 @@ export default function Login() {
 
               {/* 3 Role Selector Pills with Smooth Sliding Indicator */}
               <div
-                className="relative z-10 mb-3 grid grid-cols-3 rounded-full border border-white/75 bg-white/50 p-1 shadow-[inset_0_1px_2px_rgba(17,49,39,0.05)]"
+                className="relative z-10 mb-2.5 grid grid-cols-3 rounded-full border border-white/75 bg-white/50 p-1 shadow-[inset_0_1px_2px_rgba(17,49,39,0.05)]"
                 role="tablist"
                 aria-label="Select Workspace Role"
               >
@@ -346,14 +346,14 @@ export default function Login() {
                       key={pill.id}
                       type="button"
                       onClick={() => handleSelectRole(idx, pill)}
-                      className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-[12px] transition-colors duration-200 ${
+                      className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[11.5px] transition-colors duration-200 ${
                         active
                           ? "font-semibold text-[#113127]"
                           : "font-medium text-[#4d685c] hover:text-[#113127]"
                       }`}
                     >
                       <Icon
-                        className={`h-3.5 w-3.5 transition-colors ${
+                        className={`h-3 w-3 transition-colors ${
                           active ? "text-[#195e4a]" : "text-[#637d72]"
                         }`}
                       />
@@ -364,13 +364,13 @@ export default function Login() {
               </div>
 
               {/* 1-Click Quick Demo Entry for Selected Role */}
-              <div className="relative z-10 mb-4 flex justify-center">
+              <div className="relative z-10 mb-3 flex justify-center">
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={handleDemoQuickSignIn}
                   title={`${activeDemoCred?.email} / ${activeDemoCred?.password}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/65 px-3.5 py-1 text-[11px] font-semibold text-[#113127] shadow-xs transition hover:border-[#195e4a]/45 hover:bg-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/65 px-3 py-1 text-[10.5px] font-semibold text-[#113127] shadow-xs transition hover:border-[#195e4a]/45 hover:bg-white disabled:opacity-50"
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-[#195e4a]" />
                   <span>Quick demo sign in as {currentRole.label} →</span>
@@ -378,17 +378,17 @@ export default function Login() {
               </div>
 
               {/* Divider */}
-              <div className="relative z-10 my-4 flex items-center justify-center">
+              <div className="relative z-10 my-3 flex items-center justify-center">
                 <div className="w-full border-t border-[#113127]/[0.08]" />
-                <span className="bg-transparent px-3 text-[9.5px] font-semibold tracking-[0.2em] whitespace-nowrap text-[#6c857a] uppercase">
+                <span className="bg-transparent px-2.5 text-[9px] font-semibold tracking-[0.18em] whitespace-nowrap text-[#6c857a] uppercase">
                   Or Continue With Email
                 </span>
                 <div className="w-full border-t border-[#113127]/[0.08]" />
               </div>
 
               {error && (
-                <div className="animate-fade-slide relative z-10 mb-4 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50/90 px-3.5 py-2.5 text-xs font-medium text-red-700">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                <div className="animate-fade-slide relative z-10 mb-3 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50/90 px-3 py-2 text-[11.5px] font-medium text-red-700">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
                   <span>{error}</span>
                 </div>
               )}
@@ -397,20 +397,20 @@ export default function Login() {
               <form
                 key={`form-${authMode}`}
                 onSubmit={handleSubmit}
-                className="animate-fade-slide relative z-10 space-y-4"
+                className="animate-fade-slide relative z-10 space-y-3"
               >
                 {authMode === "signup" && (
                   <>
                     <div>
                       <label
                         htmlFor="fullNameInput"
-                        className="mb-1.5 block text-[10px] font-bold tracking-[0.14em] text-[#3f5d50] uppercase"
+                        className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#3f5d50] uppercase"
                       >
                         Full Name
                       </label>
                       <div className="relative flex items-center">
-                        <span className="pointer-events-none absolute left-3.5 text-[#6e877c]">
-                          <User className="h-4 w-4" />
+                        <span className="pointer-events-none absolute left-3 text-[#6e877c]">
+                          <User className="h-3.5 w-3.5" />
                         </span>
                         <input
                           id="fullNameInput"
@@ -419,7 +419,7 @@ export default function Login() {
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Aarav Sharma"
-                          className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-4 pl-10 text-[13px] text-[#113127] placeholder-[#82998e] shadow-[0_2px_8px_rgba(17,49,39,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#195e4a]/30 focus:outline-none"
+                          className="w-full rounded-xl border border-white bg-white/90 py-2 pr-3.5 pl-9 text-[12.5px] text-[#113127] placeholder-[#82998e] shadow-[0_2px_8px_rgba(17,49,39,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#195e4a]/30 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -433,7 +433,7 @@ export default function Login() {
                           key={r.id}
                           type="button"
                           onClick={() => setSignupRole(r.id)}
-                          className={`rounded-xl border px-3 py-2 text-[11px] font-semibold transition-all ${
+                          className={`rounded-xl border px-2.5 py-1.5 text-[10.5px] font-semibold transition-all ${
                             signupRole === r.id
                               ? "border-[#195e4a]/50 bg-[#e3f3eb] text-[#113127]"
                               : "border-white bg-white/75 text-[#4d685c] hover:bg-white hover:text-[#113127]"
@@ -449,13 +449,13 @@ export default function Login() {
                 <div>
                   <label
                     htmlFor="emailInput"
-                    className="mb-1.5 block text-[10px] font-bold tracking-[0.14em] text-[#3f5d50] uppercase"
+                    className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#3f5d50] uppercase"
                   >
                     Email Address
                   </label>
                   <div className="relative flex items-center">
-                    <span className="pointer-events-none absolute left-3.5 text-[#6e877c]">
-                      <Mail className="h-4 w-4" />
+                    <span className="pointer-events-none absolute left-3 text-[#6e877c]">
+                      <Mail className="h-3.5 w-3.5" />
                     </span>
                     <input
                       id="emailInput"
@@ -464,7 +464,7 @@ export default function Login() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder={currentRole.placeholder}
-                      className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-4 pl-10 text-[13px] text-[#113127] placeholder-[#82998e] shadow-[0_2px_8px_rgba(17,49,39,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#195e4a]/30 focus:outline-none"
+                      className="w-full rounded-xl border border-white bg-white/90 py-2 pr-3.5 pl-9 text-[12.5px] text-[#113127] placeholder-[#82998e] shadow-[0_2px_8px_rgba(17,49,39,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#195e4a]/30 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -472,13 +472,13 @@ export default function Login() {
                 <div>
                   <label
                     htmlFor="passwordInput"
-                    className="mb-1.5 block text-[10px] font-bold tracking-[0.14em] text-[#3f5d50] uppercase"
+                    className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#3f5d50] uppercase"
                   >
                     Password
                   </label>
                   <div className="relative flex items-center">
-                    <span className="pointer-events-none absolute left-3.5 text-[#6e877c]">
-                      <Lock className="h-4 w-4" />
+                    <span className="pointer-events-none absolute left-3 text-[#6e877c]">
+                      <Lock className="h-3.5 w-3.5" />
                     </span>
                     <input
                       id="passwordInput"
@@ -487,25 +487,25 @@ export default function Login() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-10 pl-10 text-[13px] text-[#113127] placeholder-[#82998e] shadow-[0_2px_8px_rgba(17,49,39,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#195e4a]/30 focus:outline-none"
+                      className="w-full rounded-xl border border-white bg-white/90 py-2 pr-9 pl-9 text-[12.5px] text-[#113127] placeholder-[#82998e] shadow-[0_2px_8px_rgba(17,49,39,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#195e4a]/30 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-3.5 text-[#6e877c] transition-colors hover:text-[#113127]"
+                      className="absolute right-3 text-[#6e877c] transition-colors hover:text-[#113127]"
                     >
                       {showPassword ? (
-                        <EyeOff className="h-4 w-4" />
+                        <EyeOff className="h-3.5 w-3.5" />
                       ) : (
-                        <Eye className="h-4 w-4" />
+                        <Eye className="h-3.5 w-3.5" />
                       )}
                     </button>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-0.5 text-[11.5px]">
-                  <div className="inline-flex items-center gap-2 text-[#456256]">
+                <div className="flex items-center justify-between pt-0.5 text-[11px]">
+                  <div className="inline-flex items-center gap-1.5 text-[#456256]">
                     <span className="login-pulse-dot h-1.5 w-1.5 rounded-full bg-[#195e4a]" />
                     <span>Auto-logout when site closes</span>
                   </div>
@@ -525,7 +525,7 @@ export default function Login() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="login-coral-cta mt-2 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-[13.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+                  className="login-coral-cta mt-1.5 flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[12.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span>
                     {submitting
@@ -534,14 +534,14 @@ export default function Login() {
                         ? "Enter your space"
                         : "Create new account"}
                   </span>
-                  <span aria-hidden="true" className="text-[15px] leading-none text-[#9be2c2]">
+                  <span aria-hidden="true" className="text-[14px] leading-none text-[#9be2c2]">
                     {submitting ? "✦" : "→"}
                   </span>
                 </button>
               </form>
 
               {/* Card Footer */}
-              <p className="relative z-10 mt-6 text-center text-[12px] text-[#526e61]">
+              <p className="relative z-10 mt-4 text-center text-[11.5px] text-[#526e61]">
                 {authMode === "signin" ? "New here? " : "Already a member? "}
                 <button
                   type="button"
