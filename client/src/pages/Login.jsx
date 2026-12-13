@@ -62,6 +62,7 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
 
   const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0 });
+  const [heroParallax, setHeroParallax] = useState({ rx: 0, ry: 0, tx: 0, ty: 0 });
   const [glintPos, setGlintPos] = useState({ x: "50%", y: "20%", visible: false });
   const [pulseTrigger, setPulseTrigger] = useState(null);
   const [cardBanner, setCardBanner] = useState("");
@@ -134,13 +135,25 @@ export default function Login() {
     const normX = relX / rect.width - 0.5;
     const normY = relY / rect.height - 0.5;
 
-    setCardTilt({ rx: -normY * 4.5, ry: normX * 4.5 });
+    setCardTilt({ rx: -normY * 7.8, ry: normX * 7.8 });
     setGlintPos({ x: `${relX}px`, y: `${relY}px`, visible: true });
   };
 
   const handleCardPointerLeave = () => {
     setCardTilt({ rx: 0, ry: 0 });
     setGlintPos((prev) => ({ ...prev, visible: false }));
+  };
+
+  const handlePagePointerMove = (e) => {
+    if (e.pointerType === "touch") return;
+    const nx = e.clientX / Math.max(window.innerWidth, 1) - 0.5;
+    const ny = e.clientY / Math.max(window.innerHeight, 1) - 0.5;
+    setHeroParallax({
+      rx: -ny * 4.2,
+      ry: nx * 5.2,
+      tx: nx * -10,
+      ty: ny * -8,
+    });
   };
 
   const performSignIn = async (loginEmail, loginPassword, roleLabel = currentRole.label) => {
@@ -212,6 +225,7 @@ export default function Login() {
 
   return (
     <div
+      onPointerMove={handlePagePointerMove}
       onDoubleClick={handlePageDoubleClick}
       className="relative flex min-h-screen flex-col justify-between overflow-x-hidden bg-[#B6C7DF] text-[#0F254A] selection:bg-[#93C5FD]/45 selection:text-[#0F254A]"
     >
@@ -233,7 +247,7 @@ export default function Login() {
           to="/"
           className="group pointer-events-auto inline-flex items-center gap-2 sm:gap-2.5"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-full border border-white bg-[#0F254A] shadow-[0_4px_12px_rgba(11,29,58,0.2)] transition-transform duration-300 group-hover:scale-105">
+          <div className="animate-float-3d flex h-8 w-8 items-center justify-center rounded-full border border-white bg-[#0F254A] shadow-[0_6px_16px_rgba(11,29,58,0.28)] transition-transform duration-300 group-hover:scale-110">
             <svg
               className="h-4 w-4 text-[#93C5FD]"
               viewBox="0 0 24 24"
@@ -278,13 +292,27 @@ export default function Login() {
       {/* Main Two-Column Split Layout */}
       <main className="pointer-events-none relative z-10 mx-auto my-auto w-full max-w-[1220px] px-4 py-4 sm:px-10 sm:py-8 lg:py-0">
         <div className="grid grid-cols-1 items-center gap-6 sm:gap-10 lg:grid-cols-12 lg:gap-8">
-          {/* Left Hero Column */}
-          <section className="flex flex-col items-start text-left lg:col-span-6 lg:pr-6">
-            <p className="animate-fade-slide mb-2.5 text-[9.5px] font-semibold tracking-[0.22em] text-[#273C63] uppercase select-none sm:mb-3.5 sm:text-[11px] sm:tracking-[0.24em]">
+          {/* Left Hero Column with Dynamic 3D Parallax */}
+          <section
+            style={{
+              perspective: "1100px",
+              transform: `perspective(1100px) translate3d(${heroParallax.tx.toFixed(1)}px, ${heroParallax.ty.toFixed(1)}px, 0) rotateX(${heroParallax.rx.toFixed(2)}deg) rotateY(${heroParallax.ry.toFixed(2)}deg)`,
+              transformStyle: "preserve-3d",
+              transition: "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)",
+            }}
+            className="flex flex-col items-start text-left lg:col-span-6 lg:pr-6"
+          >
+            <p
+              style={{ transform: "translateZ(12px)" }}
+              className="animate-fade-slide mb-2.5 text-[9.5px] font-semibold tracking-[0.22em] text-[#273C63] uppercase select-none sm:mb-3.5 sm:text-[11px] sm:tracking-[0.24em]"
+            >
               In The Art Of Academic Trust
             </p>
 
-            <h1 className="font-display-jakarta animate-bento-in mb-3.5 text-[2.45rem] leading-[0.98] font-extrabold tracking-[-0.035em] text-[#0F254A] select-none sm:mb-5 sm:text-[3.75rem] xl:text-[4.65rem]">
+            <h1
+              style={{ transform: "translateZ(26px)" }}
+              className="font-display-jakarta animate-bento-in mb-3.5 text-[2.45rem] leading-[0.98] font-extrabold tracking-[-0.035em] text-[#0F254A] drop-shadow-[0_12px_22px_rgba(11,29,58,0.12)] select-none sm:mb-5 sm:text-[3.75rem] xl:text-[4.65rem]"
+            >
               Beyond
               <br />
               <span className="bg-gradient-to-r from-[#0F254A] via-[#1D4ED8] to-[#0B1D3A] bg-clip-text text-transparent">
@@ -292,7 +320,10 @@ export default function Login() {
               </span>
             </h1>
 
-            <p className="animate-bento-in stagger-1 max-w-[405px] text-[13.5px] leading-[1.55] font-normal text-[#273C63] select-none sm:text-[15.5px] sm:leading-[1.6]">
+            <p
+              style={{ transform: "translateZ(16px)" }}
+              className="animate-bento-in stagger-1 max-w-[405px] text-[13.5px] leading-[1.55] font-normal text-[#273C63] select-none sm:text-[15.5px] sm:leading-[1.6]"
+            >
               Eduraksh identity, reimagined through clarity. Verified APAAR credentials
               built from consented records and transparent light.
             </p>
@@ -301,40 +332,46 @@ export default function Login() {
           {/* Right Frosted Glass Login Card Column */}
           <section
             className="flex justify-center lg:col-span-6 lg:justify-end"
-            style={{ perspective: "1100px" }}
+            style={{ perspective: "1200px" }}
           >
             <div
               ref={cardRef}
               onPointerMove={handleCardPointerMove}
               onPointerLeave={handleCardPointerLeave}
               style={{
-                transform: `rotateX(${cardTilt.rx.toFixed(2)}deg) rotateY(${cardTilt.ry.toFixed(2)}deg)`,
+                transform: `rotateX(${cardTilt.rx.toFixed(2)}deg) rotateY(${cardTilt.ry.toFixed(2)}deg) translateZ(10px)`,
+                transformStyle: "preserve-3d",
               }}
-              className="login-glass-card animate-card-enter pointer-events-auto relative w-full max-w-[376px] overflow-hidden rounded-[22px] p-4 sm:rounded-[24px] sm:p-7"
+              className="login-glass-card animate-card-enter pointer-events-auto relative w-full max-w-[376px] rounded-[22px] p-4 sm:rounded-[24px] sm:p-7"
             >
-              {/* Subtle Role-Aware Ambient Glow Inside Glass Card */}
+              {/* Clipped Interior Effects Wrapper (keeps preserve-3d unflattened on card) */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-14 -right-14 h-44 w-44 rounded-full blur-2xl transition-colors duration-500"
-                style={{
-                  backgroundColor:
-                    currentRole.id === "Admin"
-                      ? "rgba(244, 185, 117, 0.34)"
-                      : currentRole.id === "Student"
-                        ? "rgba(147, 197, 253, 0.44)"
-                        : "rgba(29, 78, 216, 0.2)",
-                }}
-              />
+                className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+              >
+                {/* Subtle Role-Aware Ambient Glow Inside Glass Card */}
+                <div
+                  className="absolute -top-14 -right-14 h-44 w-44 rounded-full blur-2xl transition-colors duration-500"
+                  style={{
+                    backgroundColor:
+                      currentRole.id === "Admin"
+                        ? "rgba(244, 185, 117, 0.34)"
+                        : currentRole.id === "Student"
+                          ? "rgba(147, 197, 253, 0.44)"
+                          : "rgba(29, 78, 216, 0.2)",
+                  }}
+                />
 
-              {/* Dynamic Specular Glint Overlay */}
-              <div
-                className="login-card-glint absolute inset-0 rounded-[24px] transition-opacity duration-300"
-                style={{
-                  "--glint-x": glintPos.x,
-                  "--glint-y": glintPos.y,
-                  opacity: glintPos.visible ? 1 : 0,
-                }}
-              />
+                {/* Dynamic Specular Glint Overlay */}
+                <div
+                  className="login-card-glint absolute inset-0 transition-opacity duration-300"
+                  style={{
+                    "--glint-x": glintPos.x,
+                    "--glint-y": glintPos.y,
+                    opacity: glintPos.visible ? 1 : 0,
+                  }}
+                />
+              </div>
 
               {/* Subtle Top Verification Toast Feedback */}
               <div
@@ -347,7 +384,11 @@ export default function Login() {
               </div>
 
               {/* Card Header */}
-              <div key={`heading-${authMode}`} className="animate-fade-slide relative z-10 mb-4">
+              <div
+                key={`heading-${authMode}`}
+                style={{ transform: "translateZ(18px)" }}
+                className="animate-fade-slide relative z-10 mb-4"
+              >
                 <h2 className="font-display-jakarta text-xl leading-tight font-bold tracking-[-0.02em] text-[#0F254A] sm:text-[22px]">
                   {authMode === "signin" ? "Welcome back." : "Create an account."}
                 </h2>
@@ -360,6 +401,7 @@ export default function Login() {
 
               {/* 3 Role Selector Pills with Smooth Sliding Indicator */}
               <div
+                style={{ transform: "translateZ(20px)" }}
                 className="relative z-10 mb-2.5 grid grid-cols-3 rounded-full border border-white/75 bg-white/50 p-1 shadow-[inset_0_1px_2px_rgba(11,29,58,0.05)]"
                 role="tablist"
                 aria-label="Select Workspace Role"
@@ -556,6 +598,7 @@ export default function Login() {
                 <button
                   type="submit"
                   disabled={submitting}
+                  style={{ transform: "translateZ(22px)" }}
                   className="login-coral-cta mt-1.5 flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[12.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span>

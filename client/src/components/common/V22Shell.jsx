@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LogOut, RotateCcw, Menu, X, Bell } from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
+import { useDynamic3D } from "../../utils/useDynamic3D";
 
 /**
  * Unified Dashboard V22 workspace shell shared by Student, College, and Admin portals:
@@ -27,7 +28,10 @@ export default function V22Shell({
   children,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const shellRef = useRef(null);
   const { user, logout } = useAuth();
+
+  useDynamic3D(shellRef);
 
   const handleResetDemo = () => {
     apaarApi.resetDemo();
@@ -43,8 +47,40 @@ export default function V22Shell({
     .toUpperCase();
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#EDF2FA] text-slate-900">
-      <div className="mx-auto flex max-w-[1440px] gap-3 p-2 sm:gap-4 sm:p-5">
+    <div
+      ref={shellRef}
+      className="relative min-h-screen overflow-x-clip bg-[#EDF2FA] text-slate-900"
+    >
+      {/* Ambient 3D Spatial Depth Scene (scroll parallax orbs + wireframe gyro rings) */}
+      <div
+        aria-hidden="true"
+        className="scene-3d pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        <div
+          style={{ transform: "translate3d(0, var(--orb-drift-y, 0px), 0)" }}
+          className="absolute -top-24 -right-20 h-96 w-96 rounded-full bg-[#93C5FD]/25 blur-3xl transition-transform duration-150"
+        />
+        <div
+          style={{
+            transform: "translate3d(0, calc(var(--orb-drift-y, 0px) * -0.7), 0)",
+          }}
+          className="absolute bottom-[-8rem] left-[-6rem] h-[26rem] w-[26rem] rounded-full bg-[#1D4ED8]/10 blur-3xl transition-transform duration-150"
+        />
+        <div
+          style={{
+            transform:
+              "perspective(1200px) rotateX(var(--scroll-tilt, 0deg))",
+          }}
+          className="animate-orbit-3d absolute top-14 -right-24 hidden h-80 w-80 rounded-full border border-[#1D4ED8]/15 lg:block"
+        >
+          <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-[#93C5FD]/80 shadow-[0_0_12px_rgba(147,197,253,0.85)]" />
+        </div>
+        <div className="animate-orbit-3d-reverse absolute bottom-10 -left-16 hidden h-64 w-64 rounded-full border border-dashed border-[#0F254A]/15 lg:block">
+          <span className="absolute top-1/2 -right-1.5 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-[#1D4ED8]/60" />
+        </div>
+      </div>
+
+      <div className="relative z-10 mx-auto flex max-w-[1440px] gap-3 p-2 sm:gap-4 sm:p-5">
         {mobileOpen && (
           <div
             className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-xs lg:hidden"
@@ -52,13 +88,13 @@ export default function V22Shell({
           />
         )}
 
-        {/* Desktop Compact Forest-Emerald Floating Pill Rail */}
-        <aside className="animate-bento-in sticky top-5 z-40 hidden h-[calc(100vh-2.5rem)] w-[70px] shrink-0 flex-col items-center justify-between rounded-[32px] bg-[#0F254A] py-4 text-white shadow-xl lg:flex">
+        {/* Desktop Compact Floating 3D Navigation Pill Rail */}
+        <aside className="animate-bento-in preserve-3d sticky top-5 z-40 hidden h-[calc(100vh-2.5rem)] w-[70px] shrink-0 flex-col items-center justify-between rounded-[32px] bg-[#0F254A] py-4 text-white shadow-[0_22px_45px_-12px_rgba(8,21,43,0.55)] ring-1 ring-[#93C5FD]/20 lg:flex">
           <button
             type="button"
             onClick={() => onSelect("dashboard")}
             aria-label={brandLabel}
-            className="group relative flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 text-[#93C5FD] transition hover:scale-105 hover:bg-white/15 active:scale-95"
+            className="animate-float-3d group relative flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 text-[#93C5FD] transition hover:scale-110 hover:bg-white/20 active:scale-95"
           >
             <BrandIcon className="h-5 w-5" />
             <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#93C5FD]/35 bg-[#071328] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
@@ -303,7 +339,7 @@ export default function V22Shell({
             })}
           </nav>
 
-          <main>{children}</main>
+          <main className="scene-3d">{children}</main>
         </div>
       </div>
     </div>

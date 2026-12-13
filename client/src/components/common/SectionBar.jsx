@@ -15,7 +15,7 @@ export default function SectionBar({
     >
       <div className="flex items-center gap-2.5">
         {Icon && (
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD] shadow-xs">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD] shadow-xs transition-transform duration-300 hover:scale-110 hover:-rotate-6">
             <Icon className="h-4 w-4" />
           </span>
         )}

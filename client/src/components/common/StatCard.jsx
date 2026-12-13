@@ -10,7 +10,12 @@ export default function StatCard({ title, value, subtitle, icon: Icon, highlight
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-blue-200">
+    <div
+      data-3d-card="true"
+      data-tilt-deg="5"
+      data-tilt-z="12"
+      className="v22-card group rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs"
+    >
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -23,7 +28,7 @@ export default function StatCard({ title, value, subtitle, icon: Icon, highlight
         </div>
         {Icon && (
           <div
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3 ${
               iconColors[highlight] || iconColors.blue
             }`}
           >

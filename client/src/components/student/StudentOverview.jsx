@@ -105,11 +105,20 @@ export default function StudentOverview({ student, onNavigate }) {
       {/* LEFT / CENTER 8 COLUMNS */}
       <div className="space-y-4 xl:col-span-8">
         {/* Hero Welcome Banner */}
-        <div className="animate-bento-in v22-hero relative overflow-hidden rounded-[24px] p-4 text-white sm:rounded-[26px] sm:p-6">
-          <div className="pointer-events-none absolute -top-20 -right-10 h-56 w-56 rounded-full bg-[#93C5FD]/15 blur-2xl" />
+        <div className="animate-bento-in v22-hero rounded-[24px] p-4 text-white sm:rounded-[26px] sm:p-6">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+          >
+            <div className="absolute -top-20 -right-10 h-56 w-56 rounded-full bg-[#93C5FD]/15 blur-2xl" />
+            <div className="animate-orbit-3d absolute -right-10 -bottom-14 h-52 w-52 rounded-full border border-[#93C5FD]/25" />
+          </div>
 
-          <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center sm:gap-5">
-            <div className="max-w-lg">
+          <div
+            style={{ transformStyle: "preserve-3d" }}
+            className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center sm:gap-5"
+          >
+            <div className="max-w-lg" style={{ transform: "translateZ(18px)" }}>
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
                 <Sparkles className="h-3 w-3" />
                 Demo / Simulated Student Workspace
@@ -146,8 +155,11 @@ export default function StudentOverview({ student, onNavigate }) {
               </div>
             </div>
 
-            <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-              <div className="flex items-center -space-x-2">
+            <div
+              className="flex shrink-0 flex-col items-start gap-2 sm:items-end"
+              style={{ transform: "translateZ(24px)" }}
+            >
+              <div className="animate-float-3d flex items-center -space-x-2">
                 {student.photoUrl ? (
                   <img
                     src={student.photoUrl}
@@ -194,9 +206,9 @@ export default function StudentOverview({ student, onNavigate }) {
 
             <div className="mt-5 grid grid-cols-3 gap-2 text-center">
               {trustees.map((t) => (
-                <div key={t.name} className="flex flex-col items-center">
+                <div key={t.name} className="group flex flex-col items-center">
                   <div
-                    className={`flex h-11 w-11 items-center justify-center rounded-full text-xs font-extrabold shadow-2xs ${t.bg}`}
+                    className={`flex h-11 w-11 items-center justify-center rounded-full text-xs font-extrabold shadow-2xs transition-transform duration-300 group-hover:scale-110 group-hover:-translate-y-0.5 ${t.bg}`}
                   >
                     {t.initials}
                   </div>

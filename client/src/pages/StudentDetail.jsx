@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -17,15 +17,19 @@ import SectionBar from "../components/common/SectionBar";
 import RecordForm from "../components/RecordForm";
 import { apaarApi } from "../api/client";
 import { useAuth } from "../context/useAuth";
+import { useDynamic3D } from "../utils/useDynamic3D";
 import { formatDate, maskApaarId } from "../utils/apaar";
 
 /**
- * College/Admin Student Detail page styled in the prominent translucent V22 forest-emerald theme.
+ * College/Admin Student Detail page styled in the prominent Navy & Royal Blue 3D theme.
  */
 export default function StudentDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const detailRef = useRef(null);
+
+  useDynamic3D(detailRef);
 
   const [student, setStudent] = useState(null);
   const [token, setToken] = useState(null);
@@ -113,15 +117,22 @@ export default function StudentDetail() {
   ];
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-gradient-to-br from-[#d9ebe1]/75 via-[#eef6f1]/55 to-[#d2e7dc]/75 p-3 text-slate-900 sm:p-6">
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-24 -left-20 h-96 w-96 rounded-full bg-[#8cdbb6]/35 blur-3xl" />
-        <div className="absolute top-1/3 -right-24 h-80 w-80 rounded-full bg-[#f5c07a]/25 blur-3xl" />
-        <div className="absolute -bottom-24 left-1/3 h-96 w-96 rounded-full bg-[#5ec499]/25 blur-3xl" />
+    <div
+      ref={detailRef}
+      className="scene-3d relative min-h-screen overflow-x-clip bg-[#EDF2FA] p-3 text-slate-900 sm:p-6"
+    >
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <div
+          style={{ transform: "translate3d(0, var(--orb-drift-y, 0px), 0)" }}
+          className="absolute -top-24 -left-20 h-96 w-96 rounded-full bg-[#93C5FD]/30 blur-3xl"
+        />
+        <div className="absolute top-1/3 -right-24 h-80 w-80 rounded-full bg-[#f5c07a]/20 blur-3xl" />
+        <div className="absolute -bottom-24 left-1/3 h-96 w-96 rounded-full bg-[#1D4ED8]/15 blur-3xl" />
+        <div className="animate-orbit-3d absolute top-16 right-12 hidden h-72 w-72 rounded-full border border-[#1D4ED8]/15 lg:block" />
       </div>
 
-      <div className="mx-auto max-w-6xl space-y-4">
-        <header className="v22-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:px-6">
+      <div className="relative z-10 mx-auto max-w-6xl space-y-4">
+        <header className="v22-card animate-bento-in flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -164,10 +175,10 @@ export default function StudentDetail() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-8">
               {/* Hero Profile Summary */}
-              <div className="v22-hero rounded-[26px] p-6 text-white">
+              <div className="v22-hero animate-bento-in stagger-1 rounded-[26px] p-6 text-white">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex items-center gap-4">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#93C5FD] text-[#0B1D3A] shadow">
+                    <div className="animate-float-3d flex h-14 w-14 items-center justify-center rounded-2xl bg-[#93C5FD] text-[#0B1D3A] shadow">
                       <User className="h-7 w-7" />
                     </div>
                     <div>

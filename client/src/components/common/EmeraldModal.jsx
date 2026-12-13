@@ -1,8 +1,9 @@
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 /**
- * Shared Dashboard V22 modal dialog featuring a forest-emerald hero header,
- * frosted glass body, and crisp blurred backdrop.
+ * Shared Dashboard V22 modal dialog featuring a Navy & Royal Blue hero header,
+ * frosted glass body, 3D portal reveal, and crisp blurred backdrop.
  */
 export default function EmeraldModal({
   isOpen,
@@ -16,10 +17,10 @@ export default function EmeraldModal({
 }) {
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#071328]/55 p-3 backdrop-blur-sm sm:p-4">
+  const modalContent = (
+    <div className="scene-3d fixed inset-0 z-50 flex items-center justify-center bg-[#071328]/55 p-3 backdrop-blur-sm sm:p-4">
       <div
-        className={`animate-tab-enter max-h-[90vh] w-full ${maxWidth} overflow-y-auto rounded-3xl border border-[#BFDBFE]/80 bg-white/95 shadow-2xl backdrop-blur-xl`}
+        className={`animate-modal-3d max-h-[90vh] w-full ${maxWidth} overflow-y-auto rounded-3xl border border-[#BFDBFE]/80 bg-white/95 shadow-2xl backdrop-blur-xl`}
       >
         <div className="v22-hero sticky top-0 z-10 flex items-center justify-between gap-3 px-6 py-4 text-white">
           <div className="flex items-center gap-3">
@@ -53,4 +54,8 @@ export default function EmeraldModal({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined"
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }

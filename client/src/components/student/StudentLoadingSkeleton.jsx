@@ -5,7 +5,7 @@ import { Sparkles } from "lucide-react";
  */
 export default function StudentLoadingSkeleton() {
   return (
-    <div className="animate-fade-slide space-y-4">
+    <div className="scene-3d animate-fade-slide space-y-4">
       {/* Subtle Loading Status Pill */}
       <div className="inline-flex items-center gap-2 rounded-full border border-[#C7D8F4]/80 bg-white/65 px-3.5 py-1.5 text-xs font-semibold text-[#0F254A] shadow-2xs backdrop-blur-md">
         <Sparkles className="h-3.5 w-3.5 animate-spin text-blue-600" />
@@ -15,8 +15,8 @@ export default function StudentLoadingSkeleton() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Left/Center Main Bento Skeleton */}
         <div className="space-y-4 xl:col-span-8">
-          {/* Dark Forest-Emerald Hero Skeleton */}
-          <div className="rounded-[26px] border border-white/15 bg-gradient-to-r from-[#0F254A]/90 via-[#0F2954]/88 to-[#1d4c3e]/88 p-6 shadow-md backdrop-blur-md">
+          {/* Navy & Royal Blue 3D Hero Skeleton */}
+          <div className="animate-bento-in rounded-[26px] border border-[#93C5FD]/20 bg-gradient-to-r from-[#08152B]/92 via-[#0F254A]/90 to-[#1D4ED8]/88 p-6 shadow-md backdrop-blur-md">
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
               <div className="w-full max-w-md space-y-3">
                 <div className="v22-skeleton-dark h-4 w-36 rounded-full" />

@@ -126,8 +126,11 @@ export default function QRCard({
         <div className="mt-5 flex flex-col items-center">
           <div
             ref={svgWrapperRef}
-            className={`rounded-3xl border bg-white p-4 shadow-xs ${
-              isEmerald ? "border-[#d8ebe1]" : "border-slate-200"
+            data-3d-card="true"
+            data-tilt-deg="6.5"
+            data-tilt-z="14"
+            className={`v22-subcard rounded-3xl border bg-white p-4 shadow-md transition-shadow hover:shadow-xl ${
+              isEmerald ? "border-[#BFDBFE]" : "border-slate-200"
             }`}
           >
             <QRCodeSVG value={verifyUrl} size={200} level="M" />
@@ -168,7 +171,7 @@ export default function QRCard({
               to={`/verify/${token}`}
               className={`inline-flex w-full items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold transition ${
                 isEmerald
-                  ? "rounded-full bg-[#E6EFFC] text-[#0F254A] hover:bg-[#d7ebe0]"
+                  ? "rounded-full bg-[#E6EFFC] text-[#0F254A] hover:bg-[#DCE8FB]"
                   : "rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100"
               }`}
             >
@@ -181,7 +184,7 @@ export default function QRCard({
         <div
           className={`mt-5 border border-dashed px-4 py-8 text-center ${
             isEmerald
-              ? "rounded-3xl border-[#c7dfd2] bg-[#f5faf7]"
+              ? "rounded-3xl border-[#BFDBFE] bg-[#F3F6FB]"
               : "rounded-xl border-slate-300 bg-slate-50"
           }`}
         >

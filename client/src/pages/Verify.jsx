@@ -11,14 +11,16 @@ import {
   Loader2,
 } from "lucide-react";
 import { apaarApi } from "../api/client";
+import { useDynamic3D } from "../utils/useDynamic3D";
 import { formatDateTime, maskApaarId } from "../utils/apaar";
 
 /**
  * Public mobile-first APAAR verification result page (/verify/:token).
- * Intentionally rendered without Navbar or authentication wrapper.
+ * Intentionally rendered without Navbar or authentication wrapper, featuring 3D credential cards.
  */
 export default function Verify() {
   const { token } = useParams();
+  const verifyRef = useRef(null);
   const [result, setResult] = useState({
     token: null,
     status: "loading",
@@ -26,6 +28,8 @@ export default function Verify() {
     errorDetail: "",
   });
   const loggedTokenRef = useRef(null);
+
+  useDynamic3D(verifyRef);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,26 +61,36 @@ export default function Verify() {
   const { data, errorDetail } = result;
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-100 px-4 py-8">
-      <div className="w-full max-w-md">
+    <div
+      ref={verifyRef}
+      className="scene-3d relative flex min-h-screen flex-col items-center justify-center overflow-x-clip bg-[#EDF2FA] px-4 py-8"
+    >
+      {/* Ambient 3D Spatial Depth Orbs & Rings */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <div className="absolute -top-24 -left-24 h-80 w-80 rounded-full bg-[#93C5FD]/30 blur-3xl" />
+        <div className="absolute -right-24 -bottom-24 h-96 w-96 rounded-full bg-[#1D4ED8]/15 blur-3xl" />
+        <div className="animate-orbit-3d absolute top-1/2 left-1/2 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#1D4ED8]/15" />
+      </div>
+
+      <div className="relative z-10 w-full max-w-md">
         {/* Minimal trust header (no Navbar) */}
-        <div className="mb-4 flex flex-col items-center justify-center gap-1.5 text-slate-600">
+        <div className="animate-fade-slide mb-4 flex flex-col items-center justify-center gap-1.5 text-[#0B1D3A]">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-blue-700" />
-            <span className="text-xs font-bold uppercase tracking-widest text-slate-700">
+            <ShieldCheck className="animate-float-3d h-5 w-5 text-[#1D4ED8]" />
+            <span className="text-xs font-bold uppercase tracking-widest text-[#0F254A]">
               Eduraksh · APAAR Public Verification
             </span>
           </div>
-          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-700">
+          <span className="rounded-full border border-[#BFDBFE] bg-white/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#1D4ED8] shadow-2xs backdrop-blur-md">
             Demo / Simulated Verification View
           </span>
         </div>
 
         {/* LOADING STATE */}
         {state === "loading" && (
-          <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center shadow-lg">
-            <Loader2 className="mx-auto h-14 w-14 animate-spin text-blue-600" />
-            <h1 className="mt-5 text-xl font-bold text-slate-900">Verifying...</h1>
+          <div className="v22-card animate-card-enter rounded-3xl p-10 text-center shadow-xl">
+            <Loader2 className="mx-auto h-14 w-14 animate-spin text-[#1D4ED8]" />
+            <h1 className="mt-5 text-xl font-bold text-[#0B1D3A]">Verifying...</h1>
             <p className="mt-2 text-sm text-slate-500">
               Validating cryptographic APAAR credential token and student consent
             </p>
@@ -85,7 +99,12 @@ export default function Verify() {
 
         {/* INVALID / EXPIRED STATE */}
         {state === "invalid" && (
-          <div className="overflow-hidden rounded-3xl border-2 border-red-500 bg-white shadow-xl">
+          <div
+            data-3d-card="true"
+            data-tilt-deg="4"
+            data-tilt-z="10"
+            className="v22-card animate-card-enter overflow-hidden rounded-3xl border-2 border-red-500 bg-white shadow-xl"
+          >
             <div className="bg-red-600 px-6 py-8 text-center text-white">
               <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/15 ring-4 ring-white/30">
                 <XCircle className="h-14 w-14 text-white" strokeWidth={2.2} />
@@ -112,12 +131,17 @@ export default function Verify() {
 
         {/* VALID STATE */}
         {state === "valid" && data && (
-          <div className="overflow-hidden rounded-3xl border-2 border-blue-500 bg-white shadow-xl">
-            <div className="bg-blue-700 px-6 py-8 text-center text-white">
-              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/15 ring-4 ring-white/30">
+          <div
+            data-3d-card="true"
+            data-tilt-deg="4.5"
+            data-tilt-z="12"
+            className="v22-card animate-card-enter overflow-hidden rounded-3xl border-2 border-[#1D4ED8]/70 bg-white shadow-2xl"
+          >
+            <div className="v22-hero px-6 py-8 text-center text-white">
+              <div className="animate-float-3d mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/15 ring-4 ring-[#93C5FD]/40">
                 <CheckCircle2 className="h-14 w-14 text-white" strokeWidth={2.2} />
               </div>
-              <span className="mt-4 inline-block rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-bold uppercase tracking-widest">
+              <span className="mt-4 inline-block rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-bold uppercase tracking-widest text-[#93C5FD]">
                 Demo / Simulated · Authentic Credential
               </span>
               <h1 className="mt-2 text-3xl font-extrabold tracking-tight">
@@ -126,7 +150,7 @@ export default function Verify() {
             </div>
 
             <div className="space-y-4 p-6">
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
+              <div className="v22-subcard rounded-2xl p-4 text-center">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Student Name
                 </p>

@@ -108,11 +108,20 @@ export default function AdminOverviewSection({ data, onNavigate }) {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
       {/* LEFT / CENTER 8 COLUMNS */}
       <div className="space-y-4 xl:col-span-8">
-        <div className="animate-bento-in v22-hero relative overflow-hidden rounded-[24px] p-4 text-white sm:rounded-[26px] sm:p-6">
-          <div className="pointer-events-none absolute -top-20 -right-10 h-56 w-56 rounded-full bg-[#93C5FD]/15 blur-2xl" />
+        <div className="animate-bento-in v22-hero rounded-[24px] p-4 text-white sm:rounded-[26px] sm:p-6">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+          >
+            <div className="absolute -top-20 -right-10 h-56 w-56 rounded-full bg-[#93C5FD]/15 blur-2xl" />
+            <div className="animate-orbit-3d absolute -right-10 -bottom-14 h-52 w-52 rounded-full border border-[#93C5FD]/25" />
+          </div>
 
-          <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center sm:gap-5">
-            <div className="max-w-lg">
+          <div
+            style={{ transformStyle: "preserve-3d" }}
+            className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center sm:gap-5"
+          >
+            <div className="max-w-lg" style={{ transform: "translateZ(18px)" }}>
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
                 <Sparkles className="h-3 w-3" />
                 Central Monitoring Console (Demo / Simulated)
@@ -149,8 +158,11 @@ export default function AdminOverviewSection({ data, onNavigate }) {
               </div>
             </div>
 
-            <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-              <div className="flex items-center -space-x-2">
+            <div
+              className="flex shrink-0 flex-col items-start gap-2 sm:items-end"
+              style={{ transform: "translateZ(24px)" }}
+            >
+              <div className="animate-float-3d flex items-center -space-x-2">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F254A] bg-[#93C5FD] text-xs font-extrabold text-[#0B1D3A]">
                   {totalInst}I
                 </div>
@@ -191,9 +203,9 @@ export default function AdminOverviewSection({ data, onNavigate }) {
                   "bg-[#e3ebff] text-[#1d3a8a]",
                 ];
                 return (
-                  <div key={inst.id} className="flex flex-col items-center">
+                  <div key={inst.id} className="group flex flex-col items-center">
                     <div
-                      className={`flex h-11 w-11 items-center justify-center rounded-full font-mono text-[10px] font-extrabold ${
+                      className={`flex h-11 w-11 items-center justify-center rounded-full font-mono text-[10px] font-extrabold transition-transform duration-300 group-hover:scale-110 group-hover:-translate-y-0.5 ${
                         tones[i % tones.length]
                       }`}
                     >

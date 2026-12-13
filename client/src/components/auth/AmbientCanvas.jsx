@@ -677,10 +677,124 @@ export default function AmbientCanvas({
       ctx.fillRect(0, 0, width, height);
 
       drawCollegeCampusSkyline(warmth);
+      drawFloating3DWireframes();
+    };
+
+    // Real-time perspective-projected 3D Octahedron & Prism Lattice floating in background
+    const OCTA_VERTS = [
+      [0, -1.15, 0],
+      [1, 0, 0],
+      [0, 0, 1],
+      [-1, 0, 0],
+      [0, 0, -1],
+      [0, 1.15, 0],
+    ];
+    const OCTA_EDGES = [
+      [0, 1], [0, 2], [0, 3], [0, 4],
+      [5, 1], [5, 2], [5, 3], [5, 4],
+      [1, 2], [2, 3], [3, 4], [4, 1],
+    ];
+    const CUBE_VERTS = [
+      [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+      [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1],
+    ];
+    const CUBE_EDGES = [
+      [0, 1], [1, 2], [2, 3], [3, 0],
+      [4, 5], [5, 6], [6, 7], [7, 4],
+      [0, 4], [1, 5], [2, 6], [3, 7],
+    ];
+
+    const projectWireframe = (verts, edges, cx, cy, scale, rx, ry, rz, colorBase, alphaBase) => {
+      const cosX = Math.cos(rx), sinX = Math.sin(rx);
+      const cosY = Math.cos(ry), sinY = Math.sin(ry);
+      const cosZ = Math.cos(rz), sinZ = Math.sin(rz);
+      const focal = 4.2;
+
+      const pts = verts.map(([x0, y0, z0]) => {
+        const y1 = y0 * cosX - z0 * sinX;
+        const z1 = y0 * sinX + z0 * cosX;
+        const x2 = x0 * cosY + z1 * sinY;
+        const z2 = -x0 * sinY + z1 * cosY;
+        const x3 = x2 * cosZ - y1 * sinZ;
+        const y3 = x2 * sinZ + y1 * cosZ;
+        const p = focal / (focal + z2);
+        return {
+          sx: cx + x3 * scale * p,
+          sy: cy + y3 * scale * p,
+          z: z2,
+          p,
+        };
+      });
+
+      ctx.save();
+      edges.forEach(([i, j]) => {
+        const a = pts[i];
+        const b = pts[j];
+        const zAvg = (a.z + b.z) * 0.5;
+        const depthAlpha = Math.max(0.05, Math.min(0.42, alphaBase * (1 - zAvg * 0.35)));
+        ctx.strokeStyle = `rgba(${colorBase}, ${depthAlpha.toFixed(3)})`;
+        ctx.lineWidth = zAvg < 0 ? 1.45 : 0.85;
+        ctx.beginPath();
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+        ctx.stroke();
+      });
+
+      pts.forEach((pt) => {
+        if (pt.z < 0.25) {
+          ctx.fillStyle = `rgba(147, 197, 253, ${(alphaBase * 1.4).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(pt.sx, pt.sy, 2.2 * pt.p, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+      ctx.restore();
+    };
+
+    const drawFloating3DWireframes = () => {
+      const px = width > 0 ? pointer.x / width - 0.5 : 0;
+      const py = height > 0 ? pointer.y / height - 0.5 : 0;
+      const isMobile = width < 768;
+
+      // Upper-center rotating Crystal Octahedron
+      projectWireframe(
+        OCTA_VERTS,
+        OCTA_EDGES,
+        (isMobile ? width * 0.78 : width * 0.48) - px * 28,
+        (isMobile ? height * 0.14 : height * 0.22) - py * 20 + Math.sin(time * 0.001) * 8,
+        isMobile ? 22 : 34,
+        time * 0.00052 + py * 0.65,
+        time * 0.00075 + px * 0.75,
+        time * 0.0003,
+        "29, 78, 216",
+        0.24
+      );
+
+      // Mid-right / lower subtle rotating Glass Cube
+      if (!isMobile || width >= 340) {
+        projectWireframe(
+          CUBE_VERTS,
+          CUBE_EDGES,
+          (isMobile ? width * 0.18 : width * 0.62) + px * 22,
+          (isMobile ? height * 0.76 : height * 0.55) + py * 18 + Math.cos(time * 0.00085) * 7,
+          isMobile ? 16 : 26,
+          time * 0.00042 - py * 0.55,
+          time * 0.00062 - px * 0.65,
+          0.35 + time * 0.0002,
+          "11, 29, 58",
+          0.18
+        );
+      }
     };
 
     const drawEduEmblem = (s) => {
       const tilt = s.tiltBase + Math.sin(time * s.floatSpeed * 0.9 + s.phase) * s.tiltAmp;
+      const relX = width > 0 ? Math.max(-1, Math.min(1, (pointer.x - s.x) / (width * 0.42))) : 0;
+      const relY = height > 0 ? Math.max(-1, Math.min(1, (pointer.y - s.y) / (height * 0.42))) : 0;
+      const yaw3D = relX * 0.18 + Math.sin(time * s.floatSpeed * 1.1 + s.phase) * 0.09;
+      const pitch3D = relY * 0.16 + Math.cos(time * s.floatSpeed * 0.95 + s.phase) * 0.08;
+      const scaleX3D = 1 - Math.min(0.18, Math.abs(yaw3D) * 0.42);
+      const scaleY3D = 1 - Math.min(0.16, Math.abs(pitch3D) * 0.36);
 
       if (s.kind === "studentIdCard") {
         const cardW = s.r * 2.18;
@@ -690,14 +804,15 @@ export default function AmbientCanvas({
         ctx.save();
         ctx.translate(s.x, s.y);
         ctx.rotate(tilt);
+        ctx.transform(scaleX3D, pitch3D * 0.12, -yaw3D * 0.12, scaleY3D, 0, 0);
 
         // Soft caustic ground shadow under Student ID card
         const shadowGrad = ctx.createRadialGradient(
-          s.r * 0.14,
-          s.r * 0.24,
+          s.r * 0.14 - yaw3D * 18,
+          s.r * 0.24 - pitch3D * 18,
           s.r * 0.1,
-          s.r * 0.14,
-          s.r * 0.24,
+          s.r * 0.14 - yaw3D * 18,
+          s.r * 0.24 - pitch3D * 18,
           s.r * 1.48
         );
         shadowGrad.addColorStop(0, "rgba(11, 29, 58, 0.22)");
@@ -845,10 +960,11 @@ export default function AmbientCanvas({
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
 
-      // 3. Engraved Minimal Academic / College / Student Emblem Inside Medallion
+      // 3. Engraved Minimal Academic / College / Student Emblem Inside Medallion with 3D Foreshortening
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.rotate(tilt);
+      ctx.transform(scaleX3D, pitch3D * 0.14, -yaw3D * 0.14, scaleY3D, yaw3D * s.r * 0.09, pitch3D * s.r * 0.09);
 
       const u = s.r;
       if (s.kind === "gradCapMedallion") {
@@ -1120,31 +1236,35 @@ export default function AmbientCanvas({
       drawSignatureBackdrop(1.0);
       updateAndDrawEduSparks();
 
-      // Subtle Rotating Academic Orbital Halo around Hero Crest
+      // Multi-axis 3D Gyroscopic Orbital Halos around Hero Crest
       const heroCrest = eduObjects[0];
       if (heroCrest) {
-        ctx.save();
-        ctx.translate(heroCrest.x, heroCrest.y);
-        ctx.rotate(time * 0.00016);
-        ctx.setLineDash([5, 9]);
-        ctx.strokeStyle = "rgba(11, 29, 58, 0.14)";
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.arc(0, 0, heroCrest.r * 1.18, 0, Math.PI * 2);
-        ctx.stroke();
+        const draw3DOrbitRing = (rxRot, ringTilt, ringScale, orbitSpeed, satColor) => {
+          ctx.save();
+          ctx.translate(heroCrest.x, heroCrest.y);
+          ctx.rotate(ringTilt + Math.sin(time * 0.00035) * 0.06);
+          ctx.scale(1, rxRot);
+          ctx.setLineDash([6, 8]);
+          ctx.strokeStyle = "rgba(11, 29, 58, 0.16)";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(0, 0, heroCrest.r * ringScale, 0, Math.PI * 2);
+          ctx.stroke();
 
-        ctx.setLineDash([]);
-        ctx.fillStyle = "rgba(244, 185, 117, 0.78)";
-        ctx.beginPath();
-        ctx.arc(heroCrest.r * 1.18, 0, 3.2, 0, Math.PI * 2);
-        ctx.fill();
+          const angle = time * orbitSpeed;
+          const ox = Math.cos(angle) * heroCrest.r * ringScale;
+          const oy = Math.sin(angle) * heroCrest.r * ringScale;
+          const depthScale = 0.72 + (Math.sin(angle) + 1) * 0.34;
+          ctx.setLineDash([]);
+          ctx.fillStyle = satColor;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 3.6 * depthScale, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        };
 
-        ctx.rotate(-time * 0.0003);
-        ctx.fillStyle = "rgba(147, 197, 253, 0.85)";
-        ctx.beginPath();
-        ctx.arc(0, -heroCrest.r * 1.18, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        draw3DOrbitRing(0.36, -0.44, 1.24, 0.00095, "rgba(244, 185, 117, 0.9)");
+        draw3DOrbitRing(0.42, 0.56, 1.32, -0.00072, "rgba(29, 78, 216, 0.8)");
       }
 
       if (pointer.active) {
