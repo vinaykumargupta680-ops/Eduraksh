@@ -9,7 +9,7 @@ import { formatDateTime } from "../../utils/apaar";
 
 const statusBadge = {
   Pending: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
-  Approved: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+  Approved: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
   Rejected: "bg-red-50 text-red-700 ring-1 ring-red-200",
 };
 
@@ -58,7 +58,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
         <span
           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             row.decision === "Approved" || row.decision === "Enabled"
-              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+              ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
               : "bg-red-50 text-red-700 ring-1 ring-red-200"
           }`}
         >
@@ -75,7 +75,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in rounded-2xl border border-[#c7e2d3]/80 bg-[#e7f4ed]/70 px-4 py-3 text-xs text-[#112e25] backdrop-blur-md">
+      <div className="animate-bento-in rounded-2xl border border-[#C7D8F4]/80 bg-[#E8F0FC]/70 px-4 py-3 text-xs text-[#0B1D3A] backdrop-blur-md">
         <strong>Consent First:</strong> Only the specific fields listed on each request are shared if you approve. Sensitive files and full APAAR IDs stay protected.
       </div>
 
@@ -88,7 +88,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
         />
 
         {requests.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-emerald-950/15 bg-white/60 p-8 text-center text-sm text-slate-500 backdrop-blur-md">
+          <div className="rounded-3xl border border-dashed border-blue-950/15 bg-white/60 p-8 text-center text-sm text-slate-500 backdrop-blur-md">
             No incoming verification requests at the moment.
           </div>
         ) : (
@@ -103,13 +103,13 @@ export default function StudentRequestsSection({ student, onUpdated }) {
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#e7f4ed] text-[#13352b]">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F0FC] text-[#0F254A]">
                         <Building2 className="h-4 w-4" />
                       </div>
                       <h3 className="text-sm font-bold text-slate-900">
                         {req.requesterName}
                       </h3>
-                      <span className="rounded-full bg-[#f3f8f5] px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                      <span className="rounded-full bg-[#F3F6FB] px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
                         {req.organizationType}
                       </span>
                       <span
@@ -132,7 +132,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
                       {(req.requestedFields || []).map((field) => (
                         <span
                           key={field}
-                          className="rounded-full bg-[#e7f4ed] px-2.5 py-0.5 text-[11px] font-semibold text-[#13352b]"
+                          className="rounded-full bg-[#E8F0FC] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F254A]"
                         >
                           {field}
                         </span>
@@ -152,7 +152,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
                         type="button"
                         disabled={processingId === req.id}
                         onClick={() => handleDecision(req.id, "Approved")}
-                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#13352b] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1a473a] disabled:opacity-50 sm:flex-initial"
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#0F254A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1E40AF] disabled:opacity-50 sm:flex-initial"
                       >
                         <Check className="h-3.5 w-3.5" />
                         Approve

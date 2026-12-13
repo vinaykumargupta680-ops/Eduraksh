@@ -112,8 +112,8 @@ export default function Verify() {
 
         {/* VALID STATE */}
         {state === "valid" && data && (
-          <div className="overflow-hidden rounded-3xl border-2 border-emerald-500 bg-white shadow-xl">
-            <div className="bg-emerald-600 px-6 py-8 text-center text-white">
+          <div className="overflow-hidden rounded-3xl border-2 border-blue-500 bg-white shadow-xl">
+            <div className="bg-blue-700 px-6 py-8 text-center text-white">
               <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/15 ring-4 ring-white/30">
                 <CheckCircle2 className="h-14 w-14 text-white" strokeWidth={2.2} />
               </div>
@@ -138,7 +138,7 @@ export default function Verify() {
 
               <div className="space-y-3 text-sm">
                 <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
-                  <GraduationCap className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+                  <GraduationCap className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" />
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       Course &amp; Program
@@ -151,7 +151,7 @@ export default function Verify() {
                 </div>
 
                 <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
-                  <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+                  <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" />
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       Issuing Institute
@@ -164,7 +164,7 @@ export default function Verify() {
                 </div>
 
                 {(data.semestersCompleted > 0 || data.cgpa !== "N/A") && (
-                  <div className="grid grid-cols-3 gap-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 text-center">
+                  <div className="grid grid-cols-3 gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-center">
                     <div>
                       <p className="text-[10px] font-semibold uppercase text-slate-500">
                         Semesters
@@ -177,7 +177,7 @@ export default function Verify() {
                       <p className="text-[10px] font-semibold uppercase text-slate-500">
                         Avg SGPA
                       </p>
-                      <p className="text-base font-bold text-emerald-700">{data.cgpa}</p>
+                      <p className="text-base font-bold text-blue-700">{data.cgpa}</p>
                     </div>
                     <div>
                       <p className="text-[10px] font-semibold uppercase text-slate-500">
@@ -202,7 +202,7 @@ export default function Verify() {
               </div>
 
               <div className="flex items-center justify-center gap-1.5 border-t border-slate-100 pt-4 text-xs font-medium text-slate-500">
-                <Lock className="h-3.5 w-3.5 text-emerald-600" />
+                <Lock className="h-3.5 w-3.5 text-blue-600" />
                 <span>Data shared with student&apos;s consent</span>
               </div>
             </div>

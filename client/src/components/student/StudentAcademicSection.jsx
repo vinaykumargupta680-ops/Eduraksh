@@ -45,7 +45,7 @@ export default function StudentAcademicSection({ student }) {
     {
       header: "SGPA",
       key: "sgpa",
-      render: (row) => <span className="font-bold text-[#13352b]">{row.sgpa}</span>,
+      render: (row) => <span className="font-bold text-[#0F254A]">{row.sgpa}</span>,
     },
     { header: "Credits", key: "credits", accessor: "credits" },
     {
@@ -55,7 +55,7 @@ export default function StudentAcademicSection({ student }) {
         <span
           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             row.result === "Pass"
-              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+              ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
               : "bg-red-50 text-red-700 ring-1 ring-red-200"
           }`}
         >
@@ -71,14 +71,14 @@ export default function StudentAcademicSection({ student }) {
       value: avgSgpa,
       sub: `${records.length} semester(s) published`,
       icon: Award,
-      iconBg: "bg-[#13352b] text-[#9ce5c4]",
+      iconBg: "bg-[#0F254A] text-[#93C5FD]",
     },
     {
       label: "Credits Earned",
       value: totalCredits,
       sub: `${student.course} · ${student.branch}`,
       icon: GraduationCap,
-      iconBg: "bg-[#e7f4ed] text-[#13352b]",
+      iconBg: "bg-[#E8F0FC] text-[#0F254A]",
     },
     {
       label: "Active Backlogs",
@@ -106,7 +106,7 @@ export default function StudentAcademicSection({ student }) {
                   <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
                     {card.label}
                   </p>
-                  <p className="mt-2 text-4xl font-black tracking-tight text-[#0d261f]">
+                  <p className="mt-2 text-4xl font-black tracking-tight text-[#0B1D3A]">
                     {card.value}
                   </p>
                   <p className="mt-1 text-xs font-medium text-slate-600">{card.sub}</p>
@@ -133,8 +133,8 @@ export default function StudentAcademicSection({ student }) {
             className="v22-card rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#0d261f]">{label}</h3>
-              <span className="rounded-full bg-[#e7f3ec] px-3 py-0.5 text-xs font-bold text-[#13352b]">
+              <h3 className="text-base font-extrabold text-[#0B1D3A]">{label}</h3>
+              <span className="rounded-full bg-[#E6EFFC] px-3 py-0.5 text-xs font-bold text-[#0F254A]">
                 {data?.year || "—"}
               </span>
             </div>
@@ -151,7 +151,7 @@ export default function StudentAcademicSection({ student }) {
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-slate-500">Percentage / Score</dt>
-                <dd className="font-bold text-emerald-700">{data?.score || "—"}</dd>
+                <dd className="font-bold text-blue-700">{data?.score || "—"}</dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-slate-500">Certificate Ref</dt>
@@ -186,7 +186,7 @@ export default function StudentAcademicSection({ student }) {
                     ),
                   ])
                 }
-                className="rounded-full bg-[#13352b] px-4 py-1.5 text-xs font-extrabold text-[#9ce5c4] transition hover:bg-[#1a473a]"
+                className="rounded-full bg-[#0F254A] px-4 py-1.5 text-xs font-extrabold text-[#93C5FD] transition hover:bg-[#1E40AF]"
               >
                 Download Transcript Summary
               </button>
@@ -204,10 +204,10 @@ export default function StudentAcademicSection({ student }) {
 
       {/* Backlog Details */}
       <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5">
-        <h3 className="text-base font-extrabold text-[#0d261f]">Backlog Details</h3>
+        <h3 className="text-base font-extrabold text-[#0B1D3A]">Backlog Details</h3>
         {backlogs.length === 0 ? (
-          <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs font-medium text-[#112e25]">
-            <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+          <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-[#C7D8F4] bg-[#E8F0FC] px-4 py-3 text-xs font-medium text-[#0B1D3A]">
+            <CheckCircle2 className="h-4 w-4 text-blue-700" />
             <span>No active or pending academic backlogs across completed semesters.</span>
           </div>
         ) : (
@@ -224,10 +224,10 @@ export default function StudentAcademicSection({ student }) {
       {/* Course Completion & Academic Certificates */}
       <div className="animate-bento-in stagger-4 v22-card rounded-3xl p-5">
         <div className="mb-3 flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
             <FileBadge className="h-4 w-4" />
           </span>
-          <h3 className="text-base font-extrabold text-[#0d261f]">
+          <h3 className="text-base font-extrabold text-[#0B1D3A]">
             Course Completion &amp; Academic Certificates
           </h3>
         </div>
@@ -260,7 +260,7 @@ export default function StudentAcademicSection({ student }) {
                       `Code: ${cert.code} | Issued: ${cert.issuedAt}`,
                     ])
                   }
-                  className="w-full rounded-full bg-[#13352b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a473a] sm:w-auto sm:self-start"
+                  className="w-full rounded-full bg-[#0F254A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] sm:w-auto sm:self-start"
                 >
                   Download Demo Certificate
                 </button>

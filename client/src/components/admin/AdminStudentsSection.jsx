@@ -96,7 +96,7 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
       header: "APAAR ID (Masked)",
       key: "apaarId",
       render: (row) => (
-        <span className="rounded-full bg-[#e7f4ed] px-2.5 py-1 font-mono text-xs font-semibold text-[#13352b]">
+        <span className="rounded-full bg-[#E8F0FC] px-2.5 py-1 font-mono text-xs font-semibold text-[#0F254A]">
           {maskApaarId(row.apaarId)}
         </span>
       ),
@@ -119,7 +119,7 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
       render: (row) => {
         const cls =
           row.recordStatus === "Active"
-            ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+            ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
             : row.recordStatus === "Restricted"
               ? "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
               : "bg-red-50 text-red-700 ring-1 ring-red-200";
@@ -138,7 +138,7 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
           <button
             type="button"
             onClick={() => handleViewProfile(row)}
-            className="inline-flex items-center gap-1 rounded-full bg-[#e7f4ed] px-2.5 py-1 text-xs font-semibold text-[#13352b] hover:bg-[#d4ebdf]"
+            className="inline-flex items-center gap-1 rounded-full bg-[#E8F0FC] px-2.5 py-1 text-xs font-semibold text-[#0F254A] hover:bg-[#d4ebdf]"
           >
             <Eye className="h-3.5 w-3.5" />
             Profile
@@ -147,7 +147,7 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
             type="button"
             disabled={busyId === row.id}
             onClick={() => handleToggleDuplicate(row)}
-            className="rounded-full border border-emerald-950/10 bg-[#f8fbf9] px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-[#eef5f1] disabled:opacity-50"
+            className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-[#EEF3FB] disabled:opacity-50"
           >
             {row.duplicateFlag ? "Clear Flag" : "Flag Dup"}
           </button>
@@ -165,7 +165,7 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
               type="button"
               disabled={busyId === row.id}
               onClick={() => handleRecordStatus(row, "Active")}
-              className="rounded-full bg-[#13352b] px-2.5 py-1 text-xs font-semibold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-50"
+              className="rounded-full bg-[#0F254A] px-2.5 py-1 text-xs font-semibold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-50"
             >
               Activate
             </button>
@@ -185,14 +185,14 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, college, course, enrollment..."
-            className="w-full rounded-full border border-emerald-950/10 bg-[#f7fbf9] py-2 pr-3.5 pl-10 text-xs text-slate-900 focus:border-[#195e4a] focus:bg-white focus:outline-none"
+            className="w-full rounded-full border border-blue-950/10 bg-[#F7FAFE] py-2 pr-3.5 pl-10 text-xs text-slate-900 focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
           />
         </div>
 
         <select
           value={instituteFilter}
           onChange={(e) => setInstituteFilter(e.target.value)}
-          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
+          className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
         >
           <option value="all">All Institutions</option>
           {institutes.map((i) => (
@@ -223,10 +223,10 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
         {selectedStudent && (
           <div className="space-y-3 text-xs">
             <div className="v22-subcard rounded-2xl p-4">
-              <p className="text-sm font-extrabold text-[#0d261f]">
+              <p className="text-sm font-extrabold text-[#0B1D3A]">
                 {selectedStudent.name}
               </p>
-              <p className="mt-1 font-mono font-bold text-[#195e4a]">
+              <p className="mt-1 font-mono font-bold text-[#1D4ED8]">
                 APAAR ID: {maskApaarId(selectedStudent.apaarId)} ·{" "}
                 {selectedStudent.enrollmentNo}
               </p>
@@ -237,7 +237,7 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
             </div>
 
             <div>
-              <p className="mb-2 font-extrabold text-[#0d261f]">
+              <p className="mb-2 font-extrabold text-[#0B1D3A]">
                 Published Semester Records ({selectedStudent.records?.length || 0})
               </p>
               {(selectedStudent.records || []).length === 0 ? (
@@ -253,7 +253,7 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
                         {r.semester}
                       </span>
                       <span className="text-slate-600">
-                        SGPA <strong className="text-[#13352b]">{r.sgpa}</strong> ·{" "}
+                        SGPA <strong className="text-[#0F254A]">{r.sgpa}</strong> ·{" "}
                         {r.credits} cr · {r.result}
                       </span>
                     </div>
@@ -262,8 +262,8 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
               )}
             </div>
 
-            <div className="flex items-center gap-2 rounded-2xl border border-[#add7bf] bg-[#e3f3ea] px-3.5 py-2.5 text-[11px] font-medium text-[#0d261f]">
-              <ShieldAlert className="h-4 w-4 shrink-0 text-[#195e4a]" />
+            <div className="flex items-center gap-2 rounded-2xl border border-[#BFDBFE] bg-[#E4EEFC] px-3.5 py-2.5 text-[11px] font-medium text-[#0B1D3A]">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
               <span>
                 Sensitive phone numbers, DOB, and private vault files are hidden by Admin data-minimization policy.
               </span>

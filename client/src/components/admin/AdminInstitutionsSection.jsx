@@ -7,7 +7,7 @@ import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 
 const statusBadge = {
-  approved: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+  approved: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
   pending: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
   rejected: "bg-red-50 text-red-700 ring-1 ring-red-200",
   inactive: "bg-slate-100 text-slate-600 ring-1 ring-slate-200",
@@ -153,7 +153,7 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
           <button
             type="button"
             onClick={() => setSelectedInst(row)}
-            className="inline-flex items-center gap-1 rounded-full border border-emerald-950/10 bg-[#f3f8f5] px-2.5 py-1 text-xs font-semibold text-[#112e25] hover:bg-[#e7f4ed]"
+            className="inline-flex items-center gap-1 rounded-full border border-blue-950/10 bg-[#F3F6FB] px-2.5 py-1 text-xs font-semibold text-[#0B1D3A] hover:bg-[#E8F0FC]"
           >
             <Eye className="h-3.5 w-3.5" />
             Profile
@@ -163,7 +163,7 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
               type="button"
               disabled={busyId === row.id}
               onClick={() => handleStatusChange(row.id, "approved")}
-              className="rounded-full bg-[#13352b] px-2.5 py-1 text-xs font-semibold text-[#9ce5c4] hover:bg-[#1b4a3c] disabled:opacity-50"
+              className="rounded-full bg-[#0F254A] px-2.5 py-1 text-xs font-semibold text-[#93C5FD] hover:bg-[#1D4ED8] disabled:opacity-50"
             >
               Activate
             </button>
@@ -204,14 +204,14 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search institution, code, nodal..."
-              className="w-full rounded-full border border-emerald-950/10 bg-[#f7fbf9] py-2 pr-3.5 pl-10 text-xs text-slate-900 focus:border-[#195e4a] focus:bg-white focus:outline-none"
+              className="w-full rounded-full border border-blue-950/10 bg-[#F7FAFE] py-2 pr-3.5 pl-10 text-xs text-slate-900 focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
+            className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
           >
             <option value="all">All Statuses</option>
             <option value="approved">Active</option>
@@ -224,7 +224,7 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#13352b] px-5 py-2.5 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1a473a]"
+          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F254A] px-5 py-2.5 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1E40AF]"
         >
           <Plus className="h-4 w-4" />
           Onboard Institution
@@ -254,27 +254,27 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
       >
         {selectedInst && (
           <dl className="space-y-2.5 text-xs">
-            <div className="flex justify-between gap-3 rounded-2xl bg-[#f7fbf9] px-3.5 py-2.5">
+            <div className="flex justify-between gap-3 rounded-2xl bg-[#F7FAFE] px-3.5 py-2.5">
               <dt className="text-slate-500">Address</dt>
               <dd className="text-right font-semibold text-slate-800">
                 {selectedInst.address || `${selectedInst.city}, ${selectedInst.state}`}
               </dd>
             </div>
-            <div className="flex justify-between gap-3 rounded-2xl bg-[#f7fbf9] px-3.5 py-2.5">
+            <div className="flex justify-between gap-3 rounded-2xl bg-[#F7FAFE] px-3.5 py-2.5">
               <dt className="text-slate-500">Affiliation</dt>
               <dd className="text-right font-semibold text-slate-800">
                 {selectedInst.university} ({selectedInst.affiliation || "Demo"})
               </dd>
             </div>
-            <div className="flex justify-between gap-3 rounded-2xl bg-[#f7fbf9] px-3.5 py-2.5">
+            <div className="flex justify-between gap-3 rounded-2xl bg-[#F7FAFE] px-3.5 py-2.5">
               <dt className="text-slate-500">Status</dt>
-              <dd className="font-bold text-[#13352b]">
+              <dd className="font-bold text-[#0F254A]">
                 {statusLabel[selectedInst.status]} (Submitted {selectedInst.submittedAt})
               </dd>
             </div>
             <div className="v22-subcard rounded-2xl p-3.5">
-              <p className="font-extrabold text-[#13352b]">Principal / Nodal Officer</p>
-              <p className="mt-1 font-semibold text-[#0d261f]">
+              <p className="font-extrabold text-[#0F254A]">Principal / Nodal Officer</p>
+              <p className="mt-1 font-semibold text-[#0B1D3A]">
                 {selectedInst.nodalOfficer?.name} ({selectedInst.nodalOfficer?.designation})
               </p>
               <div className="mt-1.5 flex flex-wrap gap-3 text-slate-700">
@@ -303,7 +303,7 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
         <form onSubmit={handleOnboard} className="space-y-3.5 text-sm">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <label className="text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Institution Name
               </label>
               <input
@@ -311,11 +311,11 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="e.g. Horizon Institute of Technology"
-                className="mt-1 w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs focus:border-[#195e4a] focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Code
               </label>
               <input
@@ -323,14 +323,14 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
                 value={form.code}
                 onChange={(e) => setForm({ ...form, code: e.target.value })}
                 placeholder="HIT-UP"
-                className="mt-1 w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 font-mono text-xs uppercase focus:border-[#195e4a] focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 font-mono text-xs uppercase focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 City
               </label>
               <input
@@ -338,11 +338,11 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
                 value={form.city}
                 onChange={(e) => setForm({ ...form, city: e.target.value })}
                 placeholder="Lucknow"
-                className="mt-1 w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs focus:border-[#195e4a] focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 State
               </label>
               <input
@@ -350,17 +350,17 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
                 value={form.state}
                 onChange={(e) => setForm({ ...form, state: e.target.value })}
                 placeholder="Uttar Pradesh"
-                className="mt-1 w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs focus:border-[#195e4a] focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Initial Status
               </label>
               <select
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="mt-1 w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs focus:border-[#195e4a] focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               >
                 <option value="pending">Pending</option>
                 <option value="approved">Active</option>
@@ -370,7 +370,7 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Affiliated University
               </label>
               <input
@@ -378,25 +378,25 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
                 value={form.university}
                 onChange={(e) => setForm({ ...form, university: e.target.value })}
                 placeholder="AKTU Lucknow"
-                className="mt-1 w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs focus:border-[#195e4a] focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Campus Address
               </label>
               <input
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
                 placeholder="Sector 11 Institutional Area"
-                className="mt-1 w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs focus:border-[#195e4a] focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 border-t border-emerald-950/10 pt-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 border-t border-blue-950/10 pt-3 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Nodal Officer Name
               </label>
               <input
@@ -404,11 +404,11 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
                 value={form.nodalName}
                 onChange={(e) => setForm({ ...form, nodalName: e.target.value })}
                 placeholder="Dr. Arvind Verma"
-                className="mt-1 w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs focus:border-[#195e4a] focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Nodal Officer Email
               </label>
               <input
@@ -417,23 +417,23 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
                 value={form.nodalEmail}
                 onChange={(e) => setForm({ ...form, nodalEmail: e.target.value })}
                 placeholder="nodal@horizon.edu.in"
-                className="mt-1 w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs focus:border-[#195e4a] focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-emerald-950/10 pt-3">
+          <div className="flex justify-end gap-2 border-t border-blue-950/10 pt-3">
             <button
               type="button"
               onClick={() => setShowAddModal(false)}
-              className="rounded-full border border-emerald-950/15 bg-[#f3f8f5] px-4 py-2 text-xs font-bold text-[#112e25]"
+              className="rounded-full border border-blue-950/15 bg-[#F3F6FB] px-4 py-2 text-xs font-bold text-[#0B1D3A]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-extrabold text-[#9ce5c4] hover:bg-[#1b4a3c] disabled:opacity-60"
+              className="rounded-full bg-[#0F254A] px-5 py-2 text-xs font-extrabold text-[#93C5FD] hover:bg-[#1D4ED8] disabled:opacity-60"
             >
               {saving ? "Onboarding..." : "Register Institution"}
             </button>

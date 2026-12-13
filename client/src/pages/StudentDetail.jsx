@@ -87,7 +87,7 @@ export default function StudentDetail() {
       key: "sgpa",
       render: (row) => (
         <div>
-          <span className="font-extrabold text-[#13352b]">{row.sgpa}</span>
+          <span className="font-extrabold text-[#0F254A]">{row.sgpa}</span>
           {row.marks !== undefined && (
             <span className="ml-2 text-xs text-slate-500">({row.marks}%)</span>
           )}
@@ -102,7 +102,7 @@ export default function StudentDetail() {
         <span
           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             row.result === "Pass"
-              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+              ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
               : "bg-red-50 text-red-700 ring-1 ring-red-200"
           }`}
         >
@@ -126,13 +126,13 @@ export default function StudentDetail() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-4 py-2 text-xs font-extrabold text-[#9ce5c4] shadow-xs transition hover:bg-[#1a473a]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-4 py-2 text-xs font-extrabold text-[#93C5FD] shadow-xs transition hover:bg-[#1E40AF]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to Dashboard
             </button>
             <div>
-              <h1 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
+              <h1 className="text-base font-extrabold text-[#0B1D3A] sm:text-lg">
                 {student ? student.name : "Student Academic Profile"}
               </h1>
               <p className="hidden text-xs font-medium text-slate-600 sm:block">
@@ -146,7 +146,7 @@ export default function StudentDetail() {
 
         {loading && (
           <div className="v22-card rounded-3xl p-12 text-center">
-            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#13352b] border-t-transparent" />
+            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#0F254A] border-t-transparent" />
             <p className="mt-3 text-sm font-semibold text-slate-600">
               Loading student dossier...
             </p>
@@ -167,7 +167,7 @@ export default function StudentDetail() {
               <div className="v22-hero rounded-[26px] p-6 text-white">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex items-center gap-4">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#9ce5c4] text-[#102d24] shadow">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#93C5FD] text-[#0B1D3A] shadow">
                       <User className="h-7 w-7" />
                     </div>
                     <div>
@@ -181,7 +181,7 @@ export default function StudentDetail() {
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
                       student.consentGiven
-                        ? "bg-[#9ce5c4] text-[#102d24]"
+                        ? "bg-[#93C5FD] text-[#0B1D3A]"
                         : "bg-amber-400 text-slate-950"
                     }`}
                   >
@@ -192,7 +192,7 @@ export default function StudentDetail() {
 
                 <div className="mt-6 grid grid-cols-1 gap-3 border-t border-white/15 pt-4 sm:grid-cols-3">
                   <div className="rounded-2xl bg-white/10 px-3.5 py-2.5">
-                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-200">
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-200">
                       <GraduationCap className="h-3.5 w-3.5" /> Course &amp; Branch
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-white">
@@ -200,7 +200,7 @@ export default function StudentDetail() {
                     </p>
                   </div>
                   <div className="rounded-2xl bg-white/10 px-3.5 py-2.5">
-                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-200">
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-200">
                       <Building2 className="h-3.5 w-3.5" /> Institute
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-white">
@@ -208,7 +208,7 @@ export default function StudentDetail() {
                     </p>
                   </div>
                   <div className="rounded-2xl bg-white/10 px-3.5 py-2.5">
-                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-200">
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-200">
                       <Calendar className="h-3.5 w-3.5" /> Admission / DOB
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-white">

@@ -8,7 +8,7 @@ import { useAuth } from "../../context/useAuth";
 import { formatDate } from "../../utils/apaar";
 
 const docStatusBadge = {
-  Verified: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+  Verified: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
   "Pending Review": "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
   "Correction Needed": "bg-red-50 text-red-700 ring-1 ring-red-200",
 };
@@ -108,7 +108,7 @@ export default function AdminAcademicsSection({
           0
         );
         return (
-          <span className="text-xs font-semibold text-[#112e25]">
+          <span className="text-xs font-semibold text-[#0B1D3A]">
             {count} sem(s) · {credits} credits
           </span>
         );
@@ -135,7 +135,7 @@ export default function AdminAcademicsSection({
           );
         }
         return (
-          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+          <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
             Complete
           </span>
         );
@@ -191,7 +191,7 @@ export default function AdminAcademicsSection({
                 type="button"
                 disabled={busyDocKey === key}
                 onClick={() => handleReviewDoc(row, "Verified")}
-                className="inline-flex items-center gap-1 rounded-full bg-[#13352b] px-2.5 py-1 text-xs font-semibold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-2.5 py-1 text-xs font-semibold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-50"
               >
                 <Check className="h-3 w-3" />
                 Verify
@@ -221,7 +221,7 @@ export default function AdminAcademicsSection({
         <select
           value={courseFilter}
           onChange={(e) => setCourseFilter(e.target.value)}
-          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
+          className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
         >
           <option value="all">All Courses</option>
           {courses.map((c) => (
@@ -234,7 +234,7 @@ export default function AdminAcademicsSection({
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
+          className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
         >
           <option value="all">All Branches</option>
           {branches.map((b) => (

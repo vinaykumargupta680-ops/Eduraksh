@@ -8,7 +8,7 @@ import { useAuth } from "../../context/useAuth";
 import { formatDate } from "../../utils/apaar";
 
 const docBadge = {
-  Verified: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+  Verified: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
   "Pending Review": "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
   "Correction Needed": "bg-red-50 text-red-700 ring-1 ring-red-200",
 };
@@ -62,7 +62,7 @@ export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
           <div className="flex items-center gap-1.5">
             <p className="font-semibold text-slate-900">{row.title}</p>
             {row.lockedByCollege && (
-              <Lock className="h-3 w-3 text-[#13352b]" aria-label="Verified Lock" />
+              <Lock className="h-3 w-3 text-[#0F254A]" aria-label="Verified Lock" />
             )}
           </div>
           <p className="text-xs text-slate-500">
@@ -106,7 +106,7 @@ export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
             <button
               type="button"
               onClick={() => setPreviewDoc(row)}
-              className="inline-flex items-center gap-1 rounded-full bg-[#e1f2e9] px-2.5 py-1 text-xs font-bold text-[#13352b] hover:bg-[#cde6d8]"
+              className="inline-flex items-center gap-1 rounded-full bg-[#E2ECFB] px-2.5 py-1 text-xs font-bold text-[#0F254A] hover:bg-[#cde6d8]"
             >
               <Eye className="h-3 w-3" />
               Inspect
@@ -116,7 +116,7 @@ export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
                 type="button"
                 disabled={busyKey === key}
                 onClick={() => handleReview(row, "Verified")}
-                className="inline-flex items-center gap-1 rounded-full bg-[#13352b] px-2.5 py-1 text-xs font-semibold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-2.5 py-1 text-xs font-semibold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-50"
               >
                 <Check className="h-3 w-3" />
                 Verify
@@ -143,11 +143,11 @@ export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
     <div className="space-y-4">
       <div className="animate-bento-in v22-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4 sm:p-5">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
             <FileCheck2 className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="text-base font-extrabold text-[#0d261f]">
+            <h2 className="text-base font-extrabold text-[#0B1D3A]">
               Campus Document Verification Queue
             </h2>
             <p className="text-xs font-medium text-slate-600">
@@ -159,7 +159,7 @@ export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25]"
+          className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A]"
         >
           <option value="all">All Documents ({documents.length})</option>
           <option value="Pending Review">Pending Review</option>

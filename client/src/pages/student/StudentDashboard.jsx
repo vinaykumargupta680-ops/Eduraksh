@@ -201,7 +201,7 @@ export default function StudentDashboard() {
         <span
           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             row.outcome === "Verified"
-              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+              ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
               : "bg-red-50 text-red-700 ring-1 ring-red-200"
           }`}
         >
@@ -274,11 +274,11 @@ export default function StudentDashboard() {
                   <div className="v22-card rounded-3xl p-5">
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                       <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0F254A] text-[#93C5FD]">
                           <Lock className="h-5 w-5" />
                         </div>
                         <div>
-                          <h3 className="text-base font-extrabold text-[#0d261f]">
+                          <h3 className="text-base font-extrabold text-[#0B1D3A]">
                             QR Data-Sharing Consent
                           </h3>
                           <p className="mt-0.5 text-xs text-slate-500">
@@ -295,7 +295,7 @@ export default function StudentDashboard() {
                         onClick={handleToggleConsent}
                         className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition disabled:opacity-60 ${
                           student.consentGiven
-                            ? "bg-[#13352b] text-[#9ce5c4] hover:bg-[#1a473a]"
+                            ? "bg-[#0F254A] text-[#93C5FD] hover:bg-[#1E40AF]"
                             : "bg-slate-200 text-slate-700 hover:bg-slate-300"
                         }`}
                       >
@@ -310,12 +310,12 @@ export default function StudentDashboard() {
 
                   {/* Field Disclosure Rules */}
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="rounded-3xl border border-[#c7e2d3]/80 bg-[#e7f4ed]/70 p-5 backdrop-blur-md">
-                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#13352b]">
+                    <div className="rounded-3xl border border-[#C7D8F4]/80 bg-[#E8F0FC]/70 p-5 backdrop-blur-md">
+                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#0F254A]">
                         <CheckCircle2 className="h-4 w-4" />
                         Shared on Public Scan
                       </p>
-                      <ul className="mt-2.5 space-y-1.5 text-xs text-[#112e25]">
+                      <ul className="mt-2.5 space-y-1.5 text-xs text-[#0B1D3A]">
                         <li>• Student Name &amp; Course</li>
                         <li>• Masked APAAR ID (last 4 digits)</li>
                         <li>• Institute Name &amp; Status</li>
@@ -324,7 +324,7 @@ export default function StudentDashboard() {
                     </div>
 
                     <div className="v22-card rounded-3xl p-5">
-                      <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#0d261f]">
+                      <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#0B1D3A]">
                         <EyeOff className="h-4 w-4" />
                         Protected (Never in QR)
                       </p>

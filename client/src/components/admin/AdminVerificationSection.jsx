@@ -7,7 +7,7 @@ import { useAuth } from "../../context/useAuth";
 import { formatDateTime, maskApaarId } from "../../utils/apaar";
 
 const statusBadge = {
-  Verified: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+  Verified: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
   Pending: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
   "Action Required": "bg-orange-50 text-orange-700 ring-1 ring-orange-200",
   Rejected: "bg-red-50 text-red-700 ring-1 ring-red-200",
@@ -108,7 +108,7 @@ export default function AdminVerificationSection({
       key: "sourceType",
       render: (row) => (
         <div>
-          <span className="inline-block rounded-full bg-[#e7f4ed] px-2.5 py-0.5 text-[11px] font-semibold text-[#13352b]">
+          <span className="inline-block rounded-full bg-[#E8F0FC] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F254A]">
             {row.sourceType}
           </span>
           <p className="mt-1 text-[10px] text-slate-400">
@@ -140,7 +140,7 @@ export default function AdminVerificationSection({
               type="button"
               disabled={busyId === row.studentId}
               onClick={() => handleReview(row, "Verified")}
-              className="inline-flex items-center gap-1 rounded-full bg-[#13352b] px-2.5 py-1 text-xs font-semibold text-[#9ce5c4] hover:bg-[#1b4a3c] disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-2.5 py-1 text-xs font-semibold text-[#93C5FD] hover:bg-[#1D4ED8] disabled:opacity-50"
             >
               <Check className="h-3 w-3" />
               Verify
@@ -174,8 +174,8 @@ export default function AdminVerificationSection({
   return (
     <div className="space-y-4">
       {/* Distinction Banner: Format vs Demo vs Official */}
-      <div className="animate-bento-in flex items-start gap-2.5 rounded-2xl border border-[#add7bf] bg-[#e3f3ea]/90 px-4 py-3 text-xs font-medium text-[#0d261f] shadow-2xs backdrop-blur-xs">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#195e4a]" />
+      <div className="animate-bento-in flex items-start gap-2.5 rounded-2xl border border-[#BFDBFE] bg-[#E4EEFC]/90 px-4 py-3 text-xs font-medium text-[#0B1D3A] shadow-2xs backdrop-blur-xs">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]" />
         <div>
           <strong>Source Distinction:</strong>{" "}
           <span className="font-semibold">Format Validation</span> checks 12-digit numeric structure;{" "}
@@ -187,9 +187,9 @@ export default function AdminVerificationSection({
       {/* Summary KPIs */}
       <div className="animate-bento-in stagger-1 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Total Requests", val: total, icon: ShieldCheck, cls: "text-[#0d261f]", badge: "bg-[#e1f2e9] text-[#13352b]" },
+          { label: "Total Requests", val: total, icon: ShieldCheck, cls: "text-[#0B1D3A]", badge: "bg-[#E2ECFB] text-[#0F254A]" },
           { label: "Pending", val: pending, icon: Clock, cls: "text-amber-800", badge: "bg-amber-100 text-amber-800" },
-          { label: "Completed (Demo)", val: completed, icon: Check, cls: "text-emerald-800", badge: "bg-emerald-100 text-emerald-800" },
+          { label: "Completed (Demo)", val: completed, icon: Check, cls: "text-blue-800", badge: "bg-blue-100 text-blue-800" },
           { label: "Rejected / Action", val: rejected, icon: AlertTriangle, cls: "text-rose-800", badge: "bg-rose-100 text-rose-800" },
         ].map((k) => {
           const Icon = k.icon;
@@ -217,7 +217,7 @@ export default function AdminVerificationSection({
         <select
           value={instFilter}
           onChange={(e) => setInstFilter(e.target.value)}
-          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
+          className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
         >
           <option value="all">All Institutions</option>
           {institutes.map((i) => (
@@ -230,7 +230,7 @@ export default function AdminVerificationSection({
         <select
           value={courseFilter}
           onChange={(e) => setCourseFilter(e.target.value)}
-          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
+          className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
         >
           <option value="all">All Courses</option>
           {courses.map((c) => (
@@ -243,7 +243,7 @@ export default function AdminVerificationSection({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
+          className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
         >
           <option value="all">All Statuses</option>
           <option value="Pending">Pending</option>
@@ -257,7 +257,7 @@ export default function AdminVerificationSection({
           value={dateFilter}
           onChange={(e) => setDateFilter(e.target.value)}
           aria-label="Filter from submission date"
-          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs text-[#112e25] focus:border-[#195e4a] focus:outline-none"
+          className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
         />
       </div>
 

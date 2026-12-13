@@ -13,21 +13,21 @@ const ROLE_HIERARCHY = [
     scope: "System-wide Oversight",
     permissions:
       "Institution onboarding, role assignment, APAAR verification review, audit trail, compliance export, system settings",
-    cls: "bg-[#13352b] text-[#9ce5c4]",
+    cls: "bg-[#0F254A] text-[#93C5FD]",
   },
   {
     role: "College Admin / Nodal Officer",
     scope: "Campus & Department Scope",
     permissions:
       "Student registry, CSV import, semester marksheets, document verification, faculty/departments, QR requests",
-    cls: "bg-[#f4b975] text-[#102d24]",
+    cls: "bg-[#f4b975] text-[#0B1D3A]",
   },
   {
     role: "Student (Record Owner)",
     scope: "Self Profile & Consent",
     permissions:
       "Manage academic wallet, submit simulated APAAR status, approve/revoke QR verification consent",
-    cls: "bg-[#e7f4ed] text-[#13352b]",
+    cls: "bg-[#E8F0FC] text-[#0F254A]",
   },
 ];
 
@@ -133,7 +133,7 @@ export default function AdminRolesSection({
       key: "role",
       render: (row) => (
         <div>
-          <span className="inline-block rounded-full bg-[#e7f4ed] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#13352b]">
+          <span className="inline-block rounded-full bg-[#E8F0FC] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#0F254A]">
             {row.role}
           </span>
           {row.instituteId && (
@@ -151,7 +151,7 @@ export default function AdminRolesSection({
         <span
           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             row.status === "Active"
-              ? "bg-emerald-50 text-emerald-700"
+              ? "bg-blue-50 text-blue-700"
               : "bg-rose-50 text-rose-700"
           }`}
         >
@@ -172,7 +172,7 @@ export default function AdminRolesSection({
             className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
               row.status === "Active"
                 ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
-                : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                : "bg-blue-50 text-blue-700 hover:bg-blue-100"
             }`}
           >
             <Power className="h-3.5 w-3.5" />
@@ -188,11 +188,11 @@ export default function AdminRolesSection({
       <div className="animate-bento-in v22-card flex flex-col gap-3 rounded-3xl p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
               <UserCog className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
+              <h2 className="text-base font-extrabold text-[#0B1D3A] sm:text-lg">
                 Admin &amp; Role Governance
               </h2>
               <p className="mt-0.5 text-xs font-medium text-slate-600">
@@ -204,7 +204,7 @@ export default function AdminRolesSection({
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#13352b] px-5 py-2.5 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1a473a]"
+          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F254A] px-5 py-2.5 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1E40AF]"
         >
           <Plus className="h-4 w-4" />
           Assign Admin / College Role
@@ -223,7 +223,7 @@ export default function AdminRolesSection({
             >
               <Shield className="h-3 w-3" /> {item.scope}
             </span>
-            <h3 className="mt-2.5 text-sm font-extrabold text-[#0d261f]">
+            <h3 className="mt-2.5 text-sm font-extrabold text-[#0B1D3A]">
               {item.role}
             </h3>
             <p className="mt-1 text-xs font-medium leading-relaxed text-slate-600">
@@ -236,10 +236,10 @@ export default function AdminRolesSection({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="animate-bento-in stagger-2 v22-card rounded-3xl p-5 lg:col-span-8">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-base font-extrabold text-[#0d261f]">
+            <h3 className="text-base font-extrabold text-[#0B1D3A]">
               Platform &amp; Institutional Accounts
             </h3>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#13352b] px-3 py-0.5 text-[11px] font-bold text-[#9ce5c4]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-3 py-0.5 text-[11px] font-bold text-[#93C5FD]">
               <Lock className="h-3 w-3" /> Role-Protected
             </span>
           </div>
@@ -253,7 +253,7 @@ export default function AdminRolesSection({
         </div>
 
         <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5 lg:col-span-4">
-          <h3 className="text-base font-extrabold text-[#0d261f]">
+          <h3 className="text-base font-extrabold text-[#0B1D3A]">
             Admin Governance Activity
           </h3>
           <div className="mt-3 space-y-2.5">
@@ -266,7 +266,7 @@ export default function AdminRolesSection({
                   className="v22-subcard rounded-2xl px-3.5 py-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-bold text-[#13352b]">
+                    <span className="font-mono text-[10px] font-bold text-[#0F254A]">
                       {log.action}
                     </span>
                     <span className="text-[10px] text-slate-400">
@@ -296,7 +296,7 @@ export default function AdminRolesSection({
       >
         <form onSubmit={handleAssignUser} className="space-y-3.5">
           <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Full Name
             </label>
             <input
@@ -305,12 +305,12 @@ export default function AdminRolesSection({
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               placeholder="e.g., Dr. Rituja Kulkarni"
-              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Official Email
             </label>
             <input
@@ -319,18 +319,18 @@ export default function AdminRolesSection({
               value={form.email}
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
               placeholder="nodal.officer@eduraksh.edu.in"
-              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Assign Role
             </label>
             <select
               value={form.role}
               onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] outline-none focus:border-[#1D4ED8] focus:bg-white"
             >
               <option value="institute">College Admin (Institute Nodal)</option>
               <option value="admin">Platform Admin</option>
@@ -339,7 +339,7 @@ export default function AdminRolesSection({
 
           {form.role === "institute" && (
             <div>
-              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Assigned Institution
               </label>
               <select
@@ -347,7 +347,7 @@ export default function AdminRolesSection({
                 onChange={(e) =>
                   setForm((f) => ({ ...f, instituteId: e.target.value }))
                 }
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
+                className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] outline-none focus:border-[#1D4ED8] focus:bg-white"
               >
                 {institutes.map((inst) => (
                   <option key={inst.id} value={inst.id}>
@@ -359,7 +359,7 @@ export default function AdminRolesSection({
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Temporary Demo Passcode (optional)
             </label>
             <input
@@ -369,22 +369,22 @@ export default function AdminRolesSection({
                 setForm((f) => ({ ...f, password: e.target.value }))
               }
               placeholder="Defaults to demo123"
-              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-emerald-950/10 pt-3">
+          <div className="flex justify-end gap-2 border-t border-blue-950/10 pt-3">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-full border border-emerald-950/15 bg-[#f3f8f5] px-4 py-2 text-xs font-bold text-[#112e25]"
+              className="rounded-full border border-blue-950/15 bg-[#F3F6FB] px-4 py-2 text-xs font-bold text-[#0B1D3A]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-extrabold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-60"
+              className="rounded-full bg-[#0F254A] px-5 py-2 text-xs font-extrabold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-60"
             >
               {submitting ? "Assigning..." : "Create Account"}
             </button>

@@ -8,12 +8,12 @@ function actionTone(action = "") {
     return "bg-rose-50 text-rose-700 border-rose-200";
   }
   if (action.includes("VERIFIED") || action.includes("APPROVED") || action.includes("ONBOARDED")) {
-    return "bg-emerald-50 text-emerald-700 border-emerald-200";
+    return "bg-blue-50 text-blue-700 border-blue-200";
   }
   if (action.includes("ACCESS") || action.includes("EXPORT")) {
     return "bg-amber-50 text-amber-800 border-amber-200";
   }
-  return "bg-[#e7f4ed] text-[#13352b] border-[#c7e2d3]";
+  return "bg-[#E8F0FC] text-[#0F254A] border-[#C7D8F4]";
 }
 
 /**
@@ -70,7 +70,7 @@ export default function AdminAuditSection({
       render: (row) => (
         <div>
           <p className="font-semibold text-slate-900">{row.actorName}</p>
-          <span className="inline-block rounded-full bg-[#eef5f1] px-2 py-0.5 text-[10px] font-bold text-[#13352b]">
+          <span className="inline-block rounded-full bg-[#EEF3FB] px-2 py-0.5 text-[10px] font-bold text-[#0F254A]">
             {row.actorRole}
           </span>
         </div>
@@ -110,10 +110,10 @@ export default function AdminAuditSection({
       <div className="animate-bento-in v22-card flex flex-col gap-3 rounded-3xl p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
               <ScrollText className="h-4 w-4" />
             </span>
-            <h2 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
+            <h2 className="text-base font-extrabold text-[#0B1D3A] sm:text-lg">
               {title}
             </h2>
           </div>
@@ -121,7 +121,7 @@ export default function AdminAuditSection({
             {subtitle}
           </p>
         </div>
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-3.5 py-1.5 text-xs font-bold text-[#9ce5c4] shadow-xs">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-3.5 py-1.5 text-xs font-bold text-[#93C5FD] shadow-xs">
           <ShieldCheck className="h-3.5 w-3.5" />
           {filteredLogs.length} of {auditLogs.length} Events
         </div>
@@ -135,14 +135,14 @@ export default function AdminAuditSection({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by actor, target, action, or event details..."
-            className="w-full rounded-full border border-emerald-950/10 bg-[#f7fbf9] py-2.5 pr-4 pl-10 text-xs text-slate-900 outline-none focus:border-[#195e4a] focus:bg-white"
+            className="w-full rounded-full border border-blue-950/10 bg-[#F7FAFE] py-2.5 pr-4 pl-10 text-xs text-slate-900 outline-none focus:border-[#1D4ED8] focus:bg-white"
           />
         </div>
         <div className="flex flex-wrap gap-2">
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] outline-none focus:border-[#195e4a]"
+            className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] outline-none focus:border-[#1D4ED8]"
           >
             <option value="all">All Roles</option>
             {roles.map((r) => (
@@ -154,7 +154,7 @@ export default function AdminAuditSection({
           <select
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value)}
-            className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] outline-none focus:border-[#195e4a]"
+            className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] outline-none focus:border-[#1D4ED8]"
           >
             <option value="all">All Actions</option>
             {actions.map((a) => (

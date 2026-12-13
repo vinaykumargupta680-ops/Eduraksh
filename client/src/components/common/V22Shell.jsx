@@ -6,8 +6,8 @@ import { useAuth } from "../../context/useAuth";
 
 /**
  * Unified Dashboard V22 workspace shell shared by Student, College, and Admin portals:
- * Soft mint-gray canvas (#eef3f0), compact forest-emerald floating rail (#113127)
- * with glowing #9be2c2 active indicator, above-positioned hover tooltips, and minimal top utility bar.
+ * Soft mint-gray canvas (#EDF2FA), compact forest-emerald floating rail (#0F254A)
+ * with glowing #93C5FD active indicator, above-positioned hover tooltips, and minimal top utility bar.
  */
 export default function V22Shell({
   brandLabel,
@@ -43,7 +43,7 @@ export default function V22Shell({
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[#eef3f0] text-slate-900">
+    <div className="min-h-screen bg-[#EDF2FA] text-slate-900">
       <div className="mx-auto flex max-w-[1440px] gap-3 p-2.5 sm:gap-4 sm:p-5">
         {mobileOpen && (
           <div
@@ -53,15 +53,15 @@ export default function V22Shell({
         )}
 
         {/* Desktop Compact Forest-Emerald Floating Pill Rail */}
-        <aside className="animate-bento-in sticky top-5 z-40 hidden h-[calc(100vh-2.5rem)] w-[70px] shrink-0 flex-col items-center justify-between rounded-[32px] bg-[#113127] py-4 text-white shadow-xl lg:flex">
+        <aside className="animate-bento-in sticky top-5 z-40 hidden h-[calc(100vh-2.5rem)] w-[70px] shrink-0 flex-col items-center justify-between rounded-[32px] bg-[#0F254A] py-4 text-white shadow-xl lg:flex">
           <button
             type="button"
             onClick={() => onSelect("dashboard")}
             aria-label={brandLabel}
-            className="group relative flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 text-[#9be2c2] transition hover:scale-105 hover:bg-white/15 active:scale-95"
+            className="group relative flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 text-[#93C5FD] transition hover:scale-105 hover:bg-white/15 active:scale-95"
           >
             <BrandIcon className="h-5 w-5" />
-            <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#9be2c2]/35 bg-[#0c221b] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
+            <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#93C5FD]/35 bg-[#071328] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
               {brandLabel}
             </span>
           </button>
@@ -78,8 +78,8 @@ export default function V22Shell({
                   aria-label={item.label}
                   className={`group relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-all duration-200 hover:scale-110 active:scale-90 xl:h-9 xl:w-9 ${
                     active
-                      ? "scale-105 bg-[#9be2c2] text-[#0f2c22] shadow-[0_0_22px_rgba(155,226,194,0.5)]"
-                      : "text-emerald-100/70 hover:bg-white/10 hover:text-white"
+                      ? "scale-105 bg-[#93C5FD] text-[#0B1D3A] shadow-[0_0_22px_rgba(147,197,253,0.55)]"
+                      : "text-blue-100/70 hover:bg-white/10 hover:text-white"
                   }`}
                 >
                   <Icon className="h-[17px] w-[17px] transition-transform duration-200 group-hover:scale-105" />
@@ -88,7 +88,7 @@ export default function V22Shell({
                       {item.badge}
                     </span>
                   )}
-                  <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#9be2c2]/35 bg-[#0c221b] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
+                  <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#93C5FD]/35 bg-[#071328] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
                     {item.label}
                   </span>
                 </button>
@@ -101,10 +101,10 @@ export default function V22Shell({
               type="button"
               onClick={handleResetDemo}
               aria-label="Reset Demo Data"
-              className="group relative flex h-8 w-8 items-center justify-center rounded-full text-emerald-100/70 transition hover:bg-white/10 hover:text-white"
+              className="group relative flex h-8 w-8 items-center justify-center rounded-full text-blue-100/70 transition hover:bg-white/10 hover:text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#9be2c2]/35 bg-[#0c221b] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
+              <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#93C5FD]/35 bg-[#071328] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
                 Reset Demo Data
               </span>
             </button>
@@ -112,10 +112,10 @@ export default function V22Shell({
               type="button"
               onClick={logout}
               aria-label="Sign Out"
-              className="group relative flex h-8 w-8 items-center justify-center rounded-full text-emerald-100/70 transition hover:bg-red-500/20 hover:text-red-200"
+              className="group relative flex h-8 w-8 items-center justify-center rounded-full text-blue-100/70 transition hover:bg-red-500/20 hover:text-red-200"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-red-300/35 bg-[#0c221b] px-3 py-1.5 text-xs font-semibold text-red-100 opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
+              <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-red-300/35 bg-[#071328] px-3 py-1.5 text-xs font-semibold text-red-100 opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
                 Sign Out
               </span>
             </button>
@@ -124,20 +124,20 @@ export default function V22Shell({
 
         {/* Mobile Drawer */}
         <aside
-          className={`fixed inset-y-3 left-3 z-50 flex w-64 flex-col justify-between rounded-[28px] bg-[#113127] p-4 text-white shadow-2xl transition-transform duration-200 lg:hidden ${
+          className={`fixed inset-y-3 left-3 z-50 flex w-64 flex-col justify-between rounded-[28px] bg-[#0F254A] p-4 text-white shadow-2xl transition-transform duration-200 lg:hidden ${
             mobileOpen ? "translate-x-0" : "-translate-x-[120%]"
           }`}
         >
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <BrandIcon className="h-5 w-5 text-[#9be2c2]" />
+                <BrandIcon className="h-5 w-5 text-[#93C5FD]" />
                 <span className="text-xs font-bold">{brandLabel}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg p-1 text-emerald-100/70 hover:bg-white/10"
+                className="rounded-lg p-1 text-blue-100/70 hover:bg-white/10"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -157,8 +157,8 @@ export default function V22Shell({
                     }}
                     className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition ${
                       active
-                        ? "bg-[#9be2c2] text-[#0f2c22]"
-                        : "text-emerald-100/80 hover:bg-white/10 hover:text-white"
+                        ? "bg-[#93C5FD] text-[#0B1D3A]"
+                        : "text-blue-100/80 hover:bg-white/10 hover:text-white"
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
@@ -180,7 +180,7 @@ export default function V22Shell({
             <button
               type="button"
               onClick={handleResetDemo}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-emerald-100/80 hover:bg-white/10"
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-blue-100/80 hover:bg-white/10"
             >
               <RotateCcw className="h-4 w-4" />
               Reset Demo
@@ -205,17 +205,17 @@ export default function V22Shell({
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#113127]/10 bg-white text-[#102d24] shadow-2xs hover:bg-slate-50 lg:hidden"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#0F254A]/10 bg-white text-[#0B1D3A] shadow-2xs hover:bg-slate-50 lg:hidden"
               >
                 <Menu className="h-4 w-4" />
               </button>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-lg font-extrabold tracking-tight text-[#102d24] sm:text-xl">
+                  <h1 className="text-lg font-extrabold tracking-tight text-[#0B1D3A] sm:text-xl">
                     {title}
                   </h1>
                   {badgeLabel && (
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#195e4a] ring-1 ring-[#113127]/10">
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8] ring-1 ring-[#0F254A]/10">
                       {badgeLabel}
                     </span>
                   )}
@@ -233,7 +233,7 @@ export default function V22Shell({
                 type="button"
                 onClick={() => onSelect(noticeTabId)}
                 aria-label="Notifications"
-                className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#113127] shadow-2xs ring-1 ring-[#113127]/8 transition hover:ring-emerald-300"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#0F254A] shadow-2xs ring-1 ring-[#0F254A]/8 transition hover:ring-blue-300"
               >
                 <Bell className="h-4 w-4" />
                 {noticeCount > 0 && (
@@ -246,7 +246,7 @@ export default function V22Shell({
               <button
                 type="button"
                 onClick={() => onSelect(profileTabId)}
-                className="flex items-center gap-2 rounded-full bg-white py-1 pr-3 pl-1 shadow-2xs ring-1 ring-[#113127]/8 transition hover:ring-emerald-300"
+                className="flex items-center gap-2 rounded-full bg-white py-1 pr-3 pl-1 shadow-2xs ring-1 ring-[#0F254A]/8 transition hover:ring-blue-300"
               >
                 {avatarUrl ? (
                   <img
@@ -255,11 +255,11 @@ export default function V22Shell({
                     className="h-7 w-7 rounded-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#113127] text-[11px] font-bold text-[#9be2c2]">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0F254A] text-[11px] font-bold text-[#93C5FD]">
                     {initials}
                   </div>
                 )}
-                <span className="hidden text-xs font-bold text-[#102d24] sm:inline">
+                <span className="hidden text-xs font-bold text-[#0B1D3A] sm:inline">
                   {avatarLabel || user?.name}
                 </span>
               </button>
@@ -269,7 +269,7 @@ export default function V22Shell({
           {/* Mobile Quick Pill Nav */}
           <nav
             aria-label="Dashboard sections"
-            className="no-scrollbar mb-3.5 flex items-center gap-1.5 overflow-x-auto rounded-2xl bg-[#113127] p-1.5 shadow-sm lg:hidden"
+            className="no-scrollbar mb-3.5 flex items-center gap-1.5 overflow-x-auto rounded-2xl bg-[#0F254A] p-1.5 shadow-sm lg:hidden"
           >
             {items.map((item) => {
               const Icon = item.icon;
@@ -281,8 +281,8 @@ export default function V22Shell({
                   onClick={() => onSelect(item.id)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? "bg-[#9be2c2] text-[#0f2c22] shadow-xs"
-                      : "text-emerald-100/80 hover:bg-white/10 hover:text-white"
+                      ? "bg-[#93C5FD] text-[#0B1D3A] shadow-xs"
+                      : "text-blue-100/80 hover:bg-white/10 hover:text-white"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -291,7 +291,7 @@ export default function V22Shell({
                     <span
                       className={`rounded-full px-1.5 py-0 text-[10px] font-bold ${
                         active
-                          ? "bg-[#113127] text-[#9be2c2]"
+                          ? "bg-[#0F254A] text-[#93C5FD]"
                           : "bg-amber-400 text-slate-950"
                       }`}
                     >

@@ -85,7 +85,7 @@ export default function StudentOverview({ student, onNavigate }) {
   const filledTicks = Math.round((meterPct / 100) * totalTicks);
 
   const trustees = [
-    { name: "Institute", initials: "IN", bg: "bg-[#d6f2e4] text-[#113127]" },
+    { name: "Institute", initials: "IN", bg: "bg-[#DBEAFE] text-[#0F254A]" },
     { name: "APAAR ID", initials: "AP", bg: "bg-[#fbe4d4] text-[#843c16]" },
     { name: "QR Pass", initials: "QR", bg: "bg-[#e3ebff] text-[#1d3a8a]" },
   ];
@@ -106,11 +106,11 @@ export default function StudentOverview({ student, onNavigate }) {
       <div className="space-y-4 xl:col-span-8">
         {/* Hero Welcome Banner */}
         <div className="animate-bento-in v22-hero relative overflow-hidden rounded-[26px] p-5 text-white sm:p-6">
-          <div className="pointer-events-none absolute -top-20 -right-10 h-56 w-56 rounded-full bg-[#9be2c2]/15 blur-2xl" />
+          <div className="pointer-events-none absolute -top-20 -right-10 h-56 w-56 rounded-full bg-[#93C5FD]/15 blur-2xl" />
 
           <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
             <div className="max-w-lg">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#9be2c2]">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
                 <Sparkles className="h-3 w-3" />
                 Demo / Simulated Student Workspace
               </div>
@@ -123,7 +123,7 @@ export default function StudentOverview({ student, onNavigate }) {
                 under your control
               </h2>
 
-              <p className="mt-1.5 text-xs font-medium leading-relaxed text-emerald-100/85 sm:text-sm">
+              <p className="mt-1.5 text-xs font-medium leading-relaxed text-blue-100/85 sm:text-sm">
                 {student.course} · {student.branch} · {student.instituteName}
               </p>
 
@@ -131,7 +131,7 @@ export default function StudentOverview({ student, onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate("qr")}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#f4b975] px-4 py-2 text-xs font-extrabold text-[#102d24] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#f7c88f]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#f4b975] px-4 py-2 text-xs font-extrabold text-[#0B1D3A] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#f7c88f]"
                 >
                   <QrCode className="h-3.5 w-3.5" />
                   Open My QR
@@ -152,10 +152,10 @@ export default function StudentOverview({ student, onNavigate }) {
                   <img
                     src={student.photoUrl}
                     alt={student.name}
-                    className="h-11 w-11 rounded-full border-2 border-[#113127] object-cover shadow"
+                    className="h-11 w-11 rounded-full border-2 border-[#0F254A] object-cover shadow"
                   />
                 ) : (
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#113127] bg-[#9be2c2] text-xs font-extrabold text-[#0f2c22]">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F254A] bg-[#93C5FD] text-xs font-extrabold text-[#0B1D3A]">
                     {student.name
                       .split(" ")
                       .map((p) => p[0])
@@ -163,15 +163,15 @@ export default function StudentOverview({ student, onNavigate }) {
                       .join("")}
                   </div>
                 )}
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#113127] bg-[#f4b975] text-xs font-extrabold text-[#102d24]">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F254A] bg-[#f4b975] text-xs font-extrabold text-[#0B1D3A]">
                   {records.length}S
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#113127] bg-white/15 text-xs font-bold text-white backdrop-blur-xs">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F254A] bg-white/15 text-xs font-bold text-white backdrop-blur-xs">
                   +{docs.length}D
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-200">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-blue-200">
+                <span className="h-2 w-2 rounded-full bg-blue-400" />
                 {student.consentGiven ? "QR Sharing Active" : "QR Sharing Paused"}
               </span>
             </div>
@@ -186,8 +186,8 @@ export default function StudentOverview({ student, onNavigate }) {
             className="animate-bento-in stagger-1 v22-card cursor-pointer rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between">
-              <p className="text-sm font-extrabold text-[#102d24]">Trust Nodes</p>
-              <span className="rounded-full bg-[#e5f4ec] px-2 py-0.5 text-[11px] font-bold text-[#195e4a]">
+              <p className="text-sm font-extrabold text-[#0B1D3A]">Trust Nodes</p>
+              <span className="rounded-full bg-[#E4EEFC] px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
                 {student.apaarVerification?.status || "Pending"}
               </span>
             </div>
@@ -200,7 +200,7 @@ export default function StudentOverview({ student, onNavigate }) {
                   >
                     {t.initials}
                   </div>
-                  <p className="mt-1.5 text-[11px] font-bold text-[#102d24]">
+                  <p className="mt-1.5 text-[11px] font-bold text-[#0B1D3A]">
                     {t.name}
                   </p>
                 </div>
@@ -214,27 +214,27 @@ export default function StudentOverview({ student, onNavigate }) {
             className="animate-bento-in stagger-2 v22-card cursor-pointer rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between">
-              <p className="text-sm font-extrabold text-[#102d24]">Academic Data</p>
-              <span className="text-xs font-bold text-[#195e4a]">{avgSgpa} SGPA</span>
+              <p className="text-sm font-extrabold text-[#0B1D3A]">Academic Data</p>
+              <span className="text-xs font-bold text-[#1D4ED8]">{avgSgpa} SGPA</span>
             </div>
 
             <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="text-3xl font-black tracking-tight text-[#102d24]">
+              <span className="text-3xl font-black tracking-tight text-[#0B1D3A]">
                 {totalCredits} Cr
               </span>
               <span className="text-xs font-semibold text-slate-400">/ 160</span>
             </div>
 
             <div className="mt-3.5 space-y-2">
-              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#edf2ef]">
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#E8EEF8]">
                 <div
-                  className="rounded-full bg-[#113127] transition-all duration-500"
+                  className="rounded-full bg-[#0F254A] transition-all duration-500"
                   style={{ width: `${Math.max(15, creditPct)}%` }}
                 />
               </div>
-              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#edf2ef]">
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#E8EEF8]">
                 <div
-                  className="rounded-full bg-[#3ebd87] transition-all duration-500"
+                  className="rounded-full bg-[#2563EB] transition-all duration-500"
                   style={{ width: `${Math.max(15, docsVerifiedPct)}%` }}
                 />
               </div>
@@ -252,7 +252,7 @@ export default function StudentOverview({ student, onNavigate }) {
             className="animate-bento-in stagger-3 v22-card cursor-pointer rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between">
-              <p className="text-sm font-extrabold text-[#102d24]">SGPA Trend</p>
+              <p className="text-sm font-extrabold text-[#0B1D3A]">SGPA Trend</p>
               <span className="text-[11px] font-semibold text-slate-400">
                 Semesters
               </span>
@@ -271,19 +271,19 @@ export default function StudentOverview({ student, onNavigate }) {
                   Math.min(100, Math.round((Number(rec.sgpa) / 10) * 100))
                 );
                 const grads = [
-                  "from-[#45be8e] to-[#c4f0dc]",
+                  "from-[#2563EB] to-[#BFDBFE]",
                   "from-[#f59f72] to-[#fbe0d1]",
-                  "from-[#154537] to-[#6cd0a4]",
+                  "from-[#1E40AF] to-[#60A5FA]",
                 ];
                 return (
                   <div
                     key={rec.id}
                     className="flex flex-1 flex-col items-center gap-1.5"
                   >
-                    <span className="text-[10px] font-extrabold text-[#102d24]">
+                    <span className="text-[10px] font-extrabold text-[#0B1D3A]">
                       {rec.sgpa}
                     </span>
-                    <div className="flex h-16 w-full max-w-[34px] items-end rounded-2xl bg-[#eef3f0] p-1">
+                    <div className="flex h-16 w-full max-w-[34px] items-end rounded-2xl bg-[#EDF2FA] p-1">
                       <div
                         className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${
                           grads[idx % grads.length]
@@ -306,14 +306,14 @@ export default function StudentOverview({ student, onNavigate }) {
           {/* Statistics Card with Vertical Segmented Barcode Meter */}
           <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5 hover:-translate-y-1 md:col-span-7">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-extrabold text-[#102d24]">Statistics</p>
-              <div className="inline-flex rounded-full bg-[#eef3f0] p-0.5 text-[11px] font-semibold">
+              <p className="text-sm font-extrabold text-[#0B1D3A]">Statistics</p>
+              <div className="inline-flex rounded-full bg-[#EDF2FA] p-0.5 text-[11px] font-semibold">
                 <button
                   type="button"
                   onClick={() => setStatsMode("overview")}
                   className={`rounded-full px-3 py-1 transition ${
                     statsMode === "overview"
-                      ? "bg-[#113127] text-white"
+                      ? "bg-[#0F254A] text-white"
                       : "text-slate-600"
                   }`}
                 >
@@ -324,7 +324,7 @@ export default function StudentOverview({ student, onNavigate }) {
                   onClick={() => setStatsMode("docs")}
                   className={`rounded-full px-3 py-1 transition ${
                     statsMode === "docs"
-                      ? "bg-[#113127] text-white"
+                      ? "bg-[#0F254A] text-white"
                       : "text-slate-600"
                   }`}
                 >
@@ -334,7 +334,7 @@ export default function StudentOverview({ student, onNavigate }) {
             </div>
 
             <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-3xl font-black tracking-tight text-[#102d24]">
+              <span className="text-3xl font-black tracking-tight text-[#0B1D3A]">
                 {statsMode === "overview"
                   ? `${completedChecks} / ${totalChecks}`
                   : `${docsVerified} / ${docs.length}`}
@@ -352,7 +352,7 @@ export default function StudentOverview({ student, onNavigate }) {
                 <span
                   key={idx}
                   className={`h-5 flex-1 rounded-full transition-colors duration-300 ${
-                    idx < filledTicks ? "bg-[#195e4a]" : "bg-[#dbe6e0]"
+                    idx < filledTicks ? "bg-[#1D4ED8]" : "bg-[#D7E3F5]"
                   }`}
                 />
               ))}
@@ -365,8 +365,8 @@ export default function StudentOverview({ student, onNavigate }) {
                 onClick={() => onNavigate("documents")}
                 className="v22-subcard flex flex-col items-center rounded-2xl p-4 text-center"
               >
-                <FolderCheck className="h-5 w-5 text-[#113127]" />
-                <p className="mt-1.5 text-xl font-black text-[#102d24]">
+                <FolderCheck className="h-5 w-5 text-[#0F254A]" />
+                <p className="mt-1.5 text-xl font-black text-[#0B1D3A]">
                   {docsVerified}
                 </p>
                 <p className="text-[11px] font-semibold text-slate-500">
@@ -378,8 +378,8 @@ export default function StudentOverview({ student, onNavigate }) {
                 onClick={() => onNavigate("requests")}
                 className="v22-subcard flex flex-col items-center rounded-2xl p-4 text-center"
               >
-                <Award className="h-5 w-5 text-[#195e4a]" />
-                <p className="mt-1.5 text-xl font-black text-[#102d24]">
+                <Award className="h-5 w-5 text-[#1D4ED8]" />
+                <p className="mt-1.5 text-xl font-black text-[#0B1D3A]">
                   {pendingRequests}
                 </p>
                 <p className="text-[11px] font-semibold text-slate-500">
@@ -400,28 +400,28 @@ export default function StudentOverview({ student, onNavigate }) {
                 value={quickQuery}
                 onChange={(e) => setQuickQuery(e.target.value)}
                 placeholder="Search through workspace..."
-                className="w-full bg-transparent text-xs font-medium text-[#102d24] placeholder-slate-400 focus:outline-none"
+                className="w-full bg-transparent text-xs font-medium text-[#0B1D3A] placeholder-slate-400 focus:outline-none"
               />
               <Search className="h-4 w-4 shrink-0 text-slate-400" />
             </form>
 
-            <div className="v22-card flex flex-1 flex-col justify-between rounded-3xl bg-gradient-to-br from-[#e7f4ed] via-white to-[#f4faf7] p-5 hover:-translate-y-1">
+            <div className="v22-card flex flex-1 flex-col justify-between rounded-3xl bg-gradient-to-br from-[#E8F0FC] via-white to-[#F4F7FC] p-5 hover:-translate-y-1">
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#113127] text-[#9be2c2]">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
                     <ShieldCheck className="h-4 w-4" />
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                       student.consentGiven
-                        ? "bg-emerald-100 text-emerald-800"
+                        ? "bg-blue-100 text-blue-800"
                         : "bg-amber-100 text-amber-800"
                     }`}
                   >
                     {student.consentGiven ? "Consent ON" : "Consent OFF"}
                   </span>
                 </div>
-                <h3 className="mt-3 text-base font-extrabold text-[#102d24]">
+                <h3 className="mt-3 text-base font-extrabold text-[#0B1D3A]">
                   Your Records. Your Control.
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500">
@@ -432,7 +432,7 @@ export default function StudentOverview({ student, onNavigate }) {
               <button
                 type="button"
                 onClick={() => onNavigate("requests")}
-                className="mt-4 w-full rounded-full bg-[#113127] py-2.5 text-xs font-bold text-[#9be2c2] transition hover:bg-[#194638]"
+                className="mt-4 w-full rounded-full bg-[#0F254A] py-2.5 text-xs font-bold text-[#93C5FD] transition hover:bg-[#1E40AF]"
               >
                 Manage Consent ({pendingRequests})
               </button>
@@ -446,7 +446,7 @@ export default function StudentOverview({ student, onNavigate }) {
         {/* Calendar Strip */}
         <div className="animate-bento-in stagger-1 v22-card rounded-3xl p-5 hover:-translate-y-1">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-[#102d24]">December, 2026</h3>
+            <h3 className="text-sm font-extrabold text-[#0B1D3A]">December, 2026</h3>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -478,8 +478,8 @@ export default function StudentOverview({ student, onNavigate }) {
                   onClick={() => setSelectedDay(displayDate)}
                   className={`flex flex-col items-center rounded-full py-2 text-[11px] transition ${
                     active
-                      ? "bg-[#113127] text-white shadow-sm"
-                      : "text-slate-600 hover:bg-[#eef4f0]"
+                      ? "bg-[#0F254A] text-white shadow-sm"
+                      : "text-slate-600 hover:bg-[#EDF2FA]"
                   }`}
                 >
                   <span className="text-[10px] opacity-75">{item.day}</span>
@@ -493,11 +493,11 @@ export default function StudentOverview({ student, onNavigate }) {
         {/* 3 Horizontal Preview Cards (matches "Last videos") */}
         <div className="animate-bento-in stagger-2 v22-card rounded-3xl p-5 hover:-translate-y-1">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-[#102d24]">Last Vault Docs</h3>
+            <h3 className="text-sm font-extrabold text-[#0B1D3A]">Last Vault Docs</h3>
             <button
               type="button"
               onClick={() => onNavigate("documents")}
-              className="text-xs font-bold text-[#195e4a] hover:underline"
+              className="text-xs font-bold text-[#1D4ED8] hover:underline"
             >
               All ({docs.length})
             </button>
@@ -506,7 +506,7 @@ export default function StudentOverview({ student, onNavigate }) {
           <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
             {docs.slice(0, 3).map((doc, idx) => {
               const tints = [
-                "bg-[#e3f3ea] text-[#113127]",
+                "bg-[#E4EEFC] text-[#0F254A]",
                 "bg-[#e9effc] text-[#1d3a8a]",
                 "bg-[#fbe9dc] text-[#843c16]",
               ];
@@ -515,7 +515,7 @@ export default function StudentOverview({ student, onNavigate }) {
                   key={doc.id}
                   type="button"
                   onClick={() => onNavigate("documents")}
-                  className="flex min-w-[120px] shrink-0 flex-col justify-between rounded-2xl border border-slate-100 bg-[#f8faf9] p-2.5 text-left transition hover:border-emerald-200 hover:bg-[#eff7f2] sm:min-w-0 sm:shrink"
+                  className="flex min-w-[120px] shrink-0 flex-col justify-between rounded-2xl border border-slate-100 bg-[#F7FAFE] p-2.5 text-left transition hover:border-blue-200 hover:bg-[#F0F5FC] sm:min-w-0 sm:shrink"
                 >
                   <div
                     className={`flex h-12 w-full items-center justify-center rounded-xl ${
@@ -524,7 +524,7 @@ export default function StudentOverview({ student, onNavigate }) {
                   >
                     <FileText className="h-5 w-5" />
                   </div>
-                  <p className="mt-2 line-clamp-2 text-[11px] font-bold text-[#102d24]">
+                  <p className="mt-2 line-clamp-2 text-[11px] font-bold text-[#0B1D3A]">
                     {doc.title}
                   </p>
                   <span className="mt-1 text-[9px] font-medium text-slate-400">
@@ -540,19 +540,19 @@ export default function StudentOverview({ student, onNavigate }) {
         <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5 hover:-translate-y-1">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Bell className="h-4 w-4 text-[#113127]" />
-              <h3 className="text-sm font-extrabold text-[#102d24]">
+              <Bell className="h-4 w-4 text-[#0F254A]" />
+              <h3 className="text-sm font-extrabold text-[#0B1D3A]">
                 Notifications {unreadNotifs > 0 && `(${unreadNotifs})`}
               </h3>
             </div>
 
-            <div className="inline-flex rounded-full bg-[#eef3f0] p-0.5 text-[11px] font-semibold">
+            <div className="inline-flex rounded-full bg-[#EDF2FA] p-0.5 text-[11px] font-semibold">
               <button
                 type="button"
                 onClick={() => setRightFeedTab("notifications")}
                 className={`rounded-full px-2.5 py-0.5 transition ${
                   rightFeedTab === "notifications"
-                    ? "bg-[#113127] text-white"
+                    ? "bg-[#0F254A] text-white"
                     : "text-slate-600"
                 }`}
               >
@@ -563,7 +563,7 @@ export default function StudentOverview({ student, onNavigate }) {
                 onClick={() => setRightFeedTab("activity")}
                 className={`rounded-full px-2.5 py-0.5 transition ${
                   rightFeedTab === "activity"
-                    ? "bg-[#113127] text-white"
+                    ? "bg-[#0F254A] text-white"
                     : "text-slate-600"
                 }`}
               >
@@ -581,14 +581,14 @@ export default function StudentOverview({ student, onNavigate }) {
                     className="v22-subcard flex cursor-pointer items-center justify-between gap-2.5 rounded-2xl p-3"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[#102d24]">
+                      <p className="truncate text-xs font-bold text-[#0B1D3A]">
                         {item.title}
                       </p>
                       <p className="mt-0.5 truncate text-[11px] text-slate-500">
                         {item.message}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-[#113127] px-2.5 py-0.5 text-[10px] font-bold text-[#9be2c2]">
+                    <span className="shrink-0 rounded-full bg-[#0F254A] px-2.5 py-0.5 text-[10px] font-bold text-[#93C5FD]">
                       View
                     </span>
                   </div>
@@ -598,7 +598,7 @@ export default function StudentOverview({ student, onNavigate }) {
                     key={act.id}
                     className="v22-subcard rounded-2xl p-3"
                   >
-                    <p className="text-xs font-bold text-[#102d24]">{act.title}</p>
+                    <p className="text-xs font-bold text-[#0B1D3A]">{act.title}</p>
                     <p className="mt-0.5 text-[11px] text-slate-500">
                       {act.detail}
                     </p>

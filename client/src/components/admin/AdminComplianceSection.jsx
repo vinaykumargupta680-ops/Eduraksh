@@ -40,7 +40,7 @@ function getComplianceBadge(inst) {
   }
   return {
     label: "Compliant",
-    cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    cls: "bg-blue-50 text-blue-700 border-blue-200",
   };
 }
 
@@ -117,7 +117,7 @@ export default function AdminComplianceSection({
       {
         label: "Documents Awaiting Review",
         count: docsPending,
-        tone: "text-[#13352b] bg-[#e7f4ed] border-[#c7e2d3]",
+        tone: "text-[#0F254A] bg-[#E8F0FC] border-[#C7D8F4]",
       },
     ];
   }, [students, documents]);
@@ -181,12 +181,12 @@ export default function AdminComplianceSection({
       render: (row) => (
         <div className="min-w-[110px]">
           <div className="mb-1 flex justify-between text-xs">
-            <span className="font-bold text-[#112e25]">{row.verifiedPct}%</span>
+            <span className="font-bold text-[#0B1D3A]">{row.verifiedPct}%</span>
             <span className="text-slate-500">{row.studentsCount} students</span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e6efe9]">
             <div
-              className="h-full rounded-full bg-[#195e4a]"
+              className="h-full rounded-full bg-[#1D4ED8]"
               style={{ width: `${row.verifiedPct}%` }}
             />
           </div>
@@ -209,7 +209,7 @@ export default function AdminComplianceSection({
       header: "Pending Actions",
       key: "pendingActionsCount",
       render: (row) => (
-        <span className="font-bold text-[#112e25]">{row.pendingActionsCount}</span>
+        <span className="font-bold text-[#0B1D3A]">{row.pendingActionsCount}</span>
       ),
     },
     {
@@ -233,10 +233,10 @@ export default function AdminComplianceSection({
       <div className="animate-bento-in v22-card flex flex-col gap-3 rounded-3xl p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
               <ShieldCheck className="h-4 w-4" />
             </span>
-            <h2 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
+            <h2 className="text-base font-extrabold text-[#0B1D3A] sm:text-lg">
               Compliance &amp; Data Governance
             </h2>
           </div>
@@ -247,7 +247,7 @@ export default function AdminComplianceSection({
         <button
           type="button"
           onClick={handleExportCompliance}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#13352b] px-5 py-2.5 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1a473a]"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0F254A] px-5 py-2.5 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1E40AF]"
         >
           <FileDown className="h-3.5 w-3.5" />
           Export Compliance Summary
@@ -267,11 +267,11 @@ export default function AdminComplianceSection({
               >
                 <AlertTriangle className="h-3 w-3" /> Attention
               </span>
-              <span className="text-3xl font-black text-[#0d261f]">
+              <span className="text-3xl font-black text-[#0B1D3A]">
                 {item.count}
               </span>
             </div>
-            <p className="mt-2.5 text-xs font-bold text-[#0d261f]">
+            <p className="mt-2.5 text-xs font-bold text-[#0B1D3A]">
               {item.label}
             </p>
           </div>
@@ -281,10 +281,10 @@ export default function AdminComplianceSection({
       {/* Institutional Submission Status Table */}
       <div className="animate-bento-in stagger-2 v22-card rounded-3xl p-5">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-base font-extrabold text-[#0d261f]">
+          <h3 className="text-base font-extrabold text-[#0B1D3A]">
             Institutional Submission Status
           </h3>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f4ed] px-2.5 py-0.5 text-[11px] font-semibold text-[#13352b]">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F0FC] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F254A]">
             <Lock className="h-3 w-3" /> Permitted Metadata Only
           </span>
         </div>
@@ -301,10 +301,10 @@ export default function AdminComplianceSection({
       <div className="animate-bento-in stagger-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="v22-card rounded-3xl p-5">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#e1f2e9] text-[#13352b]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E2ECFB] text-[#0F254A]">
               <Eye className="h-4 w-4" />
             </span>
-            <h3 className="text-base font-extrabold text-[#0d261f]">
+            <h3 className="text-base font-extrabold text-[#0B1D3A]">
               Sensitive Record Access &amp; Governance Log
             </h3>
           </div>
@@ -320,7 +320,7 @@ export default function AdminComplianceSection({
                   className="v22-subcard rounded-2xl px-3.5 py-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-full bg-[#e7f4ed] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#13352b]">
+                    <span className="rounded-full bg-[#E8F0FC] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#0F254A]">
                       {ev.action}
                     </span>
                     <span className="text-[11px] text-slate-400">
@@ -339,10 +339,10 @@ export default function AdminComplianceSection({
 
         <div className="v22-card rounded-3xl p-5">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 text-blue-800">
               <CheckCircle2 className="h-4 w-4" />
             </span>
-            <h3 className="text-base font-extrabold text-[#0d261f]">
+            <h3 className="text-base font-extrabold text-[#0B1D3A]">
               Verification &amp; Student Consent History
             </h3>
           </div>
@@ -356,10 +356,10 @@ export default function AdminComplianceSection({
                   className="v22-subcard rounded-2xl px-3.5 py-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#112e25]">
+                    <span className="text-xs font-bold text-[#0B1D3A]">
                       {ce.studentName}
                     </span>
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
                       {ce.decision}
                     </span>
                   </div>

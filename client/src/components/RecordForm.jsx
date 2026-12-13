@@ -51,16 +51,16 @@ export default function RecordForm({ studentId, onSuccess }) {
   const previewSgpa = marks !== "" ? calculateSgpa(marks) : "—";
   const previewResult = marks !== "" ? deriveResult(marks) : "—";
   const inputClass =
-    "mt-1.5 w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2.5 text-sm text-[#0d261f] transition focus:border-[#195e4a] focus:bg-white focus:ring-2 focus:ring-[#13352b]/15 focus:outline-none";
+    "mt-1.5 w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2.5 text-sm text-[#0B1D3A] transition focus:border-[#1D4ED8] focus:bg-white focus:ring-2 focus:ring-[#0F254A]/15 focus:outline-none";
 
   return (
     <form onSubmit={handleSubmit} className="v22-card rounded-3xl p-5 sm:p-6">
       <div className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
           <PlusCircle className="h-4 w-4" />
         </span>
         <div>
-          <h3 className="text-base font-extrabold text-[#0d261f]">
+          <h3 className="text-base font-extrabold text-[#0B1D3A]">
             Add Academic Record
           </h3>
           <p className="text-xs font-medium text-slate-600">
@@ -71,7 +71,7 @@ export default function RecordForm({ studentId, onSuccess }) {
 
       <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         <div>
-          <label className="block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+          <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
             Semester
           </label>
           <input
@@ -85,7 +85,7 @@ export default function RecordForm({ studentId, onSuccess }) {
         </div>
 
         <div>
-          <label className="block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+          <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
             Marks (%)
           </label>
           <input
@@ -102,7 +102,7 @@ export default function RecordForm({ studentId, onSuccess }) {
         </div>
 
         <div>
-          <label className="block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+          <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
             Credits
           </label>
           <input
@@ -122,13 +122,13 @@ export default function RecordForm({ studentId, onSuccess }) {
         <div className="flex items-center gap-4">
           <span>
             Derived SGPA:{" "}
-            <strong className="text-sm font-black text-[#13352b]">
+            <strong className="text-sm font-black text-[#0F254A]">
               {previewSgpa}
             </strong>
           </span>
           <span>
             Result:{" "}
-            <strong className="text-sm font-extrabold text-[#0d261f]">
+            <strong className="text-sm font-extrabold text-[#0B1D3A]">
               {previewResult}
             </strong>
           </span>
@@ -136,7 +136,7 @@ export default function RecordForm({ studentId, onSuccess }) {
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-5 py-2 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1a473a] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-5 py-2 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? "Saving Record..." : "Add Record"}
         </button>

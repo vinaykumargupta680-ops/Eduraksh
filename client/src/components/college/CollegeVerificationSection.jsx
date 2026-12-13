@@ -7,7 +7,7 @@ import { useAuth } from "../../context/useAuth";
 import { formatDateTime, maskApaarId } from "../../utils/apaar";
 
 const statusBadge = {
-  Verified: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+  Verified: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
   Pending: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
   "Action Required": "bg-orange-50 text-orange-700 ring-1 ring-orange-200",
   Rejected: "bg-red-50 text-red-700 ring-1 ring-red-200",
@@ -73,7 +73,7 @@ export default function CollegeVerificationSection({ verificationItems = [], onU
       render: (row) => (
         <div>
           <p className="font-semibold text-slate-900">{row.studentName}</p>
-          <p className="font-mono text-xs text-[#195e4a]">{maskApaarId(row.apaarId)}</p>
+          <p className="font-mono text-xs text-[#1D4ED8]">{maskApaarId(row.apaarId)}</p>
         </div>
       ),
     },
@@ -92,7 +92,7 @@ export default function CollegeVerificationSection({ verificationItems = [], onU
       key: "sourceType",
       render: (row) => (
         <div>
-          <span className="rounded-full bg-[#e1f2e9] px-2.5 py-0.5 text-[11px] font-bold text-[#13352b]">
+          <span className="rounded-full bg-[#E2ECFB] px-2.5 py-0.5 text-[11px] font-bold text-[#0F254A]">
             {row.sourceType}
           </span>
           <p className="mt-1 text-[10px] text-slate-400">
@@ -124,7 +124,7 @@ export default function CollegeVerificationSection({ verificationItems = [], onU
               type="button"
               disabled={busyId === row.studentId}
               onClick={() => handleAction(row, "Verified")}
-              className="inline-flex items-center gap-1 rounded-full bg-[#13352b] px-2.5 py-1 text-xs font-semibold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-2.5 py-1 text-xs font-semibold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-50"
             >
               <Check className="h-3 w-3" />
               Verify
@@ -157,8 +157,8 @@ export default function CollegeVerificationSection({ verificationItems = [], onU
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in flex items-start gap-2.5 rounded-2xl border border-[#add7bf] bg-[#e3f3ea]/90 px-4 py-3 text-xs font-medium text-[#0d261f]">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#195e4a]" />
+      <div className="animate-bento-in flex items-start gap-2.5 rounded-2xl border border-[#BFDBFE] bg-[#E4EEFC]/90 px-4 py-3 text-xs font-medium text-[#0B1D3A]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]" />
         <span>
           <strong>Campus APAAR Verification (Demo / Simulated):</strong> Format Validation checks 12 numeric digits locally; reviewer actions simulate campus nodal sign-off without connecting to external government APIs.
         </span>
@@ -166,8 +166,8 @@ export default function CollegeVerificationSection({ verificationItems = [], onU
 
       <div className="animate-bento-in stagger-1 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Total Roster", val: total, icon: ShieldCheck, cls: "text-[#0d261f]", badge: "bg-[#e1f2e9] text-[#13352b]" },
-          { label: "Verified (Demo)", val: verified, icon: Check, cls: "text-emerald-800", badge: "bg-emerald-100 text-emerald-800" },
+          { label: "Total Roster", val: total, icon: ShieldCheck, cls: "text-[#0B1D3A]", badge: "bg-[#E2ECFB] text-[#0F254A]" },
+          { label: "Verified (Demo)", val: verified, icon: Check, cls: "text-blue-800", badge: "bg-blue-100 text-blue-800" },
           { label: "Pending Review", val: pending, icon: Clock, cls: "text-amber-800", badge: "bg-amber-100 text-amber-800" },
           { label: "Action / Rejected", val: actionReq, icon: AlertTriangle, cls: "text-rose-800", badge: "bg-rose-100 text-rose-800" },
         ].map((k) => {
@@ -192,7 +192,7 @@ export default function CollegeVerificationSection({ verificationItems = [], onU
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
+          className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
         >
           <option value="all">All Verification Statuses</option>
           <option value="Verified">Verified</option>
@@ -204,7 +204,7 @@ export default function CollegeVerificationSection({ verificationItems = [], onU
         <select
           value={courseFilter}
           onChange={(e) => setCourseFilter(e.target.value)}
-          className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
+          className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
         >
           <option value="all">All Courses</option>
           {courses.map((c) => (

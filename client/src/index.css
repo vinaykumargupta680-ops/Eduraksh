@@ -316,7 +316,7 @@
 }
 
 .v22-skeleton {
-  background: linear-gradient(90deg, #e2eee7 25%, #f4faf6 50%, #e2eee7 75%);
+  background: linear-gradient(90deg, #dde6f5 25%, #f3f7fd 50%, #dde6f5 75%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
@@ -338,8 +338,8 @@
 
 .v22-card {
   background: #ffffff;
-  border: 1px solid rgba(17, 49, 39, 0.06);
-  box-shadow: 0 6px 24px -8px rgba(17, 49, 39, 0.08);
+  border: 1px solid rgba(11, 29, 58, 0.07);
+  box-shadow: 0 6px 24px -8px rgba(11, 29, 58, 0.09);
   transition:
     transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 240ms ease,
@@ -347,13 +347,13 @@
 }
 
 .v22-card:hover {
-  border-color: rgba(17, 49, 39, 0.14);
-  box-shadow: 0 14px 32px -10px rgba(17, 49, 39, 0.14);
+  border-color: rgba(29, 78, 216, 0.18);
+  box-shadow: 0 14px 32px -10px rgba(11, 29, 58, 0.16);
 }
 
 .v22-subcard {
-  background: #f4f7f5;
-  border: 1px solid rgba(17, 49, 39, 0.05);
+  background: #f3f6fb;
+  border: 1px solid rgba(11, 29, 58, 0.06);
   transition:
     background-color 200ms ease,
     border-color 200ms ease,
@@ -361,17 +361,17 @@
 }
 
 .v22-subcard:hover {
-  background: #eaf3ee;
-  border-color: rgba(25, 94, 74, 0.18);
+  background: #e6eef9;
+  border-color: rgba(29, 78, 216, 0.22);
 }
 
 .v22-hero {
-  background: linear-gradient(125deg, #102e25 0%, #173f33 58%, #1e4d3f 100%);
-  border: 1px solid rgba(155, 226, 194, 0.16);
-  box-shadow: 0 18px 40px -16px rgba(12, 34, 27, 0.42);
+  background: linear-gradient(125deg, #08152b 0%, #0f254a 54%, #1d4ed8 100%);
+  border: 1px solid rgba(147, 197, 253, 0.22);
+  box-shadow: 0 18px 40px -16px rgba(8, 21, 43, 0.48);
 }
 
-/* Editorial Ambient Login Theme */
+/* Editorial Ambient Login Theme — Navy Blue & Royal Blue */
 .font-display-jakarta {
   font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
 }
@@ -379,17 +379,17 @@
 .login-glass-card {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(241, 248, 244, 0.56) 100%
+    rgba(255, 255, 255, 0.74) 0%,
+    rgba(237, 243, 252, 0.58) 100%
   );
   backdrop-filter: blur(32px) saturate(155%);
   -webkit-backdrop-filter: blur(32px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.88);
   box-shadow:
-    0 32px 72px -16px rgba(17, 49, 39, 0.14),
-    0 12px 32px -8px rgba(25, 94, 74, 0.12),
+    0 32px 72px -16px rgba(11, 29, 58, 0.16),
+    0 12px 32px -8px rgba(29, 78, 216, 0.14),
     inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
-    inset 0 -1px 1px rgba(155, 226, 194, 0.25);
+    inset 0 -1px 1px rgba(147, 197, 253, 0.28);
   transform-style: preserve-3d;
   transition:
     transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
@@ -399,8 +399,8 @@
 .login-card-glint {
   background: radial-gradient(
     circle 280px at var(--glint-x, 50%) var(--glint-y, 20%),
-    rgba(255, 255, 255, 0.6),
-    rgba(155, 226, 194, 0.16) 45%,
+    rgba(255, 255, 255, 0.62),
+    rgba(147, 197, 253, 0.2) 45%,
     transparent 75%
   );
   pointer-events: none;
@@ -412,7 +412,7 @@
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.92);
   box-shadow:
-    0 10px 25px -5px rgba(17, 49, 39, 0.08),
+    0 10px 25px -5px rgba(11, 29, 58, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
@@ -422,18 +422,18 @@
   -webkit-backdrop-filter: blur(26px) saturate(165%);
   border: 1px solid rgba(255, 255, 255, 0.88);
   box-shadow:
-    0 24px 50px -12px rgba(17, 49, 39, 0.14),
-    0 4px 12px rgba(17, 49, 39, 0.04),
+    0 24px 50px -12px rgba(11, 29, 58, 0.16),
+    0 4px 12px rgba(11, 29, 58, 0.05),
     inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .login-coral-cta {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #1e5b47 0%, #174536 52%, #113127 100%);
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #0b1d3a 100%);
   box-shadow:
-    0 14px 28px -6px rgba(17, 49, 39, 0.42),
-    inset 0 1px 1px rgba(155, 226, 194, 0.38);
+    0 14px 28px -6px rgba(11, 29, 58, 0.45),
+    inset 0 1px 1px rgba(147, 197, 253, 0.42);
   transition:
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.22s ease,
@@ -447,7 +447,7 @@
   background: linear-gradient(
     105deg,
     transparent 20%,
-    rgba(155, 226, 194, 0.28) 50%,
+    rgba(147, 197, 253, 0.34) 50%,
     transparent 80%
   );
   transform: translateX(-100%);
@@ -461,8 +461,8 @@
 .login-coral-cta:hover {
   transform: translateY(-1.5px);
   box-shadow:
-    0 18px 34px -6px rgba(17, 49, 39, 0.5),
-    inset 0 1px 1px rgba(155, 226, 194, 0.5);
+    0 18px 34px -6px rgba(29, 78, 216, 0.48),
+    inset 0 1px 1px rgba(147, 197, 253, 0.55);
   filter: brightness(1.06);
 }
 

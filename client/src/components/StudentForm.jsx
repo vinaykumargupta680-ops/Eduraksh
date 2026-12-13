@@ -67,7 +67,7 @@ export default function StudentForm({ isOpen, onClose, onSuccess }) {
   };
 
   const inputClass =
-    "mt-1.5 w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2.5 text-sm text-[#0d261f] transition focus:border-[#195e4a] focus:bg-white focus:ring-2 focus:ring-[#13352b]/15 focus:outline-none";
+    "mt-1.5 w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2.5 text-sm text-[#0B1D3A] transition focus:border-[#1D4ED8] focus:bg-white focus:ring-2 focus:ring-[#0F254A]/15 focus:outline-none";
 
   return (
     <EmeraldModal
@@ -87,7 +87,7 @@ export default function StudentForm({ isOpen, onClose, onSuccess }) {
         )}
 
         <div>
-          <label className="block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+          <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
             Full Name
           </label>
           <input
@@ -103,7 +103,7 @@ export default function StudentForm({ isOpen, onClose, onSuccess }) {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               APAAR ID (12 Digits)
             </label>
             <input
@@ -115,10 +115,10 @@ export default function StudentForm({ isOpen, onClose, onSuccess }) {
               value={form.apaarId}
               onChange={handleChange}
               placeholder="901234567890"
-              className={`mt-1.5 w-full rounded-2xl border bg-[#f7fbf9] px-3.5 py-2.5 font-mono text-sm text-[#0d261f] transition focus:bg-white focus:ring-2 focus:outline-none ${
+              className={`mt-1.5 w-full rounded-2xl border bg-[#F7FAFE] px-3.5 py-2.5 font-mono text-sm text-[#0B1D3A] transition focus:bg-white focus:ring-2 focus:outline-none ${
                 apaarError
                   ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
-                  : "border-emerald-950/15 focus:border-[#195e4a] focus:ring-[#13352b]/15"
+                  : "border-blue-950/15 focus:border-[#1D4ED8] focus:ring-[#0F254A]/15"
               }`}
             />
             {apaarError && (
@@ -129,7 +129,7 @@ export default function StudentForm({ isOpen, onClose, onSuccess }) {
           </div>
 
           <div>
-            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Date of Birth
             </label>
             <input
@@ -145,7 +145,7 @@ export default function StudentForm({ isOpen, onClose, onSuccess }) {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Course
             </label>
             <input
@@ -160,7 +160,7 @@ export default function StudentForm({ isOpen, onClose, onSuccess }) {
           </div>
 
           <div>
-            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Admission Year
             </label>
             <input
@@ -177,7 +177,7 @@ export default function StudentForm({ isOpen, onClose, onSuccess }) {
         </div>
 
         <div>
-          <label className="block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+          <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
             Branch / Specialization
           </label>
           <input
@@ -191,19 +191,19 @@ export default function StudentForm({ isOpen, onClose, onSuccess }) {
           />
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-emerald-950/10 pt-4">
+        <div className="flex items-center justify-end gap-2.5 border-t border-blue-950/10 pt-4">
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="rounded-full border border-emerald-950/15 bg-[#f3f8f5] px-5 py-2.5 text-xs font-bold text-[#112e25] transition hover:bg-[#e4f0e9]"
+            className="rounded-full border border-blue-950/15 bg-[#F3F6FB] px-5 py-2.5 text-xs font-bold text-[#0B1D3A] transition hover:bg-[#e4f0e9]"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting || Boolean(apaarError)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#13352b] px-6 py-2.5 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1a473a] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-[#0F254A] px-6 py-2.5 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? "Registering..." : "Register Student"}
           </button>

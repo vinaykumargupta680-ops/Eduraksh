@@ -15,8 +15,8 @@ import { formatDateTime, isValidApaar, maskApaarId } from "../../utils/apaar";
 
 const statusStyles = {
   Verified: {
-    box: "border-white/70 bg-gradient-to-r from-[#e7f4ed]/75 to-white/65 text-[#112e25] ring-1 ring-emerald-950/5 backdrop-blur-md",
-    pill: "bg-[#13352b] text-[#9ce5c4]",
+    box: "border-white/70 bg-gradient-to-r from-[#E8F0FC]/75 to-white/65 text-[#0B1D3A] ring-1 ring-blue-950/5 backdrop-blur-md",
+    pill: "bg-[#0F254A] text-[#93C5FD]",
     icon: CheckCircle2,
   },
   Pending: {
@@ -35,7 +35,7 @@ const statusStyles = {
     icon: XCircle,
   },
   "Not Submitted": {
-    box: "border-white/65 bg-white/65 text-slate-800 ring-1 ring-emerald-950/5 backdrop-blur-md",
+    box: "border-white/65 bg-white/65 text-slate-800 ring-1 ring-blue-950/5 backdrop-blur-md",
     pill: "bg-slate-700 text-white",
     icon: Info,
   },
@@ -107,8 +107,8 @@ export default function StudentVerificationSection({ student, onUpdated }) {
   return (
     <div className="space-y-4">
       {/* Prototype Disclaimer Banner */}
-      <div className="animate-bento-in flex items-start gap-3 rounded-2xl border border-[#c7e2d3]/80 bg-[#e7f4ed]/70 px-4 py-3 text-xs text-[#112e25] backdrop-blur-md">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
+      <div className="animate-bento-in flex items-start gap-3 rounded-2xl border border-[#C7D8F4]/80 bg-[#E8F0FC]/70 px-4 py-3 text-xs text-[#0B1D3A] backdrop-blur-md">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0F254A]" />
         <div>
           <strong className="font-bold">Demo / Simulated Verification:</strong> Format validation and status checks below demonstrate the end-to-end hackathon workflow and do not connect to live government APAAR servers.
         </div>
@@ -118,7 +118,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
       <div className={`animate-bento-in stagger-1 rounded-3xl border p-6 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md ${currentStyle.box}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0F254A] text-[#93C5FD]">
               <StatusIcon className="h-6 w-6" />
             </div>
             <div>
@@ -156,10 +156,10 @@ export default function StudentVerificationSection({ student, onUpdated }) {
         className="animate-bento-in stagger-2 v22-card rounded-3xl p-6"
       >
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
             <ShieldCheck className="h-4 w-4" />
           </span>
-          <h3 className="text-base font-extrabold text-[#0d261f]">
+          <h3 className="text-base font-extrabold text-[#0B1D3A]">
             Enter or Update APAAR ID for Verification
           </h3>
         </div>
@@ -180,7 +180,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
               className={`w-full rounded-2xl border bg-white/55 px-4 py-2.5 font-mono text-sm text-slate-900 backdrop-blur-xs transition focus:bg-white/90 focus:ring-2 focus:outline-none ${
                 error
                   ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
-                  : "border-emerald-950/15 focus:border-[#13352b] focus:ring-[#13352b]/15"
+                  : "border-blue-950/15 focus:border-[#0F254A] focus:ring-[#0F254A]/15"
               }`}
             />
             {error && <p className="mt-1.5 text-xs font-medium text-red-600">{error}</p>}
@@ -189,7 +189,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
           <button
             type="submit"
             disabled={submitting || Boolean(error)}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#13352b] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-[#1a473a] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#0F254A] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Send className="h-4 w-4" />
             {submitting ? "Submitting..." : "Submit Verification"}
@@ -208,7 +208,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
                 type="button"
                 disabled={submitting}
                 onClick={() => handleSimulateStatus(st)}
-                className="rounded-full border border-emerald-950/10 bg-[#f3f8f5] px-3.5 py-1.5 text-xs font-semibold text-[#13352b] transition hover:bg-[#13352b] hover:text-white disabled:opacity-50"
+                className="rounded-full border border-blue-950/10 bg-[#F3F6FB] px-3.5 py-1.5 text-xs font-semibold text-[#0F254A] transition hover:bg-[#0F254A] hover:text-white disabled:opacity-50"
               >
                 Simulate {st}
               </button>
@@ -219,7 +219,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
 
       {/* Verification History */}
       <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-6">
-        <h3 className="text-base font-extrabold text-[#0d261f]">
+        <h3 className="text-base font-extrabold text-[#0B1D3A]">
           APAAR Verification History
         </h3>
         {(verification.history || []).length === 0 ? (
@@ -234,7 +234,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
                 className="v22-subcard flex flex-col justify-between gap-2 rounded-2xl px-4 py-3 sm:flex-row sm:items-center"
               >
                 <div>
-                  <span className="inline-block rounded-full bg-[#e7f3ec] px-2.5 py-0.5 text-xs font-bold text-[#13352b]">
+                  <span className="inline-block rounded-full bg-[#E6EFFC] px-2.5 py-0.5 text-xs font-bold text-[#0F254A]">
                     {entry.status}
                   </span>
                   <p className="mt-1 text-xs text-slate-600">{entry.note}</p>

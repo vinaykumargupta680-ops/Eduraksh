@@ -23,7 +23,7 @@ export default function DataTable({
       >
         <div
           className={`mx-auto h-7 w-7 animate-spin rounded-full border-2 border-t-transparent ${
-            isEmerald ? "border-[#13352b]" : "border-blue-600"
+            isEmerald ? "border-[#0F254A]" : "border-blue-600"
           }`}
         />
         <p className="mt-3 text-sm font-medium text-slate-500">Loading records...</p>
@@ -36,7 +36,7 @@ export default function DataTable({
       <div
         className={`border border-dashed px-6 py-10 text-center ${
           isEmerald
-            ? "rounded-3xl border-emerald-950/15 bg-white/60 backdrop-blur-md"
+            ? "rounded-3xl border-blue-950/15 bg-white/60 backdrop-blur-md"
             : "rounded-xl border-slate-300 bg-white"
         }`}
       >
@@ -55,11 +55,11 @@ export default function DataTable({
       }`}
     >
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-[#13352b]/10 text-left text-sm">
+        <table className="min-w-full divide-y divide-[#0F254A]/10 text-left text-sm">
           <thead
             className={`text-xs font-extrabold uppercase tracking-wider ${
               isEmerald
-                ? "bg-[#e3f1e9]/90 text-[#0d261f]"
+                ? "bg-[#E4EEFC]/90 text-[#0B1D3A]"
                 : "bg-slate-50 text-slate-600"
             }`}
           >
@@ -75,7 +75,7 @@ export default function DataTable({
             </tr>
           </thead>
           <tbody
-            className={`divide-y divide-[#13352b]/8 text-slate-800 ${
+            className={`divide-y divide-[#0F254A]/8 text-slate-800 ${
               isEmerald ? "bg-white/45" : "bg-white"
             }`}
           >

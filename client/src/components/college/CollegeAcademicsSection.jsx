@@ -108,7 +108,7 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
             ? (recs.reduce((s, r) => s + Number(r.sgpa || 0), 0) / recs.length).toFixed(2)
             : "0.00";
         return (
-          <span className="text-xs font-bold text-[#0d261f]">
+          <span className="text-xs font-bold text-[#0B1D3A]">
             {recs.length} sem · {credits} cr · {avgSgpa} SGPA
           </span>
         );
@@ -119,7 +119,7 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
       key: "standing",
       render: (row) =>
         (row.records?.length || 0) > 0 ? (
-          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+          <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
             Up to Date
           </span>
         ) : (
@@ -150,7 +150,7 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
     {
       header: "SGPA",
       key: "sgpa",
-      render: (row) => <span className="font-bold text-[#13352b]">{row.sgpa}</span>,
+      render: (row) => <span className="font-bold text-[#0F254A]">{row.sgpa}</span>,
     },
     { header: "Credits", key: "credits", accessor: "credits" },
     {
@@ -160,7 +160,7 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
         <span
           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             row.result === "Pass"
-              ? "bg-emerald-50 text-emerald-700"
+              ? "bg-blue-50 text-blue-700"
               : "bg-red-50 text-red-700"
           }`}
         >
@@ -174,11 +174,11 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
     <div className="space-y-4">
       <div className="animate-bento-in v22-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4 sm:p-5">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
             <BookOpen className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="text-base font-extrabold text-[#0d261f]">
+            <h2 className="text-base font-extrabold text-[#0B1D3A]">
               Campus Academic Records &amp; Transcripts
             </h2>
             <p className="text-xs font-medium text-slate-600">
@@ -191,7 +191,7 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
           <select
             value={courseFilter}
             onChange={(e) => setCourseFilter(e.target.value)}
-            className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25]"
+            className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A]"
           >
             <option value="all">All Courses</option>
             {courses.map((c) => (
@@ -206,7 +206,7 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
               setForm((f) => ({ ...f, studentId: students[0]?.id || f.studentId }));
               setModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-4.5 py-2 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:bg-[#1a473a]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-4.5 py-2 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:bg-[#1E40AF]"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Semester Record
@@ -248,13 +248,13 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
       >
         <form onSubmit={handleAddRecord} className="space-y-3.5">
           <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Student
             </label>
             <select
               value={form.studentId || students[0]?.id || ""}
               onChange={(e) => setForm((f) => ({ ...f, studentId: e.target.value }))}
-              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25]"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A]"
             >
               {students.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -265,7 +265,7 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Semester
             </label>
             <input
@@ -274,13 +274,13 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
               value={form.semester}
               onChange={(e) => setForm((f) => ({ ...f, semester: e.target.value }))}
               placeholder="e.g., Semester 4"
-              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Marks (%)
               </label>
               <input
@@ -291,11 +291,11 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
                 value={form.marks}
                 onChange={(e) => setForm((f) => ({ ...f, marks: e.target.value }))}
                 placeholder="88"
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+                className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Credits
               </label>
               <input
@@ -306,23 +306,23 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
                 value={form.credits}
                 onChange={(e) => setForm((f) => ({ ...f, credits: e.target.value }))}
                 placeholder="24"
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+                className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-emerald-950/10 pt-3">
+          <div className="flex justify-end gap-2 border-t border-blue-950/10 pt-3">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-full border border-emerald-950/15 bg-[#f3f8f5] px-4 py-2 text-xs font-bold text-[#112e25]"
+              className="rounded-full border border-blue-950/15 bg-[#F3F6FB] px-4 py-2 text-xs font-bold text-[#0B1D3A]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-extrabold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-60"
+              className="rounded-full bg-[#0F254A] px-5 py-2 text-xs font-extrabold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-60"
             >
               {saving ? "Saving..." : "Publish Record"}
             </button>

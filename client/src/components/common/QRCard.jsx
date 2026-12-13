@@ -87,13 +87,13 @@ export default function QRCard({
           <span
             className={`flex h-9 w-9 items-center justify-center rounded-xl ${
               isEmerald
-                ? "bg-[#13352b] text-[#9ce5c4] shadow-xs"
+                ? "bg-[#0F254A] text-[#93C5FD] shadow-xs"
                 : "bg-blue-50 text-blue-700"
             }`}
           >
             <QrCode className="h-4 w-4" />
           </span>
-          <h3 className="text-base font-extrabold text-[#0d261f]">{title}</h3>
+          <h3 className="text-base font-extrabold text-[#0B1D3A]">{title}</h3>
         </div>
         {onGenerate && (
           <button
@@ -102,7 +102,7 @@ export default function QRCard({
             disabled={generating}
             className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-60 ${
               isEmerald
-                ? "rounded-full bg-[#13352b] hover:bg-[#1a473a]"
+                ? "rounded-full bg-[#0F254A] hover:bg-[#1E40AF]"
                 : "rounded-lg bg-blue-700 hover:bg-blue-800"
             }`}
           >
@@ -136,7 +136,7 @@ export default function QRCard({
           <p
             className={`mt-3 max-w-full truncate rounded-full px-3.5 py-1.5 font-mono text-xs ${
               isEmerald
-                ? "bg-[#f3f8f5] text-[#13352b]"
+                ? "bg-[#F3F6FB] text-[#0F254A]"
                 : "bg-slate-100 text-slate-600"
             }`}
           >
@@ -168,7 +168,7 @@ export default function QRCard({
               to={`/verify/${token}`}
               className={`inline-flex w-full items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold transition ${
                 isEmerald
-                  ? "rounded-full bg-[#e7f3ec] text-[#13352b] hover:bg-[#d7ebe0]"
+                  ? "rounded-full bg-[#E6EFFC] text-[#0F254A] hover:bg-[#d7ebe0]"
                   : "rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100"
               }`}
             >

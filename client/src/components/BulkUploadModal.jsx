@@ -109,11 +109,11 @@ export default function BulkUploadModal({ isOpen, onClose, onSuccess }) {
       <div className="space-y-4">
         <div className="v22-subcard flex flex-wrap items-center justify-between gap-3 rounded-2xl border-dashed p-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
               <Upload className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-sm font-bold text-[#0d261f]">
+              <p className="text-sm font-bold text-[#0B1D3A]">
                 {fileName || "Choose a .csv file to preview"}
               </p>
               <p className="text-xs font-medium text-slate-600">
@@ -123,7 +123,7 @@ export default function BulkUploadModal({ isOpen, onClose, onSuccess }) {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <label className="cursor-pointer rounded-full bg-[#13352b] px-4 py-2 text-xs font-extrabold text-[#9ce5c4] transition hover:bg-[#1a473a]">
+            <label className="cursor-pointer rounded-full bg-[#0F254A] px-4 py-2 text-xs font-extrabold text-[#93C5FD] transition hover:bg-[#1E40AF]">
               Select CSV
               <input
                 type="file"
@@ -135,14 +135,14 @@ export default function BulkUploadModal({ isOpen, onClose, onSuccess }) {
             <button
               type="button"
               onClick={handleLoadSample}
-              className="rounded-full border border-emerald-950/15 bg-white px-3.5 py-2 text-xs font-bold text-[#13352b] transition hover:bg-[#e1f2e9]"
+              className="rounded-full border border-blue-950/15 bg-white px-3.5 py-2 text-xs font-bold text-[#0F254A] transition hover:bg-[#E2ECFB]"
             >
               Load Sample Data
             </button>
             <button
               type="button"
               onClick={handleDownloadTemplate}
-              className="rounded-full border border-emerald-950/15 bg-white px-3.5 py-2 text-xs font-bold text-[#13352b] transition hover:bg-[#e1f2e9]"
+              className="rounded-full border border-blue-950/15 bg-white px-3.5 py-2 text-xs font-bold text-[#0F254A] transition hover:bg-[#E2ECFB]"
             >
               Template
             </button>
@@ -150,9 +150,9 @@ export default function BulkUploadModal({ isOpen, onClose, onSuccess }) {
         </div>
 
         {rows.length > 0 && (
-          <div className="max-h-60 overflow-auto rounded-2xl border border-[#bee0cd]">
-            <table className="min-w-full divide-y divide-[#13352b]/10 text-left text-xs">
-              <thead className="bg-[#e3f1e9] font-extrabold uppercase text-[#0d261f]">
+          <div className="max-h-60 overflow-auto rounded-2xl border border-[#BFDBFE]">
+            <table className="min-w-full divide-y divide-[#0F254A]/10 text-left text-xs">
+              <thead className="bg-[#E4EEFC] font-extrabold uppercase text-[#0B1D3A]">
                 <tr>
                   <th className="px-3.5 py-2.5">Name</th>
                   <th className="px-3.5 py-2.5">APAAR ID</th>
@@ -176,7 +176,7 @@ export default function BulkUploadModal({ isOpen, onClose, onSuccess }) {
                       </td>
                       <td className="px-3.5 py-2.5">
                         {valid ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 font-bold text-blue-700">
                             <CheckCircle2 className="h-3.5 w-3.5" /> Valid Format
                           </span>
                         ) : (
@@ -193,12 +193,12 @@ export default function BulkUploadModal({ isOpen, onClose, onSuccess }) {
           </div>
         )}
 
-        <div className="flex justify-end gap-2.5 border-t border-emerald-950/10 pt-4">
+        <div className="flex justify-end gap-2.5 border-t border-blue-950/10 pt-4">
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="rounded-full border border-emerald-950/15 bg-[#f3f8f5] px-5 py-2.5 text-xs font-bold text-[#112e25] transition hover:bg-[#e4f0e9]"
+            className="rounded-full border border-blue-950/15 bg-[#F3F6FB] px-5 py-2.5 text-xs font-bold text-[#0B1D3A] transition hover:bg-[#e4f0e9]"
           >
             Cancel
           </button>
@@ -206,7 +206,7 @@ export default function BulkUploadModal({ isOpen, onClose, onSuccess }) {
             type="button"
             onClick={handleImport}
             disabled={submitting || rows.length === 0}
-            className="rounded-full bg-[#13352b] px-6 py-2.5 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1a473a] disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-full bg-[#0F254A] px-6 py-2.5 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? "Importing..." : `Import ${rows.length} Row(s)`}
           </button>

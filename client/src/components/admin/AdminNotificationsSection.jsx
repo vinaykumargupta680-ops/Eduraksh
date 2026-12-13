@@ -18,7 +18,7 @@ function categoryBadge(cat) {
     return "bg-amber-50 text-amber-800 border-amber-200";
   }
   if (cat === "System Notice") return "bg-slate-100 text-slate-700 border-slate-200";
-  return "bg-[#e7f4ed] text-[#13352b] border-[#c7e2d3]";
+  return "bg-[#E8F0FC] text-[#0F254A] border-[#C7D8F4]";
 }
 
 /**
@@ -68,11 +68,11 @@ export default function AdminNotificationsSection({
     <div className="space-y-4">
       <div className="animate-bento-in v22-card rounded-3xl p-5">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
             <Megaphone className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
+            <h2 className="text-base font-extrabold text-[#0B1D3A] sm:text-lg">
               Institutional Notifications &amp; Announcements
             </h2>
             <p className="mt-0.5 text-xs font-medium text-slate-600">
@@ -88,7 +88,7 @@ export default function AdminNotificationsSection({
           onSubmit={handleSubmit}
           className="animate-bento-in stagger-1 v22-card space-y-3.5 rounded-3xl p-5 lg:col-span-5"
         >
-          <h3 className="text-base font-extrabold text-[#0d261f]">
+          <h3 className="text-base font-extrabold text-[#0B1D3A]">
             Compose New Notice
           </h3>
 
@@ -101,7 +101,7 @@ export default function AdminNotificationsSection({
               value={form.title}
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
               placeholder="e.g., Semester-End APAAR Verification Deadline"
-              className="w-full rounded-2xl border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-[#195e4a] focus:bg-white"
+              className="w-full rounded-2xl border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>
 
@@ -115,7 +115,7 @@ export default function AdminNotificationsSection({
                 onChange={(e) =>
                   setForm((f) => ({ ...f, category: e.target.value }))
                 }
-                className="w-full rounded-2xl border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2.5 text-xs font-medium text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
+                className="w-full rounded-2xl border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2.5 text-xs font-medium text-[#0B1D3A] outline-none focus:border-[#1D4ED8] focus:bg-white"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -134,7 +134,7 @@ export default function AdminNotificationsSection({
                 onChange={(e) =>
                   setForm((f) => ({ ...f, targetInstituteId: e.target.value }))
                 }
-                className="w-full rounded-2xl border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2.5 text-xs font-medium text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
+                className="w-full rounded-2xl border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2.5 text-xs font-medium text-[#0B1D3A] outline-none focus:border-[#1D4ED8] focus:bg-white"
               >
                 <option value="all">All Participating Institutions</option>
                 {institutes.map((inst) => (
@@ -155,14 +155,14 @@ export default function AdminNotificationsSection({
               value={form.message}
               onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
               placeholder="Write clear instructions, timelines, and nodal officer follow-up steps..."
-              className="w-full rounded-2xl border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-[#195e4a] focus:bg-white"
+              className="w-full rounded-2xl border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>
 
           <button
             type="submit"
             disabled={sending}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#13352b] px-4 py-2.5 text-xs font-bold text-[#9ce5c4] shadow-xs transition hover:bg-[#1a473a] disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0F254A] px-4 py-2.5 text-xs font-bold text-[#93C5FD] shadow-xs transition hover:bg-[#1E40AF] disabled:opacity-60"
           >
             <Send className="h-3.5 w-3.5" />
             {sending ? "Dispatching Notice..." : "Publish Announcement"}
@@ -172,16 +172,16 @@ export default function AdminNotificationsSection({
         {/* Sent Announcements Feed */}
         <div className="animate-bento-in stagger-2 v22-card space-y-3 rounded-3xl p-5 lg:col-span-7">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-extrabold text-[#0d261f]">
+            <h3 className="text-base font-extrabold text-[#0B1D3A]">
               Sent Notices &amp; Delivery Tracker
             </h3>
-            <span className="rounded-full bg-[#13352b] px-3 py-0.5 text-xs font-bold text-[#9ce5c4]">
+            <span className="rounded-full bg-[#0F254A] px-3 py-0.5 text-xs font-bold text-[#93C5FD]">
               {announcements.length} Sent
             </span>
           </div>
 
           {announcements.length === 0 ? (
-            <p className="rounded-2xl bg-[#f8fbf9] p-6 text-center text-xs text-slate-500">
+            <p className="rounded-2xl bg-[#F7FAFE] p-6 text-center text-xs text-slate-500">
               No announcements dispatched yet.
             </p>
           ) : (
@@ -204,18 +204,18 @@ export default function AdminNotificationsSection({
                       {formatDateTime(ann.sentAt)}
                     </span>
                   </div>
-                  <h4 className="mt-2 text-sm font-bold text-[#112e25]">
+                  <h4 className="mt-2 text-sm font-bold text-[#0B1D3A]">
                     {ann.title}
                   </h4>
                   <p className="mt-1 text-xs leading-relaxed text-slate-600">
                     {ann.message}
                   </p>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-emerald-950/5 pt-2.5 text-[11px] text-slate-500">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-blue-950/5 pt-2.5 text-[11px] text-slate-500">
                     <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-                      <Building2 className="h-3.5 w-3.5 text-[#195e4a]" />
+                      <Building2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
                       {ann.targetLabel}
                     </span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                    <span className="inline-flex items-center gap-1 font-semibold text-blue-700">
                       <CheckCheck className="h-3.5 w-3.5" />
                       Acknowledged: {ann.readCount}/{ann.totalRecipients}
                     </span>

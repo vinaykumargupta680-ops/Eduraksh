@@ -81,12 +81,12 @@ export default function CollegeOverviewSection({
     {
       label: "Docs",
       value: stats.documentsTotal ?? 0,
-      grad: "from-[#45be8e] to-[#c4f0dc]",
+      grad: "from-[#2563EB] to-[#BFDBFE]",
     },
     {
       label: "Scans",
       value: stats.verificationsDone ?? 0,
-      grad: "from-[#154537] to-[#6cd0a4]",
+      grad: "from-[#1E40AF] to-[#60A5FA]",
     },
   ];
   const maxCapsule = Math.max(1, ...capsuleBars.map((b) => b.value));
@@ -105,11 +105,11 @@ export default function CollegeOverviewSection({
       <div className="space-y-4 xl:col-span-8">
         {/* Hero Welcome Banner */}
         <div className="animate-bento-in v22-hero relative overflow-hidden rounded-[26px] p-5 text-white sm:p-6">
-          <div className="pointer-events-none absolute -top-20 -right-10 h-56 w-56 rounded-full bg-[#9be2c2]/15 blur-2xl" />
+          <div className="pointer-events-none absolute -top-20 -right-10 h-56 w-56 rounded-full bg-[#93C5FD]/15 blur-2xl" />
 
           <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
             <div className="max-w-lg">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#9be2c2]">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
                 <Sparkles className="h-3 w-3" />
                 APAAR Connect – College
               </div>
@@ -122,7 +122,7 @@ export default function CollegeOverviewSection({
                 verified together
               </h2>
 
-              <p className="mt-1.5 text-xs font-medium leading-relaxed text-emerald-100/85 sm:text-sm">
+              <p className="mt-1.5 text-xs font-medium leading-relaxed text-blue-100/85 sm:text-sm">
                 {institute.name} · {institute.city}, {institute.state}
               </p>
 
@@ -130,7 +130,7 @@ export default function CollegeOverviewSection({
                 <button
                   type="button"
                   onClick={onOpenAddStudent}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#f4b975] px-4 py-2 text-xs font-extrabold text-[#102d24] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#f7c88f]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#f4b975] px-4 py-2 text-xs font-extrabold text-[#0B1D3A] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#f7c88f]"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   Add Student
@@ -148,18 +148,18 @@ export default function CollegeOverviewSection({
 
             <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
               <div className="flex items-center -space-x-2">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#113127] bg-[#9be2c2] text-xs font-extrabold text-[#0f2c22]">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F254A] bg-[#93C5FD] text-xs font-extrabold text-[#0B1D3A]">
                   {totalStudents}S
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#113127] bg-[#f4b975] text-xs font-extrabold text-[#102d24]">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F254A] bg-[#f4b975] text-xs font-extrabold text-[#0B1D3A]">
                   {stats.recordsAdded ?? 0}R
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#113127] bg-white/15 text-xs font-bold text-white backdrop-blur-xs">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F254A] bg-white/15 text-xs font-bold text-white backdrop-blur-xs">
                   +{departments.length}D
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-200">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-blue-200">
+                <span className="h-2 w-2 rounded-full bg-blue-400" />
                 {institute.status === "approved" ? "Active Campus" : institute.status}
               </span>
             </div>
@@ -174,8 +174,8 @@ export default function CollegeOverviewSection({
             className="animate-bento-in stagger-1 v22-card cursor-pointer rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between">
-              <p className="text-sm font-extrabold text-[#102d24]">Departments</p>
-              <span className="rounded-full bg-[#e5f4ec] px-2 py-0.5 text-[11px] font-bold text-[#195e4a]">
+              <p className="text-sm font-extrabold text-[#0B1D3A]">Departments</p>
+              <span className="rounded-full bg-[#E4EEFC] px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
                 {departments.length} Active
               </span>
             </div>
@@ -183,7 +183,7 @@ export default function CollegeOverviewSection({
             <div className="mt-5 grid grid-cols-3 gap-2 text-center">
               {departments.slice(0, 3).map((d, i) => {
                 const tones = [
-                  "bg-[#d6f2e4] text-[#113127]",
+                  "bg-[#DBEAFE] text-[#0F254A]",
                   "bg-[#fbe4d4] text-[#843c16]",
                   "bg-[#e3ebff] text-[#1d3a8a]",
                 ];
@@ -196,7 +196,7 @@ export default function CollegeOverviewSection({
                     >
                       {d.code}
                     </div>
-                    <p className="mt-1.5 truncate text-[11px] font-bold text-[#102d24]">
+                    <p className="mt-1.5 truncate text-[11px] font-bold text-[#0B1D3A]">
                       {d.facultyCount} Staff
                     </p>
                   </div>
@@ -211,14 +211,14 @@ export default function CollegeOverviewSection({
             className="animate-bento-in stagger-2 v22-card cursor-pointer rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between">
-              <p className="text-sm font-extrabold text-[#102d24]">Campus Data</p>
-              <span className="text-xs font-bold text-[#195e4a]">
+              <p className="text-sm font-extrabold text-[#0B1D3A]">Campus Data</p>
+              <span className="text-xs font-bold text-[#1D4ED8]">
                 {verifiedStudents}/{totalStudents}
               </span>
             </div>
 
             <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="text-3xl font-black tracking-tight text-[#102d24]">
+              <span className="text-3xl font-black tracking-tight text-[#0B1D3A]">
                 {totalStudents} Stu
               </span>
               <span className="text-xs font-semibold text-slate-400">
@@ -227,15 +227,15 @@ export default function CollegeOverviewSection({
             </div>
 
             <div className="mt-3.5 space-y-2">
-              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#edf2ef]">
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#E8EEF8]">
                 <div
-                  className="rounded-full bg-[#113127] transition-all duration-500"
+                  className="rounded-full bg-[#0F254A] transition-all duration-500"
                   style={{ width: `${Math.max(15, verifiedPct)}%` }}
                 />
               </div>
-              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#edf2ef]">
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#E8EEF8]">
                 <div
-                  className="rounded-full bg-[#3ebd87] transition-all duration-500"
+                  className="rounded-full bg-[#2563EB] transition-all duration-500"
                   style={{ width: `${Math.max(15, docsPct)}%` }}
                 />
               </div>
@@ -253,7 +253,7 @@ export default function CollegeOverviewSection({
             className="animate-bento-in stagger-3 v22-card cursor-pointer rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between">
-              <p className="text-sm font-extrabold text-[#102d24]">Campus Pulse</p>
+              <p className="text-sm font-extrabold text-[#0B1D3A]">Campus Pulse</p>
               <span className="text-[11px] font-semibold text-slate-400">
                 Summary
               </span>
@@ -270,10 +270,10 @@ export default function CollegeOverviewSection({
                     key={bar.label}
                     className="flex flex-1 flex-col items-center gap-1.5"
                   >
-                    <span className="text-[10px] font-extrabold text-[#102d24]">
+                    <span className="text-[10px] font-extrabold text-[#0B1D3A]">
                       {bar.value}
                     </span>
-                    <div className="flex h-16 w-full max-w-[34px] items-end rounded-2xl bg-[#eef3f0] p-1">
+                    <div className="flex h-16 w-full max-w-[34px] items-end rounded-2xl bg-[#EDF2FA] p-1">
                       <div
                         className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${bar.grad}`}
                         style={{ height: `${pct}%` }}
@@ -293,14 +293,14 @@ export default function CollegeOverviewSection({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
           <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5 hover:-translate-y-1 md:col-span-7">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-extrabold text-[#102d24]">Statistics</p>
-              <div className="inline-flex rounded-full bg-[#eef3f0] p-0.5 text-[11px] font-semibold">
+              <p className="text-sm font-extrabold text-[#0B1D3A]">Statistics</p>
+              <div className="inline-flex rounded-full bg-[#EDF2FA] p-0.5 text-[11px] font-semibold">
                 <button
                   type="button"
                   onClick={() => setStatsMode("students")}
                   className={`rounded-full px-3 py-1 transition ${
                     statsMode === "students"
-                      ? "bg-[#113127] text-white"
+                      ? "bg-[#0F254A] text-white"
                       : "text-slate-600"
                   }`}
                 >
@@ -311,7 +311,7 @@ export default function CollegeOverviewSection({
                   onClick={() => setStatsMode("docs")}
                   className={`rounded-full px-3 py-1 transition ${
                     statsMode === "docs"
-                      ? "bg-[#113127] text-white"
+                      ? "bg-[#0F254A] text-white"
                       : "text-slate-600"
                   }`}
                 >
@@ -321,7 +321,7 @@ export default function CollegeOverviewSection({
             </div>
 
             <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-3xl font-black tracking-tight text-[#102d24]">
+              <span className="text-3xl font-black tracking-tight text-[#0B1D3A]">
                 {statsMode === "students"
                   ? `${verifiedStudents} / ${totalStudents}`
                   : `${docsVerified} / ${documents.length}`}
@@ -338,7 +338,7 @@ export default function CollegeOverviewSection({
                 <span
                   key={idx}
                   className={`h-5 flex-1 rounded-full transition-colors duration-300 ${
-                    idx < filledTicks ? "bg-[#195e4a]" : "bg-[#dbe6e0]"
+                    idx < filledTicks ? "bg-[#1D4ED8]" : "bg-[#D7E3F5]"
                   }`}
                 />
               ))}
@@ -350,8 +350,8 @@ export default function CollegeOverviewSection({
                 onClick={() => onNavigate("academics")}
                 className="v22-subcard flex flex-col items-center rounded-2xl p-4 text-center"
               >
-                <BookOpen className="h-5 w-5 text-[#113127]" />
-                <p className="mt-1.5 text-xl font-black text-[#102d24]">
+                <BookOpen className="h-5 w-5 text-[#0F254A]" />
+                <p className="mt-1.5 text-xl font-black text-[#0B1D3A]">
                   {stats.recordsAdded ?? 0}
                 </p>
                 <p className="text-[11px] font-semibold text-slate-500">
@@ -363,8 +363,8 @@ export default function CollegeOverviewSection({
                 onClick={() => onNavigate("students")}
                 className="v22-subcard flex flex-col items-center rounded-2xl p-4 text-center"
               >
-                <Users className="h-5 w-5 text-[#195e4a]" />
-                <p className="mt-1.5 text-xl font-black text-[#102d24]">
+                <Users className="h-5 w-5 text-[#1D4ED8]" />
+                <p className="mt-1.5 text-xl font-black text-[#0B1D3A]">
                   {stats.pendingVerifications ?? 0}
                 </p>
                 <p className="text-[11px] font-semibold text-slate-500">
@@ -384,22 +384,22 @@ export default function CollegeOverviewSection({
                 value={quickQuery}
                 onChange={(e) => setQuickQuery(e.target.value)}
                 placeholder="Search through workspace..."
-                className="w-full bg-transparent text-xs font-medium text-[#102d24] placeholder-slate-400 focus:outline-none"
+                className="w-full bg-transparent text-xs font-medium text-[#0B1D3A] placeholder-slate-400 focus:outline-none"
               />
               <Search className="h-4 w-4 shrink-0 text-slate-400" />
             </form>
 
-            <div className="v22-card flex flex-1 flex-col justify-between rounded-3xl bg-gradient-to-br from-[#e7f4ed] via-white to-[#f4faf7] p-5 hover:-translate-y-1">
+            <div className="v22-card flex flex-1 flex-col justify-between rounded-3xl bg-gradient-to-br from-[#E8F0FC] via-white to-[#F4F7FC] p-5 hover:-translate-y-1">
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#113127] text-[#9be2c2]">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
                     <ShieldCheck className="h-4 w-4" />
                   </span>
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                  <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-800">
                     Consent First
                   </span>
                 </div>
-                <h3 className="mt-3 text-base font-extrabold text-[#102d24]">
+                <h3 className="mt-3 text-base font-extrabold text-[#0B1D3A]">
                   Campus Credential Control
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500">
@@ -410,7 +410,7 @@ export default function CollegeOverviewSection({
               <button
                 type="button"
                 onClick={() => onNavigate("requests")}
-                className="mt-4 w-full rounded-full bg-[#113127] py-2.5 text-xs font-bold text-[#9be2c2] transition hover:bg-[#194638]"
+                className="mt-4 w-full rounded-full bg-[#0F254A] py-2.5 text-xs font-bold text-[#93C5FD] transition hover:bg-[#1E40AF]"
               >
                 Review Requests ({stats.pendingRequests ?? 0})
               </button>
@@ -423,7 +423,7 @@ export default function CollegeOverviewSection({
       <div className="space-y-4 xl:col-span-4">
         <div className="animate-bento-in stagger-1 v22-card rounded-3xl p-5 hover:-translate-y-1">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-[#102d24]">December, 2026</h3>
+            <h3 className="text-sm font-extrabold text-[#0B1D3A]">December, 2026</h3>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -455,8 +455,8 @@ export default function CollegeOverviewSection({
                   onClick={() => setSelectedDay(displayDate)}
                   className={`flex flex-col items-center rounded-full py-2 text-[11px] transition ${
                     active
-                      ? "bg-[#113127] text-white shadow-sm"
-                      : "text-slate-600 hover:bg-[#eef4f0]"
+                      ? "bg-[#0F254A] text-white shadow-sm"
+                      : "text-slate-600 hover:bg-[#EDF2FA]"
                   }`}
                 >
                   <span className="text-[10px] opacity-75">{item.day}</span>
@@ -470,11 +470,11 @@ export default function CollegeOverviewSection({
         {/* 3 Horizontal Preview Cards */}
         <div className="animate-bento-in stagger-2 v22-card rounded-3xl p-5 hover:-translate-y-1">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-[#102d24]">Doc Queue</h3>
+            <h3 className="text-sm font-extrabold text-[#0B1D3A]">Doc Queue</h3>
             <button
               type="button"
               onClick={() => onNavigate("documents")}
-              className="text-xs font-bold text-[#195e4a] hover:underline"
+              className="text-xs font-bold text-[#1D4ED8] hover:underline"
             >
               All ({documents.length})
             </button>
@@ -483,7 +483,7 @@ export default function CollegeOverviewSection({
           <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
             {documents.slice(0, 3).map((doc, idx) => {
               const tints = [
-                "bg-[#e3f3ea] text-[#113127]",
+                "bg-[#E4EEFC] text-[#0F254A]",
                 "bg-[#e9effc] text-[#1d3a8a]",
                 "bg-[#fbe9dc] text-[#843c16]",
               ];
@@ -492,7 +492,7 @@ export default function CollegeOverviewSection({
                   key={`${doc.studentId}-${doc.id}`}
                   type="button"
                   onClick={() => onNavigate("documents")}
-                  className="flex min-w-[120px] shrink-0 flex-col justify-between rounded-2xl border border-slate-100 bg-[#f8faf9] p-2.5 text-left transition hover:border-emerald-200 hover:bg-[#eff7f2] sm:min-w-0 sm:shrink"
+                  className="flex min-w-[120px] shrink-0 flex-col justify-between rounded-2xl border border-slate-100 bg-[#F7FAFE] p-2.5 text-left transition hover:border-blue-200 hover:bg-[#F0F5FC] sm:min-w-0 sm:shrink"
                 >
                   <div
                     className={`flex h-12 w-full items-center justify-center rounded-xl ${
@@ -501,7 +501,7 @@ export default function CollegeOverviewSection({
                   >
                     <FileText className="h-5 w-5" />
                   </div>
-                  <p className="mt-2 line-clamp-2 text-[11px] font-bold text-[#102d24]">
+                  <p className="mt-2 line-clamp-2 text-[11px] font-bold text-[#0B1D3A]">
                     {doc.title}
                   </p>
                   <span className="mt-1 text-[9px] font-medium text-slate-400">
@@ -517,16 +517,16 @@ export default function CollegeOverviewSection({
         <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5 hover:-translate-y-1">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Activity className="h-4 w-4 text-[#113127]" />
-              <h3 className="text-sm font-extrabold text-[#102d24]">Campus Feed</h3>
+              <Activity className="h-4 w-4 text-[#0F254A]" />
+              <h3 className="text-sm font-extrabold text-[#0B1D3A]">Campus Feed</h3>
             </div>
 
-            <div className="inline-flex rounded-full bg-[#eef3f0] p-0.5 text-[11px] font-semibold">
+            <div className="inline-flex rounded-full bg-[#EDF2FA] p-0.5 text-[11px] font-semibold">
               <button
                 type="button"
                 onClick={() => setRightTab("docs")}
                 className={`rounded-full px-2.5 py-0.5 transition ${
-                  rightTab === "docs" ? "bg-[#113127] text-white" : "text-slate-600"
+                  rightTab === "docs" ? "bg-[#0F254A] text-white" : "text-slate-600"
                 }`}
               >
                 Docs
@@ -535,7 +535,7 @@ export default function CollegeOverviewSection({
                 type="button"
                 onClick={() => setRightTab("audit")}
                 className={`rounded-full px-2.5 py-0.5 transition ${
-                  rightTab === "audit" ? "bg-[#113127] text-white" : "text-slate-600"
+                  rightTab === "audit" ? "bg-[#0F254A] text-white" : "text-slate-600"
                 }`}
               >
                 Audit
@@ -552,14 +552,14 @@ export default function CollegeOverviewSection({
                     className="v22-subcard flex cursor-pointer items-center justify-between gap-2 rounded-2xl p-3"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[#102d24]">
+                      <p className="truncate text-xs font-bold text-[#0B1D3A]">
                         {doc.title}
                       </p>
                       <p className="mt-0.5 truncate text-[11px] text-slate-500">
                         {doc.studentName} · {doc.status}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-[#113127] px-2.5 py-0.5 text-[10px] font-bold text-[#9be2c2]">
+                    <span className="shrink-0 rounded-full bg-[#0F254A] px-2.5 py-0.5 text-[10px] font-bold text-[#93C5FD]">
                       Live
                     </span>
                   </div>
@@ -570,7 +570,7 @@ export default function CollegeOverviewSection({
                     onClick={() => onNavigate("audit")}
                     className="v22-subcard cursor-pointer rounded-2xl p-3"
                   >
-                    <p className="truncate text-xs font-bold text-[#102d24]">
+                    <p className="truncate text-xs font-bold text-[#0B1D3A]">
                       {log.action}
                     </p>
                     <p className="mt-0.5 truncate text-[11px] text-slate-500">

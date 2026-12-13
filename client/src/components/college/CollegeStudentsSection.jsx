@@ -85,7 +85,7 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
       header: "APAAR ID (Masked)",
       key: "apaarId",
       render: (row) => (
-        <span className="rounded-full bg-[#e1f2e9] px-2.5 py-1 font-mono text-xs font-semibold text-[#13352b]">
+        <span className="rounded-full bg-[#E2ECFB] px-2.5 py-1 font-mono text-xs font-semibold text-[#0F254A]">
           {maskApaarId(row.apaarId)}
         </span>
       ),
@@ -108,7 +108,7 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
           <span
             className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
               row.consentGiven
-                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
                 : "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
             }`}
           >
@@ -128,7 +128,7 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
           <button
             type="button"
             onClick={() => navigate(`/students/${row.id}`)}
-            className="inline-flex items-center gap-1 rounded-full bg-[#e1f2e9] px-3 py-1.5 text-xs font-bold text-[#13352b] hover:bg-[#d0eadb]"
+            className="inline-flex items-center gap-1 rounded-full bg-[#E2ECFB] px-3 py-1.5 text-xs font-bold text-[#0F254A] hover:bg-[#d0eadb]"
           >
             <Eye className="h-3.5 w-3.5" />
             Manage
@@ -137,7 +137,7 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
             type="button"
             disabled={issuingId === row.id}
             onClick={() => handleIssueQr(row)}
-            className="inline-flex items-center gap-1 rounded-full bg-[#13352b] px-3 py-1.5 text-xs font-bold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-3 py-1.5 text-xs font-bold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-50"
           >
             <QrCode className="h-3.5 w-3.5" />
             {issuingId === row.id ? "Issuing..." : "Issue QR"}
@@ -153,7 +153,7 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
         <div
           className={`animate-bento-in flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium shadow-2xs ${
             isApproved
-              ? "border-[#add7bf] bg-[#e3f3ea]/90 text-[#0d261f]"
+              ? "border-[#BFDBFE] bg-[#E4EEFC]/90 text-[#0B1D3A]"
               : institute.status === "pending"
                 ? "border-amber-200 bg-amber-50/90 text-amber-900"
                 : "border-rose-200 bg-rose-50/90 text-rose-900"
@@ -161,7 +161,7 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
         >
           <div className="flex items-center gap-2">
             {isApproved ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+              <CheckCircle2 className="h-4 w-4 text-blue-700" />
             ) : institute.status === "pending" ? (
               <Clock className="h-4 w-4 text-amber-600" />
             ) : (
@@ -188,14 +188,14 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, APAAR, branch..."
-              className="w-full rounded-full border border-emerald-950/10 bg-[#f7fbf9] py-2 pr-3.5 pl-10 text-xs text-slate-900 focus:border-[#195e4a] focus:bg-white focus:outline-none"
+              className="w-full rounded-full border border-blue-950/10 bg-[#F7FAFE] py-2 pr-3.5 pl-10 text-xs text-slate-900 focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
             />
           </div>
 
           <select
             value={courseFilter}
             onChange={(e) => setCourseFilter(e.target.value)}
-            className="rounded-full border border-emerald-950/10 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] focus:border-[#195e4a] focus:outline-none"
+            className="rounded-full border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
           >
             <option value="all">All Courses</option>
             {courses.map((c) => (
@@ -210,7 +210,7 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
           <button
             type="button"
             onClick={() => setShowBulkModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#13352b]/15 bg-[#e6f3ec] px-4 py-2 text-xs font-bold text-[#13352b] transition hover:bg-[#d4eadc]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#0F254A]/15 bg-[#e6f3ec] px-4 py-2 text-xs font-bold text-[#0F254A] transition hover:bg-[#d4eadc]"
           >
             <Upload className="h-3.5 w-3.5" />
             CSV Upload
@@ -218,7 +218,7 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-4.5 py-2 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1a473a]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-4.5 py-2 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1E40AF]"
           >
             <UserPlus className="h-3.5 w-3.5" />
             Add Student

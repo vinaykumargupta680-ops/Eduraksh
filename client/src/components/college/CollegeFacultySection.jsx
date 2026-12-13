@@ -54,11 +54,11 @@ export default function CollegeFacultySection({
     <div className="space-y-4">
       <div className="animate-bento-in v22-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-5">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
             <Users className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="text-base font-extrabold text-[#0d261f]">
+            <h2 className="text-base font-extrabold text-[#0B1D3A]">
               Faculty &amp; Academic Departments
             </h2>
             <p className="text-xs font-medium text-slate-600">
@@ -70,7 +70,7 @@ export default function CollegeFacultySection({
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-4.5 py-2 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1a473a]"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-4.5 py-2 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1E40AF]"
         >
           <Plus className="h-3.5 w-3.5" />
           Add Department
@@ -88,7 +88,7 @@ export default function CollegeFacultySection({
               s.branch.toLowerCase().includes(dept.name.split(" ")[0].toLowerCase())
             ).length;
             const staggers = ["stagger-1", "stagger-2", "stagger-3"];
-            const banners = ["bg-[#e5f3ec]", "bg-[#eef5f1]", "bg-[#f3efe4]"];
+            const banners = ["bg-[#E4EEFC]", "bg-[#EEF3FB]", "bg-[#f3efe4]"];
             return (
               <div
                 key={dept.id}
@@ -98,14 +98,14 @@ export default function CollegeFacultySection({
                   <div
                     className={`relative flex h-24 items-center justify-center rounded-2xl ${banners[idx % banners.length]}`}
                   >
-                    <span className="rounded-2xl bg-[#113127] px-4 py-2 font-mono text-sm font-extrabold tracking-wide text-[#9be2c2] shadow-xs">
+                    <span className="rounded-2xl bg-[#0F254A] px-4 py-2 font-mono text-sm font-extrabold tracking-wide text-[#93C5FD] shadow-xs">
                       {dept.code}
                     </span>
-                    <span className="absolute top-2.5 right-2.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#113127] shadow-xs">
+                    <span className="absolute top-2.5 right-2.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#0F254A] shadow-xs">
                       {dept.facultyCount} Faculty
                     </span>
                   </div>
-                  <h3 className="mt-3.5 text-base font-extrabold text-[#113127]">
+                  <h3 className="mt-3.5 text-base font-extrabold text-[#0F254A]">
                     {dept.name}
                   </h3>
                   <p className="mt-1 text-xs font-semibold text-slate-700">
@@ -113,18 +113,18 @@ export default function CollegeFacultySection({
                   </p>
                   {dept.coordinatorEmail && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
-                      <Mail className="h-3.5 w-3.5 text-[#195e4a]" />
+                      <Mail className="h-3.5 w-3.5 text-[#1D4ED8]" />
                       {dept.coordinatorEmail}
                     </p>
                   )}
                 </div>
 
                 <div className="v22-subcard mt-4 flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#13352b]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F254A]">
                     <BookMarked className="h-3.5 w-3.5" />
                     {(dept.programs || []).join(", ")}
                   </span>
-                  <span className="font-extrabold text-[#0d261f]">
+                  <span className="font-extrabold text-[#0B1D3A]">
                     {deptStudents} Students
                   </span>
                 </div>
@@ -146,7 +146,7 @@ export default function CollegeFacultySection({
         <form onSubmit={handleAddDepartment} className="space-y-3.5">
           <div className="grid grid-cols-3 gap-2.5">
             <div className="col-span-2">
-              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Department Name
               </label>
               <input
@@ -155,11 +155,11 @@ export default function CollegeFacultySection({
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder="Data Science & AI"
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+                className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Code
               </label>
               <input
@@ -168,13 +168,13 @@ export default function CollegeFacultySection({
                 value={form.code}
                 onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
                 placeholder="DSAI"
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3 py-2 font-mono text-xs uppercase outline-none focus:border-[#195e4a] focus:bg-white"
+                className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3 py-2 font-mono text-xs uppercase outline-none focus:border-[#1D4ED8] focus:bg-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               HOD / Nodal Coordinator
             </label>
             <input
@@ -183,13 +183,13 @@ export default function CollegeFacultySection({
               value={form.hod}
               onChange={(e) => setForm((f) => ({ ...f, hod: e.target.value }))}
               placeholder="Dr. Ananya Tiwari"
-              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Faculty Count
               </label>
               <input
@@ -199,11 +199,11 @@ export default function CollegeFacultySection({
                 onChange={(e) =>
                   setForm((f) => ({ ...f, facultyCount: e.target.value }))
                 }
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+                className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
                 Programs
               </label>
               <input
@@ -212,13 +212,13 @@ export default function CollegeFacultySection({
                 onChange={(e) =>
                   setForm((f) => ({ ...f, programs: e.target.value }))
                 }
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+                className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Coordinator Email
             </label>
             <input
@@ -228,22 +228,22 @@ export default function CollegeFacultySection({
                 setForm((f) => ({ ...f, coordinatorEmail: e.target.value }))
               }
               placeholder="hod.dsai@eduraksh.edu.in"
-              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-emerald-950/10 pt-3">
+          <div className="flex justify-end gap-2 border-t border-blue-950/10 pt-3">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-full border border-emerald-950/15 bg-[#f3f8f5] px-4 py-2 text-xs font-bold text-[#112e25]"
+              className="rounded-full border border-blue-950/15 bg-[#F3F6FB] px-4 py-2 text-xs font-bold text-[#0B1D3A]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-extrabold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-60"
+              className="rounded-full bg-[#0F254A] px-5 py-2 text-xs font-extrabold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-60"
             >
               {saving ? "Adding..." : "Save Department"}
             </button>

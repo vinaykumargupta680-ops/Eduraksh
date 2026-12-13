@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 
 const ROLE_THEMES = {
-  College: { r: 25, g: 132, b: 96, warmth: 1.0 },
-  Student: { r: 62, g: 186, b: 138, warmth: 1.08 },
+  College: { r: 29, g: 78, b: 216, warmth: 1.0 },
+  Student: { r: 59, g: 130, b: 246, warmth: 1.08 },
   Admin: { r: 224, g: 162, b: 84, warmth: 0.96 },
 };
 
@@ -321,7 +321,7 @@ export default function AmbientCanvas({
 
       // 1. Distant Soft Campus Quad Tree Canopy & Dome Horizon
       const farShift = -px * 8;
-      ctx.fillStyle = "rgba(17, 49, 39, 0.065)";
+      ctx.fillStyle = "rgba(11, 29, 58, 0.065)";
       ctx.beginPath();
       ctx.moveTo(-40, baseY);
       const canopyPoints = [
@@ -350,9 +350,9 @@ export default function AmbientCanvas({
       const hallCenterX = (isMobile ? width * 0.5 : width * 0.365) + midShift;
 
       const buildGrad = ctx.createLinearGradient(0, baseY - 240 * s, 0, baseY);
-      buildGrad.addColorStop(0, "rgba(17, 49, 39, 0.17)");
-      buildGrad.addColorStop(0.6, "rgba(25, 94, 74, 0.13)");
-      buildGrad.addColorStop(1, "rgba(17, 49, 39, 0.2)");
+      buildGrad.addColorStop(0, "rgba(11, 29, 58, 0.17)");
+      buildGrad.addColorStop(0.6, "rgba(29, 78, 216, 0.13)");
+      buildGrad.addColorStop(1, "rgba(11, 29, 58, 0.2)");
 
       // Left Academic Library Wing
       const libX = hallCenterX - 300 * s;
@@ -368,7 +368,7 @@ export default function AmbientCanvas({
       ctx.lineTo(libX + libW * 0.5, baseY - libH - 26 * s);
       ctx.lineTo(libX + libW + 8 * s, baseY - libH);
       ctx.closePath();
-      ctx.fillStyle = "rgba(17, 49, 39, 0.16)";
+      ctx.fillStyle = "rgba(11, 29, 58, 0.16)";
       ctx.fill();
       ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
       ctx.lineWidth = 1;
@@ -387,14 +387,14 @@ export default function AmbientCanvas({
           ctx.fillStyle =
             (col + row) % 2 === 0 || amberBoost > 0.2
               ? `rgba(244, 185, 117, ${(0.24 + glowPhase * 0.14 + amberBoost) * warmth})`
-              : `rgba(155, 226, 194, ${0.24 + glowPhase * 0.12})`;
+              : `rgba(147, 197, 253, ${0.24 + glowPhase * 0.12})`;
           traceRoundedRect(ctx, wx, wy, 14 * s, 18 * s, 4 * s);
           ctx.fill();
         }
       }
 
       // Connector Cloister Walkways
-      ctx.fillStyle = "rgba(17, 49, 39, 0.12)";
+      ctx.fillStyle = "rgba(11, 29, 58, 0.12)";
       ctx.fillRect(libX + libW - 4 * s, baseY - 56 * s, 42 * s, 56 * s);
 
       // Center Heritage College Clocktower & Classical Portico
@@ -411,7 +411,7 @@ export default function AmbientCanvas({
       ctx.moveTo(towerX - 5 * s, baseY - towerH);
       ctx.quadraticCurveTo(hallCenterX, baseY - towerH - 34 * s, towerX + towerW + 5 * s, baseY - towerH);
       ctx.closePath();
-      ctx.fillStyle = "rgba(17, 49, 39, 0.19)";
+      ctx.fillStyle = "rgba(11, 29, 58, 0.19)";
       ctx.fill();
 
       const spireTopY = baseY - towerH - 48 * s;
@@ -441,7 +441,7 @@ export default function AmbientCanvas({
         spireTopY + 13 * s
       );
       ctx.closePath();
-      ctx.fillStyle = duskBlend > 0.3 ? "rgba(244, 185, 117, 0.78)" : "rgba(25, 94, 74, 0.58)";
+      ctx.fillStyle = duskBlend > 0.3 ? "rgba(244, 185, 117, 0.78)" : "rgba(29, 78, 216, 0.58)";
       ctx.fill();
 
       // Illuminated Campus Clock Face with Real-Time Hands + Interactive Chime Pulse
@@ -474,7 +474,7 @@ export default function AmbientCanvas({
       const hourAngle = ((now.getHours() % 12) + now.getMinutes() / 60) * (Math.PI / 6) - Math.PI / 2;
       const minAngle = (now.getMinutes() + now.getSeconds() / 60) * (Math.PI / 30) - Math.PI / 2;
 
-      ctx.strokeStyle = "rgba(17, 49, 39, 0.78)";
+      ctx.strokeStyle = "rgba(11, 29, 58, 0.78)";
       ctx.lineWidth = Math.max(1.1, 1.35 * s);
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -504,14 +504,14 @@ export default function AmbientCanvas({
       ctx.lineTo(hallX + hallW + 10 * s, baseY - hallH);
       ctx.lineTo(hallX - 10 * s, baseY - hallH);
       ctx.closePath();
-      ctx.fillStyle = "rgba(17, 49, 39, 0.18)";
+      ctx.fillStyle = "rgba(11, 29, 58, 0.18)";
       ctx.fill();
       ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
       ctx.lineWidth = 1.1;
       ctx.stroke();
 
       // Pediment Inner Mint Crest Accent
-      ctx.fillStyle = "rgba(155, 226, 194, 0.48)";
+      ctx.fillStyle = "rgba(147, 197, 253, 0.48)";
       ctx.beginPath();
       ctx.arc(hallCenterX, baseY - hallH - 12 * s, 5.5 * s, 0, Math.PI * 2);
       ctx.fill();
@@ -521,20 +521,20 @@ export default function AmbientCanvas({
       const pillarH = hallH - 22 * s;
       for (let p = 0; p < 6; p++) {
         const pxPos = hallX + (20 + p * 33) * s;
-        ctx.fillStyle = "rgba(241, 248, 244, 0.5)";
+        ctx.fillStyle = "rgba(240, 246, 255, 0.5)";
         ctx.fillRect(pxPos, pillarTopY, 8 * s, pillarH);
-        ctx.fillStyle = "rgba(17, 49, 39, 0.14)";
+        ctx.fillStyle = "rgba(11, 29, 58, 0.14)";
         ctx.fillRect(pxPos + 5 * s, pillarTopY, 3 * s, pillarH);
       }
 
       // Grand Arched Entrance Portal
-      ctx.fillStyle = "rgba(17, 49, 39, 0.24)";
+      ctx.fillStyle = "rgba(11, 29, 58, 0.24)";
       traceRoundedRect(ctx, hallCenterX - 16 * s, baseY - 46 * s, 32 * s, 46 * s, 16 * s);
       ctx.fill();
 
       // Right Engineering & Academic Innovation Wing (extending softly behind right card)
       const rightStartX = hallX + hallW + 24 * s;
-      ctx.fillStyle = "rgba(17, 49, 39, 0.11)";
+      ctx.fillStyle = "rgba(11, 29, 58, 0.11)";
       ctx.fillRect(hallX + hallW - 2 * s, baseY - 58 * s, 30 * s, 58 * s);
 
       const block1W = 190 * s;
@@ -546,7 +546,7 @@ export default function AmbientCanvas({
       // Modern Glass Ribbon Floors on Right Wing
       for (let f = 0; f < 3; f++) {
         const fy = baseY - block1H + (18 + f * 24) * s;
-        ctx.fillStyle = f === 1 ? "rgba(244, 185, 117, 0.24)" : "rgba(155, 226, 194, 0.26)";
+        ctx.fillStyle = f === 1 ? "rgba(244, 185, 117, 0.24)" : "rgba(147, 197, 253, 0.26)";
         traceRoundedRect(ctx, rightStartX + 14 * s, fy, block1W - 28 * s, 10 * s, 3 * s);
         ctx.fill();
       }
@@ -560,7 +560,7 @@ export default function AmbientCanvas({
 
       ctx.beginPath();
       ctx.arc(sciX + sciW * 0.5, baseY - sciH, 34 * s, Math.PI, 0);
-      ctx.fillStyle = "rgba(25, 94, 74, 0.14)";
+      ctx.fillStyle = "rgba(29, 78, 216, 0.14)";
       ctx.fill();
 
       // 3. Soft Campus Quad Trees & Courtyard Pathway Mist
@@ -571,7 +571,7 @@ export default function AmbientCanvas({
         { x: rightStartX + block1W + 8 * s, r: 23 * s },
       ];
       treePositions.forEach((tr) => {
-        ctx.fillStyle = "rgba(25, 94, 74, 0.14)";
+        ctx.fillStyle = "rgba(29, 78, 216, 0.14)";
         ctx.beginPath();
         ctx.arc(tr.x, baseY - tr.r * 1.15, tr.r, 0, Math.PI * 2);
         ctx.arc(tr.x - tr.r * 0.55, baseY - tr.r * 0.75, tr.r * 0.72, 0, Math.PI * 2);
@@ -607,7 +607,7 @@ export default function AmbientCanvas({
           b.y = height * (0.55 + ((b.phase * 0.07) % 0.14));
         }
         const flap = Math.sin(time * 0.0065 + b.phase) * (b.size * 0.55);
-        ctx.strokeStyle = "rgba(17, 49, 39, 0.34)";
+        ctx.strokeStyle = "rgba(11, 29, 58, 0.34)";
         ctx.lineWidth = 1.2;
         ctx.lineCap = "round";
         ctx.beginPath();
@@ -619,8 +619,8 @@ export default function AmbientCanvas({
 
       // Campus Ground Blending Mist
       const groundMist = ctx.createLinearGradient(0, baseY - 38 * s, 0, baseY);
-      groundMist.addColorStop(0, "rgba(193, 211, 201, 0)");
-      groundMist.addColorStop(1, duskBlend > 0.2 ? "rgba(155, 182, 168, 0.52)" : "rgba(176, 200, 187, 0.45)");
+      groundMist.addColorStop(0, "rgba(182, 199, 223, 0)");
+      groundMist.addColorStop(1, duskBlend > 0.2 ? "rgba(146, 168, 201, 0.52)" : "rgba(164, 184, 212, 0.45)");
       ctx.fillStyle = groundMist;
       ctx.fillRect(0, baseY - 38 * s, width, 38 * s);
 
@@ -637,14 +637,14 @@ export default function AmbientCanvas({
 
       const { r, g, b, warmth } = currentRoleTheme;
 
-      ctx.fillStyle = duskBlend > 0.02 ? "#B6C9BF" : "#C1D3C9";
+      ctx.fillStyle = duskBlend > 0.02 ? "#A8BAD4" : "#B6C7DF";
       ctx.fillRect(0, 0, width, height);
 
       if (duskBlend > 0.01) {
         const duskOverlay = ctx.createLinearGradient(0, 0, 0, height);
-        duskOverlay.addColorStop(0, `rgba(17, 49, 39, ${0.18 * duskBlend})`);
+        duskOverlay.addColorStop(0, `rgba(11, 29, 58, ${0.18 * duskBlend})`);
         duskOverlay.addColorStop(0.65, `rgba(244, 185, 117, ${0.14 * duskBlend})`);
-        duskOverlay.addColorStop(1, `rgba(17, 49, 39, ${0.22 * duskBlend})`);
+        duskOverlay.addColorStop(1, `rgba(11, 29, 58, ${0.22 * duskBlend})`);
         ctx.fillStyle = duskOverlay;
         ctx.fillRect(0, 0, width, height);
       }
@@ -657,9 +657,9 @@ export default function AmbientCanvas({
         height * 0.36,
         Math.max(width, height) * 0.78
       );
-      coolGrad.addColorStop(0, "rgba(229, 242, 235, 0.74)");
-      coolGrad.addColorStop(0.55, "rgba(186, 212, 198, 0.36)");
-      coolGrad.addColorStop(1, "rgba(164, 194, 178, 0)");
+      coolGrad.addColorStop(0, "rgba(230, 238, 252, 0.74)");
+      coolGrad.addColorStop(0.55, "rgba(190, 208, 234, 0.36)");
+      coolGrad.addColorStop(1, "rgba(166, 189, 221, 0)");
       ctx.fillStyle = coolGrad;
       ctx.fillRect(0, 0, width, height);
 
@@ -670,9 +670,9 @@ export default function AmbientCanvas({
 
       const warmGrad = ctx.createRadialGradient(warmX, warmY, 10, warmX, warmY, warmRadius);
       warmGrad.addColorStop(0, `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${0.32 * wMul})`);
-      warmGrad.addColorStop(0.4, `rgba(155, 226, 194, ${0.28 * wMul})`);
-      warmGrad.addColorStop(0.75, `rgba(218, 236, 226, ${0.12 * wMul})`);
-      warmGrad.addColorStop(1, "rgba(193, 211, 201, 0)");
+      warmGrad.addColorStop(0.4, `rgba(147, 197, 253, ${0.28 * wMul})`);
+      warmGrad.addColorStop(0.75, `rgba(216, 229, 249, ${0.12 * wMul})`);
+      warmGrad.addColorStop(1, "rgba(182, 199, 223, 0)");
       ctx.fillStyle = warmGrad;
       ctx.fillRect(0, 0, width, height);
 
@@ -700,9 +700,9 @@ export default function AmbientCanvas({
           s.r * 0.24,
           s.r * 1.48
         );
-        shadowGrad.addColorStop(0, "rgba(17, 49, 39, 0.22)");
-        shadowGrad.addColorStop(0.55, "rgba(25, 94, 74, 0.1)");
-        shadowGrad.addColorStop(1, "rgba(25, 94, 74, 0)");
+        shadowGrad.addColorStop(0, "rgba(11, 29, 58, 0.22)");
+        shadowGrad.addColorStop(0.55, "rgba(29, 78, 216, 0.1)");
+        shadowGrad.addColorStop(1, "rgba(29, 78, 216, 0)");
         ctx.fillStyle = shadowGrad;
         ctx.beginPath();
         ctx.ellipse(s.r * 0.12, s.r * 0.28, cardW * 0.62, cardH * 0.62, 0, 0, Math.PI * 2);
@@ -711,8 +711,8 @@ export default function AmbientCanvas({
         // Frosted glass card surface
         const cardGrad = ctx.createLinearGradient(-cardW / 2, -cardH / 2, cardW / 2, cardH / 2);
         cardGrad.addColorStop(0, "rgba(255, 255, 255, 0.9)");
-        cardGrad.addColorStop(0.55, "rgba(238, 248, 243, 0.65)");
-        cardGrad.addColorStop(1, "rgba(204, 232, 217, 0.52)");
+        cardGrad.addColorStop(0.55, "rgba(239, 245, 255, 0.65)");
+        cardGrad.addColorStop(1, "rgba(208, 225, 250, 0.52)");
 
         traceRoundedRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, cornerR);
         ctx.fillStyle = cardGrad;
@@ -726,12 +726,12 @@ export default function AmbientCanvas({
         const avX = -cardW * 0.26;
         const avY = -cardH * 0.04;
         const avR = cardH * 0.22;
-        ctx.fillStyle = "rgba(155, 226, 194, 0.45)";
+        ctx.fillStyle = "rgba(147, 197, 253, 0.45)";
         ctx.beginPath();
         ctx.arc(avX, avY, avR, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = "rgba(17, 49, 39, 0.42)";
+        ctx.fillStyle = "rgba(11, 29, 58, 0.42)";
         ctx.beginPath();
         ctx.arc(avX, avY - avR * 0.18, avR * 0.34, 0, Math.PI * 2);
         ctx.fill();
@@ -746,26 +746,26 @@ export default function AmbientCanvas({
         ctx.fill();
 
         traceRoundedRect(ctx, cardW * 0.06, -cardH * 0.26, cardW * 0.34, cardH * 0.08, 4);
-        ctx.fillStyle = "rgba(25, 94, 74, 0.28)";
+        ctx.fillStyle = "rgba(29, 78, 216, 0.28)";
         ctx.fill();
 
         traceRoundedRect(ctx, -cardW * 0.04, -cardH * 0.04, cardW * 0.44, cardH * 0.09, 4);
-        ctx.fillStyle = "rgba(17, 49, 39, 0.22)";
+        ctx.fillStyle = "rgba(11, 29, 58, 0.22)";
         ctx.fill();
 
         traceRoundedRect(ctx, -cardW * 0.04, cardH * 0.14, cardW * 0.3, cardH * 0.075, 4);
-        ctx.fillStyle = "rgba(25, 94, 74, 0.16)";
+        ctx.fillStyle = "rgba(29, 78, 216, 0.16)";
         ctx.fill();
 
         // Bottom-right miniature 2x2 QR mark
         const qrS = cardH * 0.08;
         const qrX = cardW * 0.28;
         const qrY = cardH * 0.12;
-        ctx.fillStyle = "rgba(17, 49, 39, 0.25)";
+        ctx.fillStyle = "rgba(11, 29, 58, 0.25)";
         ctx.fillRect(qrX, qrY, qrS, qrS);
         ctx.fillRect(qrX + qrS * 1.35, qrY, qrS, qrS);
         ctx.fillRect(qrX, qrY + qrS * 1.35, qrS, qrS);
-        ctx.fillStyle = "rgba(25, 94, 74, 0.45)";
+        ctx.fillStyle = "rgba(29, 78, 216, 0.45)";
         ctx.fillRect(qrX + qrS * 1.35, qrY + qrS * 1.35, qrS, qrS);
 
         ctx.restore();
@@ -790,13 +790,13 @@ export default function AmbientCanvas({
           0,
           `rgba(${Math.round(currentRoleTheme.r)}, ${Math.round(currentRoleTheme.g)}, ${Math.round(currentRoleTheme.b)}, 0.22)`
         );
-        shadowGrad.addColorStop(0.35, "rgba(17, 49, 39, 0.2)");
-        shadowGrad.addColorStop(0.7, "rgba(56, 98, 82, 0.1)");
-        shadowGrad.addColorStop(1, "rgba(56, 98, 82, 0)");
+        shadowGrad.addColorStop(0.35, "rgba(11, 29, 58, 0.2)");
+        shadowGrad.addColorStop(0.7, "rgba(43, 72, 128, 0.1)");
+        shadowGrad.addColorStop(1, "rgba(43, 72, 128, 0)");
       } else {
-        shadowGrad.addColorStop(0, "rgba(17, 49, 39, 0.28)");
-        shadowGrad.addColorStop(0.55, "rgba(46, 84, 68, 0.14)");
-        shadowGrad.addColorStop(1, "rgba(46, 84, 68, 0)");
+        shadowGrad.addColorStop(0, "rgba(11, 29, 58, 0.28)");
+        shadowGrad.addColorStop(0.55, "rgba(30, 58, 110, 0.14)");
+        shadowGrad.addColorStop(1, "rgba(30, 58, 110, 0)");
       }
       ctx.fillStyle = shadowGrad;
       ctx.beginPath();
@@ -810,14 +810,14 @@ export default function AmbientCanvas({
 
       if (s.material === "glass") {
         bodyGrad.addColorStop(0, "rgba(255, 255, 255, 0.92)");
-        bodyGrad.addColorStop(0.38, "rgba(238, 248, 243, 0.56)");
-        bodyGrad.addColorStop(0.78, "rgba(206, 232, 219, 0.42)");
+        bodyGrad.addColorStop(0.38, "rgba(239, 245, 255, 0.56)");
+        bodyGrad.addColorStop(0.78, "rgba(208, 225, 250, 0.42)");
         bodyGrad.addColorStop(1, "rgba(255, 255, 255, 0.85)");
       } else {
         bodyGrad.addColorStop(0, "#FFFFFF");
-        bodyGrad.addColorStop(0.35, "#F2F8F5");
-        bodyGrad.addColorStop(0.76, "#D6E6DD");
-        bodyGrad.addColorStop(1, "#BDD2C6");
+        bodyGrad.addColorStop(0.35, "#F1F6FE");
+        bodyGrad.addColorStop(0.76, "#D5E3F7");
+        bodyGrad.addColorStop(1, "#B8CBE8");
       }
 
       ctx.fillStyle = bodyGrad;
@@ -838,8 +838,8 @@ export default function AmbientCanvas({
         0,
         `rgba(${Math.round(currentRoleTheme.r)}, ${Math.round(currentRoleTheme.g)}, ${Math.round(currentRoleTheme.b)}, ${0.14 + s.warmTint * 0.42})`
       );
-      rimGrad.addColorStop(0.68, "rgba(155, 226, 194, 0)");
-      rimGrad.addColorStop(1, "rgba(155, 226, 194, 0)");
+      rimGrad.addColorStop(0.68, "rgba(147, 197, 253, 0)");
+      rimGrad.addColorStop(1, "rgba(147, 197, 253, 0)");
       ctx.fillStyle = rimGrad;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
@@ -853,15 +853,15 @@ export default function AmbientCanvas({
       const u = s.r;
       if (s.kind === "gradCapMedallion") {
         // Graduation Mortarboard Diamond + Crown + Gold Tassel
-        ctx.strokeStyle = "rgba(17, 49, 39, 0.24)";
-        ctx.fillStyle = "rgba(25, 94, 74, 0.1)";
+        ctx.strokeStyle = "rgba(11, 29, 58, 0.24)";
+        ctx.fillStyle = "rgba(29, 78, 216, 0.1)";
         ctx.lineWidth = Math.max(1.5, u * 0.02);
         ctx.lineJoin = "round";
 
         // Outer concentric academic crest ring
         ctx.beginPath();
         ctx.arc(0, 0, u * 0.72, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(25, 94, 74, 0.12)";
+        ctx.strokeStyle = "rgba(29, 78, 216, 0.12)";
         ctx.stroke();
 
         // Mortarboard Top Diamond
@@ -871,9 +871,9 @@ export default function AmbientCanvas({
         ctx.lineTo(0, u * 0.06);
         ctx.lineTo(-u * 0.42, -u * 0.14);
         ctx.closePath();
-        ctx.fillStyle = "rgba(17, 49, 39, 0.12)";
+        ctx.fillStyle = "rgba(11, 29, 58, 0.12)";
         ctx.fill();
-        ctx.strokeStyle = "rgba(17, 49, 39, 0.28)";
+        ctx.strokeStyle = "rgba(11, 29, 58, 0.28)";
         ctx.stroke();
 
         // Mortarboard Skullcap Base
@@ -888,7 +888,7 @@ export default function AmbientCanvas({
         ctx.beginPath();
         ctx.moveTo(u * 0.35, -u * 0.1);
         ctx.lineTo(u * 0.35, u * 0.16);
-        ctx.strokeStyle = "rgba(25, 94, 74, 0.35)";
+        ctx.strokeStyle = "rgba(29, 78, 216, 0.35)";
         ctx.stroke();
 
         ctx.fillStyle = "rgba(244, 185, 117, 0.78)";
@@ -897,7 +897,7 @@ export default function AmbientCanvas({
         ctx.fill();
 
         // Subtle Open Book Arc at bottom
-        ctx.strokeStyle = "rgba(25, 94, 74, 0.2)";
+        ctx.strokeStyle = "rgba(29, 78, 216, 0.2)";
         ctx.beginPath();
         ctx.moveTo(-u * 0.28, u * 0.38);
         ctx.quadraticCurveTo(-u * 0.14, u * 0.32, 0, u * 0.39);
@@ -905,8 +905,8 @@ export default function AmbientCanvas({
         ctx.stroke();
       } else if (s.kind === "collegeCampus") {
         // Architectural College Pediment, Pillars & Steps
-        ctx.strokeStyle = "rgba(17, 49, 39, 0.34)";
-        ctx.fillStyle = "rgba(25, 94, 74, 0.12)";
+        ctx.strokeStyle = "rgba(11, 29, 58, 0.34)";
+        ctx.fillStyle = "rgba(29, 78, 216, 0.12)";
         ctx.lineWidth = Math.max(1.4, u * 0.026);
         ctx.lineJoin = "round";
 
@@ -937,7 +937,7 @@ export default function AmbientCanvas({
         ctx.stroke();
       } else if (s.kind === "openBook") {
         // Crisp Open Textbook Emblem
-        ctx.strokeStyle = "rgba(17, 49, 39, 0.4)";
+        ctx.strokeStyle = "rgba(11, 29, 58, 0.4)";
         ctx.lineWidth = Math.max(1.3, u * 0.055);
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
@@ -954,7 +954,7 @@ export default function AmbientCanvas({
         ctx.stroke();
       } else if (s.kind === "diplomaScroll") {
         // Degree Certificate Sheet & Award Seal
-        ctx.strokeStyle = "rgba(17, 49, 39, 0.38)";
+        ctx.strokeStyle = "rgba(11, 29, 58, 0.38)";
         ctx.lineWidth = Math.max(1.3, u * 0.05);
         traceRoundedRect(ctx, -u * 0.36, -u * 0.26, u * 0.72, u * 0.52, u * 0.08);
         ctx.stroke();
@@ -1015,7 +1015,7 @@ export default function AmbientCanvas({
         if (sp.shape === "capDiamond") {
           ctx.strokeStyle = sp.gold
             ? `rgba(244, 185, 117, ${alpha * 1.4})`
-            : `rgba(17, 49, 39, ${alpha})`;
+            : `rgba(11, 29, 58, ${alpha})`;
           ctx.lineWidth = 1.1;
           ctx.beginPath();
           ctx.moveTo(0, -sp.size);
@@ -1025,7 +1025,7 @@ export default function AmbientCanvas({
           ctx.closePath();
           ctx.stroke();
         } else if (sp.shape === "bookV") {
-          ctx.strokeStyle = `rgba(25, 94, 74, ${alpha * 1.15})`;
+          ctx.strokeStyle = `rgba(29, 78, 216, ${alpha * 1.15})`;
           ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.moveTo(-sp.size, -sp.size * 0.4);
@@ -1035,7 +1035,7 @@ export default function AmbientCanvas({
         } else {
           ctx.fillStyle = sp.gold
             ? `rgba(244, 185, 117, ${alpha * 1.2})`
-            : `rgba(155, 226, 194, ${alpha * 1.5})`;
+            : `rgba(147, 197, 253, ${alpha * 1.5})`;
           ctx.beginPath();
           ctx.arc(0, 0, sp.size * 0.45, 0, Math.PI * 2);
           ctx.fill();
@@ -1094,7 +1094,7 @@ export default function AmbientCanvas({
 
         ctx.save();
         const trailGrad = ctx.createLinearGradient(px0, py0, cx, cy);
-        trailGrad.addColorStop(0, "rgba(155, 226, 194, 0)");
+        trailGrad.addColorStop(0, "rgba(147, 197, 253, 0)");
         trailGrad.addColorStop(1, "rgba(244, 185, 117, 0.85)");
         ctx.strokeStyle = trailGrad;
         ctx.lineWidth = 2.6;
@@ -1106,8 +1106,8 @@ export default function AmbientCanvas({
 
         const headGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 12);
         headGlow.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-        headGlow.addColorStop(0.4, "rgba(155, 226, 194, 0.65)");
-        headGlow.addColorStop(1, "rgba(25, 94, 74, 0)");
+        headGlow.addColorStop(0.4, "rgba(147, 197, 253, 0.65)");
+        headGlow.addColorStop(1, "rgba(29, 78, 216, 0)");
         ctx.fillStyle = headGlow;
         ctx.beginPath();
         ctx.arc(cx, cy, 12, 0, Math.PI * 2);
@@ -1127,7 +1127,7 @@ export default function AmbientCanvas({
         ctx.translate(heroCrest.x, heroCrest.y);
         ctx.rotate(time * 0.00016);
         ctx.setLineDash([5, 9]);
-        ctx.strokeStyle = "rgba(17, 49, 39, 0.14)";
+        ctx.strokeStyle = "rgba(11, 29, 58, 0.14)";
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.arc(0, 0, heroCrest.r * 1.18, 0, Math.PI * 2);
@@ -1140,7 +1140,7 @@ export default function AmbientCanvas({
         ctx.fill();
 
         ctx.rotate(-time * 0.0003);
-        ctx.fillStyle = "rgba(155, 226, 194, 0.85)";
+        ctx.fillStyle = "rgba(147, 197, 253, 0.85)";
         ctx.beginPath();
         ctx.arc(0, -heroCrest.r * 1.18, 3.5, 0, Math.PI * 2);
         ctx.fill();
@@ -1149,9 +1149,9 @@ export default function AmbientCanvas({
 
       if (pointer.active) {
         const spot = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 260);
-        spot.addColorStop(0, "rgba(155, 226, 194, 0.2)");
+        spot.addColorStop(0, "rgba(147, 197, 253, 0.2)");
         spot.addColorStop(0.5, "rgba(255, 255, 255, 0.15)");
-        spot.addColorStop(1, "rgba(25, 94, 74, 0)");
+        spot.addColorStop(1, "rgba(29, 78, 216, 0)");
         ctx.fillStyle = spot;
         ctx.fillRect(0, 0, width, height);
       }
@@ -1214,8 +1214,8 @@ export default function AmbientCanvas({
         const grad = ctx.createLinearGradient(xTop - w, 0, xTop + skew + w, height);
         if (b.hue === "coral") {
           grad.addColorStop(0, "rgba(255, 255, 255, 0)");
-          grad.addColorStop(0.45, `rgba(25, 138, 99, ${b.alpha})`);
-          grad.addColorStop(0.65, `rgba(155, 226, 194, ${b.alpha * 0.85})`);
+          grad.addColorStop(0.45, `rgba(37, 99, 235, ${b.alpha})`);
+          grad.addColorStop(0.65, `rgba(147, 197, 253, ${b.alpha * 0.85})`);
           grad.addColorStop(1, "rgba(255, 255, 255, 0)");
         } else if (b.hue === "amber") {
           grad.addColorStop(0, "rgba(255, 255, 255, 0)");
@@ -1223,7 +1223,7 @@ export default function AmbientCanvas({
           grad.addColorStop(1, "rgba(255, 255, 255, 0)");
         } else if (b.hue === "lavender") {
           grad.addColorStop(0, "rgba(255, 255, 255, 0)");
-          grad.addColorStop(0.5, `rgba(155, 226, 194, ${b.alpha * 1.1})`);
+          grad.addColorStop(0.5, `rgba(147, 197, 253, ${b.alpha * 1.1})`);
           grad.addColorStop(1, "rgba(255, 255, 255, 0)");
         } else {
           grad.addColorStop(0, "rgba(255, 255, 255, 0)");
@@ -1246,7 +1246,7 @@ export default function AmbientCanvas({
         const ry = height * (0.32 + (r % 2) * 0.34) + Math.cos(time * 0.00055 + r) * 32 - parallaxY * 0.35;
         const radius = 130 + Math.sin(time * 0.001 + r * 1.9) * 38;
 
-        ctx.strokeStyle = r >= 3 ? "rgba(155, 226, 194, 0.25)" : "rgba(255, 255, 255, 0.52)";
+        ctx.strokeStyle = r >= 3 ? "rgba(147, 197, 253, 0.25)" : "rgba(255, 255, 255, 0.52)";
         ctx.lineWidth = 16;
         ctx.beginPath();
         ctx.arc(rx, ry, radius, 0, Math.PI * 2);
@@ -1273,7 +1273,7 @@ export default function AmbientCanvas({
 
         const twinkle = 0.45 + Math.sin(time * 0.003 + m.phase) * 0.45;
         ctx.fillStyle = m.warm
-          ? `rgba(25, 132, 96, ${twinkle * 0.55})`
+          ? `rgba(37, 99, 235, ${twinkle * 0.55})`
           : `rgba(255, 255, 255, ${twinkle * 0.95})`;
         ctx.beginPath();
         ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
@@ -1309,8 +1309,8 @@ export default function AmbientCanvas({
         ctx.rotate(time * rc.speed + idx);
         ctx.setLineDash(rc.dash);
         ctx.strokeStyle = rc.coral
-          ? `rgba(17, 49, 39, ${rc.alpha * 1.25})`
-          : `rgba(62, 96, 82, ${rc.alpha})`;
+          ? `rgba(11, 29, 58, ${rc.alpha * 1.25})`
+          : `rgba(54, 82, 138, ${rc.alpha})`;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(0, 0, rc.r, 0, Math.PI * 2);
@@ -1320,7 +1320,7 @@ export default function AmbientCanvas({
         const ox = Math.cos(nodeAngle) * rc.r;
         const oy = Math.sin(nodeAngle) * rc.r;
         ctx.setLineDash([]);
-        ctx.fillStyle = rc.coral ? "#195e4a" : "#f4b975";
+        ctx.fillStyle = rc.coral ? "#1D4ED8" : "#f4b975";
         ctx.beginPath();
         ctx.arc(ox, oy, 3, 0, Math.PI * 2);
         ctx.fill();
@@ -1351,8 +1351,8 @@ export default function AmbientCanvas({
             const alpha = (1 - dist / maxDist) * 0.25;
             ctx.strokeStyle =
               a.verified && b.verified
-                ? `rgba(25, 94, 74, ${alpha * 1.45})`
-                : `rgba(74, 110, 96, ${alpha})`;
+                ? `rgba(29, 78, 216, ${alpha * 1.45})`
+                : `rgba(66, 95, 152, ${alpha})`;
             ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
@@ -1375,7 +1375,7 @@ export default function AmbientCanvas({
         const cdist = Math.hypot(a.x - pointer.x, a.y - pointer.y);
         if (cdist < cursorDist) {
           const cAlpha = (1 - cdist / cursorDist) * 0.42;
-          ctx.strokeStyle = `rgba(25, 94, 74, ${cAlpha})`;
+          ctx.strokeStyle = `rgba(29, 78, 216, ${cAlpha})`;
           ctx.lineWidth = 1.15;
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
@@ -1395,8 +1395,8 @@ export default function AmbientCanvas({
         const py = p.ay + (p.by - p.ay) * p.t;
 
         const glow = ctx.createRadialGradient(px, py, 0, px, py, 10);
-        glow.addColorStop(0, "rgba(155, 226, 194, 0.95)");
-        glow.addColorStop(1, "rgba(25, 94, 74, 0)");
+        glow.addColorStop(0, "rgba(147, 197, 253, 0.95)");
+        glow.addColorStop(1, "rgba(29, 78, 216, 0)");
         ctx.fillStyle = glow;
         ctx.beginPath();
         ctx.arc(px, py, 10, 0, Math.PI * 2);
@@ -1407,7 +1407,7 @@ export default function AmbientCanvas({
         const n = nodes[i];
         if (n.verified) {
           const haloR = n.r * (2.4 + Math.sin(time * 0.003 + n.phase) * 0.6);
-          ctx.fillStyle = "rgba(155, 226, 194, 0.34)";
+          ctx.fillStyle = "rgba(147, 197, 253, 0.34)";
           ctx.beginPath();
           ctx.arc(n.x, n.y, haloR, 0, Math.PI * 2);
           ctx.fill();
@@ -1415,7 +1415,7 @@ export default function AmbientCanvas({
 
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-        ctx.fillStyle = n.verified ? "rgba(17, 49, 39, 0.85)" : "rgba(74, 110, 96, 0.5)";
+        ctx.fillStyle = n.verified ? "rgba(11, 29, 58, 0.85)" : "rgba(66, 95, 152, 0.5)";
         ctx.fill();
       }
 
@@ -1431,9 +1431,9 @@ export default function AmbientCanvas({
       const aura1R = Math.max(width, height) * (0.46 + Math.sin(time * 0.0009) * 0.05);
 
       const g1 = ctx.createRadialGradient(aura1X, aura1Y, 10, aura1X, aura1Y, aura1R);
-      g1.addColorStop(0, "rgba(25, 132, 96, 0.28)");
-      g1.addColorStop(0.55, "rgba(155, 226, 194, 0.22)");
-      g1.addColorStop(1, "rgba(193, 211, 201, 0)");
+      g1.addColorStop(0, "rgba(37, 99, 235, 0.28)");
+      g1.addColorStop(0.55, "rgba(147, 197, 253, 0.22)");
+      g1.addColorStop(1, "rgba(182, 199, 223, 0)");
       ctx.fillStyle = g1;
       ctx.fillRect(0, 0, width, height);
 
@@ -1465,21 +1465,21 @@ export default function AmbientCanvas({
         ctx.lineCap = "round";
         ctx.lineWidth = ribbon.thickness;
         ctx.strokeStyle = ribbon.warm
-          ? "rgba(155, 226, 194, 0.2)"
+          ? "rgba(147, 197, 253, 0.2)"
           : "rgba(255, 255, 255, 0.42)";
         ctx.stroke();
 
         ctx.lineWidth = 1.2;
         ctx.strokeStyle = ribbon.warm
-          ? "rgba(25, 94, 74, 0.22)"
+          ? "rgba(29, 78, 216, 0.22)"
           : "rgba(255, 255, 255, 0.65)";
         ctx.stroke();
       }
 
       const cursorSpot = ctx.createRadialGradient(pointer.x, pointer.y, 10, pointer.x, pointer.y, 320);
-      cursorSpot.addColorStop(0, "rgba(155, 226, 194, 0.28)");
-      cursorSpot.addColorStop(0.5, "rgba(25, 132, 96, 0.1)");
-      cursorSpot.addColorStop(1, "rgba(25, 94, 74, 0)");
+      cursorSpot.addColorStop(0, "rgba(147, 197, 253, 0.28)");
+      cursorSpot.addColorStop(0.5, "rgba(37, 99, 235, 0.1)");
+      cursorSpot.addColorStop(1, "rgba(29, 78, 216, 0)");
       ctx.fillStyle = cursorSpot;
       ctx.fillRect(0, 0, width, height);
 

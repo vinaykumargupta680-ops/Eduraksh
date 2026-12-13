@@ -74,7 +74,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
   };
 
   const inputClass =
-    "mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 backdrop-blur-xs transition focus:border-[#13352b] focus:bg-white/90 focus:ring-2 focus:ring-[#13352b]/15 focus:outline-none";
+    "mt-1.5 w-full rounded-2xl border border-blue-950/10 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 backdrop-blur-xs transition focus:border-[#0F254A] focus:bg-white/90 focus:ring-2 focus:ring-[#0F254A]/15 focus:outline-none";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -85,26 +85,26 @@ export default function StudentProfileSection({ student, onUpdated }) {
             <img
               src={form.photoUrl}
               alt={form.name}
-              className="h-16 w-16 rounded-full border-2 border-[#9be2c2] object-cover shadow-xs"
+              className="h-16 w-16 rounded-full border-2 border-[#93C5FD] object-cover shadow-xs"
             />
           ) : (
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#e3f3eb] text-[#113127]">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E4EEFC] text-[#0F254A]">
               <User className="h-7 w-7" />
             </div>
           )}
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-extrabold tracking-tight text-[#113127]">
+              <h2 className="text-xl font-extrabold tracking-tight text-[#0F254A]">
                 {form.name || "Student Profile"}
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#e3f3eb] px-2.5 py-0.5 text-[11px] font-bold text-[#113127]">
-                <CheckCircle2 className="h-3 w-3 text-[#195e4a]" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#E4EEFC] px-2.5 py-0.5 text-[11px] font-bold text-[#0F254A]">
+                <CheckCircle2 className="h-3 w-3 text-[#1D4ED8]" />
                 {student?.apaarVerification?.status === "Verified"
                   ? "APAAR Verified"
                   : student?.status || "Active"}
               </span>
             </div>
-            <p className="mt-0.5 text-xs font-medium text-[#5a7368]">
+            <p className="mt-0.5 text-xs font-medium text-[#556B8D]">
               {[form.course, form.branch, form.enrollmentNo]
                 .filter(Boolean)
                 .join(" · ") || "Manage your verified identity and contact details."}
@@ -113,8 +113,8 @@ export default function StudentProfileSection({ student, onUpdated }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#113127] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#194336]">
-            <Camera className="h-3.5 w-3.5 text-[#9be2c2]" />
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#0F254A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1E40AF]">
+            <Camera className="h-3.5 w-3.5 text-[#93C5FD]" />
             Upload Photo
             <input
               type="file"
@@ -127,7 +127,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
             <button
               type="button"
               onClick={() => setForm((p) => ({ ...p, photoUrl: "" }))}
-              className="rounded-full border border-[#113127]/12 bg-[#f4f7f5] px-3.5 py-2 text-xs font-semibold text-[#113127] hover:bg-[#e8efec]"
+              className="rounded-full border border-[#0F254A]/12 bg-[#F3F6FB] px-3.5 py-2 text-xs font-semibold text-[#0F254A] hover:bg-[#e8efec]"
             >
               Remove
             </button>
@@ -138,29 +138,29 @@ export default function StudentProfileSection({ student, onUpdated }) {
       {/* 3 Minimal White KPI Cards (Video 00:03) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="animate-bento-in stagger-1 v22-card rounded-3xl p-5">
-          <p className="text-xs font-semibold text-[#5a7368]">Admission Batch</p>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#113127]">
+          <p className="text-xs font-semibold text-[#556B8D]">Admission Batch</p>
+          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#0F254A]">
             {student?.admissionYear || "2024"}
           </p>
-          <p className="mt-1 text-[11px] font-medium text-[#6e877c]">
+          <p className="mt-1 text-[11px] font-medium text-[#556B8D]">
             {form.university || "Enrolled Cohort"}
           </p>
         </div>
         <div className="animate-bento-in stagger-2 v22-card rounded-3xl p-5">
-          <p className="text-xs font-semibold text-[#5a7368]">Semester Records</p>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#113127]">
+          <p className="text-xs font-semibold text-[#556B8D]">Semester Records</p>
+          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#0F254A]">
             {student?.records?.length ?? 0}
           </p>
-          <p className="mt-1 text-[11px] font-medium text-[#6e877c]">
+          <p className="mt-1 text-[11px] font-medium text-[#556B8D]">
             Verified transcripts synced
           </p>
         </div>
         <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5">
-          <p className="text-xs font-semibold text-[#5a7368]">Vault Documents</p>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#113127]">
+          <p className="text-xs font-semibold text-[#556B8D]">Vault Documents</p>
+          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#0F254A]">
             {student?.documents?.length ?? 0}
           </p>
-          <p className="mt-1 text-[11px] font-medium text-[#6e877c]">
+          <p className="mt-1 text-[11px] font-medium text-[#556B8D]">
             Stored in Academic Vault
           </p>
         </div>
@@ -278,7 +278,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
                 value={form.course}
                 onChange={handleChange}
                 placeholder="B.Tech"
-                className="rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#13352b] focus:bg-white focus:outline-none"
+                className="rounded-2xl border border-blue-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#0F254A] focus:bg-white focus:outline-none"
               />
               <input
                 type="text"
@@ -286,7 +286,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
                 value={form.branch}
                 onChange={handleChange}
                 placeholder="Branch"
-                className="rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#13352b] focus:bg-white focus:outline-none sm:col-span-2"
+                className="rounded-2xl border border-blue-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#0F254A] focus:bg-white focus:outline-none sm:col-span-2"
               />
             </div>
           </div>
@@ -305,8 +305,8 @@ export default function StudentProfileSection({ student, onUpdated }) {
         </div>
 
         {/* APAAR ID Field */}
-        <div className="rounded-2xl border border-[#c7e2d3]/80 bg-[#e7f4ed]/60 p-4 backdrop-blur-xs">
-          <label className="block text-xs font-semibold uppercase tracking-wide text-[#13352b]">
+        <div className="rounded-2xl border border-[#C7D8F4]/80 bg-[#E8F0FC]/60 p-4 backdrop-blur-xs">
+          <label className="block text-xs font-semibold uppercase tracking-wide text-[#0F254A]">
             APAAR ID (12 Digits)
           </label>
           <input
@@ -320,7 +320,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
             className={`mt-1.5 w-full max-w-sm rounded-2xl border bg-white px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:ring-2 focus:outline-none ${
               apaarError
                 ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
-                : "border-emerald-950/15 focus:border-[#13352b] focus:ring-[#13352b]/15"
+                : "border-blue-950/15 focus:border-[#0F254A] focus:ring-[#0F254A]/15"
             }`}
           />
           {apaarError && (
@@ -334,7 +334,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
           <button
             type="submit"
             disabled={saving || Boolean(apaarError)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#13352b] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-[#1a473a] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-[#0F254A] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Save className="h-4 w-4" />
             {saving ? "Saving..." : "Update Profile"}

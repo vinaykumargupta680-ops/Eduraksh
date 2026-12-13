@@ -5,7 +5,7 @@ import { apaarApi } from "../../api/client";
 import { formatDateTime } from "../../utils/apaar";
 
 const categoryStyles = {
-  APAAR: "bg-[#e7f4ed] text-[#13352b] border-[#c7e2d3]",
+  APAAR: "bg-[#E8F0FC] text-[#0F254A] border-[#C7D8F4]",
   Document: "bg-amber-50 text-amber-800 border-amber-200",
   College: "bg-slate-100 text-slate-700 border-slate-200",
 };
@@ -48,11 +48,11 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
     <div className="space-y-4">
       <div className="animate-bento-in v22-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0F254A] text-[#93C5FD]">
             <Bell className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-[#0d261f]">
+            <h2 className="text-base font-extrabold text-[#0B1D3A]">
               Notifications ({unreadCount} unread)
             </h2>
             <p className="text-xs text-slate-500">
@@ -62,12 +62,12 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-full bg-[#eef5f1] p-1 text-xs font-semibold">
+          <div className="inline-flex rounded-full bg-[#EEF3FB] p-1 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setFilter("all")}
               className={`rounded-full px-3.5 py-1 transition ${
-                filter === "all" ? "bg-[#13352b] text-white" : "text-slate-600"
+                filter === "all" ? "bg-[#0F254A] text-white" : "text-slate-600"
               }`}
             >
               All ({notifications.length})
@@ -76,7 +76,7 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
               type="button"
               onClick={() => setFilter("unread")}
               className={`rounded-full px-3.5 py-1 transition ${
-                filter === "unread" ? "bg-[#13352b] text-white" : "text-slate-600"
+                filter === "unread" ? "bg-[#0F254A] text-white" : "text-slate-600"
               }`}
             >
               Unread ({unreadCount})
@@ -88,7 +88,7 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
               type="button"
               disabled={busy}
               onClick={handleMarkAllRead}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-950/10 bg-[#f3f8f5] px-3.5 py-1.5 text-xs font-semibold text-[#13352b] transition hover:bg-[#e4f1e9] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-blue-950/10 bg-[#F3F6FB] px-3.5 py-1.5 text-xs font-semibold text-[#0F254A] transition hover:bg-[#e4f1e9] disabled:opacity-50"
             >
               <CheckCheck className="h-3.5 w-3.5" />
               Mark All Read
@@ -98,7 +98,7 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-emerald-950/15 bg-white/60 p-10 text-center text-sm text-slate-500 backdrop-blur-md">
+        <div className="rounded-3xl border border-dashed border-blue-950/15 bg-white/60 p-10 text-center text-sm text-slate-500 backdrop-blur-md">
           {filter === "unread" ? "You have no unread notifications." : "No notifications yet."}
         </div>
       ) : (
@@ -138,7 +138,7 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
                 <button
                   type="button"
                   onClick={() => handleMarkRead(item.id)}
-                  className="shrink-0 self-start rounded-full bg-[#13352b] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1a473a] sm:self-center"
+                  className="shrink-0 self-start rounded-full bg-[#0F254A] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF] sm:self-center"
                 >
                   Mark Read
                 </button>

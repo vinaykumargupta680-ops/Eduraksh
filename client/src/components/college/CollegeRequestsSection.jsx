@@ -8,7 +8,7 @@ import { useAuth } from "../../context/useAuth";
 import { formatDateTime, maskApaarId } from "../../utils/apaar";
 
 const reqBadge = {
-  Approved: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+  Approved: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
   Pending: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
   Rejected: "bg-red-50 text-red-700 ring-1 ring-red-200",
 };
@@ -75,7 +75,7 @@ export default function CollegeRequestsSection({
       render: (row) => (
         <div>
           <p className="font-semibold text-slate-900">{row.studentName}</p>
-          <p className="font-mono text-[11px] text-[#195e4a]">
+          <p className="font-mono text-[11px] text-[#1D4ED8]">
             {maskApaarId(row.apaarId)} · {row.course}
           </p>
         </div>
@@ -120,7 +120,7 @@ export default function CollegeRequestsSection({
         <button
           type="button"
           onClick={() => handleGenerateQr(row.studentId)}
-          className="inline-flex items-center gap-1 rounded-full bg-[#e1f2e9] px-3 py-1.5 text-xs font-bold text-[#13352b] hover:bg-[#cde6d8]"
+          className="inline-flex items-center gap-1 rounded-full bg-[#E2ECFB] px-3 py-1.5 text-xs font-bold text-[#0F254A] hover:bg-[#cde6d8]"
         >
           <QrCode className="h-3.5 w-3.5" />
           Issue QR
@@ -133,11 +133,11 @@ export default function CollegeRequestsSection({
     <div className="space-y-4">
       <div className="animate-bento-in v22-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-5">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
             <ClipboardCheck className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="text-base font-extrabold text-[#0d261f]">
+            <h2 className="text-base font-extrabold text-[#0B1D3A]">
               Student Verification &amp; Consent Requests
             </h2>
             <p className="text-xs font-medium text-slate-600">
@@ -152,7 +152,7 @@ export default function CollegeRequestsSection({
             setForm((f) => ({ ...f, studentId: students[0]?.id || f.studentId }));
             setModalOpen(true);
           }}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-4.5 py-2 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1a473a]"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-4.5 py-2 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1E40AF]"
         >
           <Plus className="h-3.5 w-3.5" />
           Send Verification Request
@@ -180,13 +180,13 @@ export default function CollegeRequestsSection({
       >
         <form onSubmit={handleCreateRequest} className="space-y-3.5">
           <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Student
             </label>
             <select
               value={form.studentId || students[0]?.id || ""}
               onChange={(e) => setForm((f) => ({ ...f, studentId: e.target.value }))}
-              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25]"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A]"
             >
               {students.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -197,7 +197,7 @@ export default function CollegeRequestsSection({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Requester Label
             </label>
             <input
@@ -208,12 +208,12 @@ export default function CollegeRequestsSection({
                 setForm((f) => ({ ...f, requesterName: e.target.value }))
               }
               placeholder="Campus Placement & Training Cell"
-              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Verification Purpose
             </label>
             <textarea
@@ -222,22 +222,22 @@ export default function CollegeRequestsSection({
               value={form.purpose}
               onChange={(e) => setForm((f) => ({ ...f, purpose: e.target.value }))}
               placeholder="Confirm final semester credits and masked APAAR ID for campus placement..."
-              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-emerald-950/10 pt-3">
+          <div className="flex justify-end gap-2 border-t border-blue-950/10 pt-3">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-full border border-emerald-950/15 bg-[#f3f8f5] px-4 py-2 text-xs font-bold text-[#112e25]"
+              className="rounded-full border border-blue-950/15 bg-[#F3F6FB] px-4 py-2 text-xs font-bold text-[#0B1D3A]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-extrabold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-60"
+              className="rounded-full bg-[#0F254A] px-5 py-2 text-xs font-extrabold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-60"
             >
               {saving ? "Sending..." : "Send Request"}
             </button>

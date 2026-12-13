@@ -34,7 +34,7 @@ const formatBytes = (bytes) => {
 };
 
 const statusBadge = {
-  Verified: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+  Verified: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
   "Pending Review": "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
   "Correction Needed": "bg-red-50 text-red-700 ring-1 ring-red-200",
 };
@@ -159,11 +159,11 @@ export default function StudentDocumentVault({ student, onUpdated }) {
         className="animate-bento-in v22-card rounded-3xl p-6"
       >
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0F254A] text-[#93C5FD]">
             <Upload className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-[#0d261f]">
+            <h2 className="text-base font-extrabold text-[#0B1D3A]">
               Upload Supporting Document
             </h2>
             <p className="text-xs text-slate-500">
@@ -180,7 +180,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
             <select
               value={docType}
               onChange={(e) => setDocType(e.target.value)}
-              className="mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-white/55 px-3 py-2.5 text-sm text-slate-900 backdrop-blur-xs focus:border-[#13352b] focus:bg-white/90 focus:outline-none"
+              className="mt-1.5 w-full rounded-2xl border border-blue-950/10 bg-white/55 px-3 py-2.5 text-sm text-slate-900 backdrop-blur-xs focus:border-[#0F254A] focus:bg-white/90 focus:outline-none"
             >
               {DOC_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -199,7 +199,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Updated Student ID Scan"
-              className="mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 backdrop-blur-xs focus:border-[#13352b] focus:bg-white/90 focus:outline-none"
+              className="mt-1.5 w-full rounded-2xl border border-blue-950/10 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 backdrop-blur-xs focus:border-[#0F254A] focus:bg-white/90 focus:outline-none"
             />
           </div>
 
@@ -211,7 +211,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
               onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-              className="mt-1.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-[#e7f4ed] file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-[#13352b] hover:file:bg-[#d5ebde]"
+              className="mt-1.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-[#E8F0FC] file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-[#0F254A] hover:file:bg-[#D6E4FA]"
             />
           </div>
         </div>
@@ -225,7 +225,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
           <button
             type="submit"
             disabled={uploading || !selectedFile}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-[#1a473a] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Upload className="h-3.5 w-3.5" />
             {uploading ? "Uploading..." : "Upload Document"}
@@ -234,8 +234,8 @@ export default function StudentDocumentVault({ student, onUpdated }) {
       </form>
 
       {/* College Lock Rule Note */}
-      <div className="animate-bento-in stagger-1 flex items-start gap-2.5 rounded-2xl border border-[#c7e2d3]/80 bg-[#e7f4ed]/70 px-4 py-3 text-xs text-[#112e25] backdrop-blur-md">
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
+      <div className="animate-bento-in stagger-1 flex items-start gap-2.5 rounded-2xl border border-[#C7D8F4]/80 bg-[#E8F0FC]/70 px-4 py-3 text-xs text-[#0B1D3A] backdrop-blur-md">
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#0F254A]" />
         <span>
           <strong>College Rule:</strong> Official college-verified documents are locked and cannot be deleted or overwritten directly. Pending or correction-needed documents can be replaced or deleted anytime.
         </span>
@@ -246,7 +246,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
         {documents.map((doc, idx) => {
           const locked = doc.lockedByCollege || doc.status === "Verified";
           const staggers = ["stagger-1", "stagger-2", "stagger-3", "stagger-4"];
-          const banners = ["bg-[#e5f3ec]", "bg-[#eef5f1]", "bg-[#e9f2ee]", "bg-[#f3efe4]"];
+          const banners = ["bg-[#E4EEFC]", "bg-[#EEF3FB]", "bg-[#E9F1FC]", "bg-[#f3efe4]"];
           return (
             <div
               key={doc.id}
@@ -256,7 +256,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
                 <div
                   className={`relative flex h-24 items-center justify-center rounded-2xl ${banners[idx % banners.length]}`}
                 >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#113127] shadow-xs">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#0F254A] shadow-xs">
                     <FileText className="h-6 w-6" />
                   </div>
                   <span
@@ -269,8 +269,8 @@ export default function StudentDocumentVault({ student, onUpdated }) {
                 </div>
 
                 <div className="mt-3.5">
-                  <h3 className="text-sm font-extrabold text-[#113127]">{doc.title}</h3>
-                  <p className="mt-0.5 text-xs font-medium text-[#5a7368]">
+                  <h3 className="text-sm font-extrabold text-[#0F254A]">{doc.title}</h3>
+                  <p className="mt-0.5 text-xs font-medium text-[#556B8D]">
                     {doc.type} · {doc.sizeLabel} · {formatDate(doc.uploadedAt)}
                   </p>
                 </div>
@@ -318,7 +318,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
                   </span>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#e7f4ed] px-3 py-1.5 text-xs font-semibold text-[#13352b] hover:bg-[#d5ebde]">
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#E8F0FC] px-3 py-1.5 text-xs font-semibold text-[#0F254A] hover:bg-[#D6E4FA]">
                       <RefreshCw className="h-3.5 w-3.5" />
                       Replace
                       <input
@@ -362,13 +362,13 @@ export default function StudentDocumentVault({ student, onUpdated }) {
             <img
               src={previewDoc.dataUrl}
               alt={previewDoc.title}
-              className="mx-auto max-h-80 rounded-2xl border border-[#bee0cd] object-contain"
+              className="mx-auto max-h-80 rounded-2xl border border-[#BFDBFE] object-contain"
             />
           ) : previewDoc.dataUrl && previewDoc.mimeType === "application/pdf" ? (
             <iframe
               src={previewDoc.dataUrl}
               title={previewDoc.title}
-              className="h-80 w-full rounded-2xl border border-[#bee0cd]"
+              className="h-80 w-full rounded-2xl border border-[#BFDBFE]"
             />
           ) : (
             <div className="v22-subcard rounded-2xl p-5 font-mono text-xs whitespace-pre-wrap text-slate-700">

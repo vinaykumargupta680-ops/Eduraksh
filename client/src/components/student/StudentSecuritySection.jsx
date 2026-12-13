@@ -82,7 +82,7 @@ export default function StudentSecuritySection({
       header: "Status",
       key: "status",
       render: (row) => (
-        <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+        <span className="inline-flex rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-200">
           {row.status}
         </span>
       ),
@@ -90,7 +90,7 @@ export default function StudentSecuritySection({
   ];
 
   const inputClass =
-    "mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 backdrop-blur-xs transition focus:border-[#13352b] focus:bg-white/90 focus:outline-none";
+    "mt-1.5 w-full rounded-2xl border border-blue-950/10 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 backdrop-blur-xs transition focus:border-[#0F254A] focus:bg-white/90 focus:outline-none";
 
   return (
     <div className="space-y-4">
@@ -101,10 +101,10 @@ export default function StudentSecuritySection({
           className="animate-bento-in stagger-1 v22-card space-y-4 rounded-3xl p-6 lg:col-span-6"
         >
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#0F254A] text-[#93C5FD]">
               <KeyRound className="h-4 w-4" />
             </div>
-            <h2 className="text-base font-extrabold text-[#0d261f]">Change Password</h2>
+            <h2 className="text-base font-extrabold text-[#0B1D3A]">Change Password</h2>
           </div>
 
           <div>
@@ -164,7 +164,7 @@ export default function StudentSecuritySection({
             <button
               type="submit"
               disabled={savingPassword}
-              className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#1a473a] disabled:opacity-60"
+              className="rounded-full bg-[#0F254A] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#1E40AF] disabled:opacity-60"
             >
               {savingPassword ? "Updating..." : "Update Password"}
             </button>
@@ -174,10 +174,10 @@ export default function StudentSecuritySection({
         {/* Privacy & Two-Factor Controls */}
         <div className="animate-bento-in stagger-2 v22-card space-y-4 rounded-3xl p-6 lg:col-span-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#e1f2e9] text-[#13352b]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#E2ECFB] text-[#0F254A]">
               <Shield className="h-4 w-4" />
             </div>
-            <h2 className="text-base font-extrabold text-[#0d261f]">
+            <h2 className="text-base font-extrabold text-[#0B1D3A]">
               Privacy &amp; Authentication Controls
             </h2>
           </div>
@@ -200,7 +200,7 @@ export default function StudentSecuritySection({
               onClick={handleToggle2fa}
               className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
                 twoFactorEnabled
-                  ? "bg-[#13352b] text-[#9ce5c4]"
+                  ? "bg-[#0F254A] text-[#93C5FD]"
                   : "bg-slate-200 text-slate-700 hover:bg-slate-300"
               }`}
             >
@@ -211,7 +211,7 @@ export default function StudentSecuritySection({
           {/* Global Data Sharing Toggle */}
           <div className="v22-subcard flex items-center justify-between gap-4 rounded-2xl p-4">
             <div className="flex items-start gap-2.5">
-              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#0F254A]" />
               <div>
                 <p className="text-sm font-bold text-slate-900">
                   Public QR Verification Consent
@@ -229,7 +229,7 @@ export default function StudentSecuritySection({
               onClick={onToggleConsent}
               className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
                 student.consentGiven
-                  ? "bg-[#13352b] text-[#9ce5c4]"
+                  ? "bg-[#0F254A] text-[#93C5FD]"
                   : "bg-slate-200 text-slate-700 hover:bg-slate-300"
               }`}
             >
