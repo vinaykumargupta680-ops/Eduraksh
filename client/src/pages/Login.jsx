@@ -41,12 +41,7 @@ const ROLE_PILLS = [
   },
 ];
 
-const BACKGROUND_MODES = [
-  { id: "spheres", label: "Luminous Glass Orbs", actionLabel: "INTERACT WITH AMBIENT SPHERES" },
-  { id: "caustics", label: "Prismatic Light Caustics", actionLabel: "RIPPLE PRISMATIC LIGHT" },
-  { id: "nodes", label: "Consent Constellation", actionLabel: "TRIGGER CONSENT HANDSHAKE" },
-  { id: "aurora", label: "Liquid Silk & Aura", actionLabel: "PULSE LIQUID SILK AURA" },
-];
+const BACKGROUND_MODES = ["spheres", "caustics", "nodes", "aurora"];
 
 /**
  * Editorial Frosted Glass & Interactive Optical Canvas Login page for Eduraksh:
@@ -70,17 +65,12 @@ export default function Login() {
   const [glintPos, setGlintPos] = useState({ x: "50%", y: "20%", visible: false });
   const [pulseTrigger, setPulseTrigger] = useState(null);
   const [cardBanner, setCardBanner] = useState("");
-  const [modeToast, setModeToast] = useState("");
 
   const cardRef = useRef(null);
-  const triggerBtnRef = useRef(null);
-  const modeToastTimerRef = useRef(null);
   const { login, register, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
   const currentRole = ROLE_PILLS[activeRoleIndex] || ROLE_PILLS[0];
-  const currentBgMeta =
-    BACKGROUND_MODES.find((m) => m.id === bgMode) || BACKGROUND_MODES[0];
   const activeDemoCred =
     demoCredentialsList.find((c) => c.role === currentRole.authRole) ||
     demoCredentialsList[0];
@@ -90,10 +80,6 @@ export default function Login() {
       navigate(homeByRole[user.role] || "/institute/dashboard", { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
-
-  useEffect(() => {
-    return () => clearTimeout(modeToastTimerRef.current);
-  }, []);
 
   const firePulse = (x, y, strength = 1, burstNodes = false) => {
     setPulseTrigger({
@@ -133,25 +119,10 @@ export default function Login() {
     ) {
       return;
     }
-    const currentIndex = BACKGROUND_MODES.findIndex((m) => m.id === bgMode);
+    const currentIndex = BACKGROUND_MODES.indexOf(bgMode);
     const nextMode = BACKGROUND_MODES[(currentIndex + 1) % BACKGROUND_MODES.length];
-    setBgMode(nextMode.id);
+    setBgMode(nextMode);
     firePulse(e.clientX, e.clientY, 1.35, true);
-
-    setModeToast(nextMode.label);
-    clearTimeout(modeToastTimerRef.current);
-    modeToastTimerRef.current = setTimeout(() => {
-      setModeToast("");
-    }, 1700);
-  };
-
-  const handleHeroInteract = () => {
-    if (triggerBtnRef.current) {
-      const rect = triggerBtnRef.current.getBoundingClientRect();
-      firePulse(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5, 1.25, true);
-    } else {
-      firePulse(window.innerWidth * 0.3, window.innerHeight * 0.65, 1.25, true);
-    }
   };
 
   const handleCardPointerMove = (e) => {
@@ -304,20 +275,10 @@ export default function Login() {
               the surface.
             </h1>
 
-            <p className="mb-8 max-w-[405px] text-[14.5px] leading-[1.6] font-normal text-[#4E5562] select-none sm:text-[15.5px]">
+            <p className="max-w-[405px] text-[14.5px] leading-[1.6] font-normal text-[#4E5562] select-none sm:text-[15.5px]">
               Eduraksh identity, reimagined through clarity. Verified APAAR credentials
               built from consented records and transparent light.
             </p>
-
-            <button
-              ref={triggerBtnRef}
-              type="button"
-              onClick={handleHeroInteract}
-              className="login-glass-pill group pointer-events-auto inline-flex items-center gap-3 rounded-full px-5 py-3 text-[10.5px] font-bold tracking-[0.16em] text-[#1D2026] uppercase transition-all duration-300 hover:bg-white hover:shadow-lg active:scale-95"
-            >
-              <span className="h-2 w-2 rounded-full bg-[#16181D] transition-colors duration-300 group-hover:bg-[#FF6B4A]" />
-              <span>{currentBgMeta.actionLabel}</span>
-            </button>
           </section>
 
           {/* Right Frosted Glass Login Card Column */}
@@ -596,19 +557,6 @@ export default function Login() {
           </section>
         </div>
       </main>
-
-      {/* Transient Brief Optical Mode Indicator on Double-Click (Hidden at Rest) */}
-      <div
-        aria-live="polite"
-        className={`pointer-events-none fixed bottom-6 left-1/2 z-20 -translate-x-1/2 transition-all duration-300 ${
-          modeToast ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
-        }`}
-      >
-        <div className="login-glass-pill flex items-center gap-2 rounded-full px-4 py-1.5 text-[11px] font-semibold tracking-wide text-[#16181D] shadow-md">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#FF6B4A]" />
-          <span>{modeToast}</span>
-        </div>
-      </div>
 
       {/* Minimal Bottom Spacer */}
       <div className="h-4 sm:h-6" aria-hidden="true" />
