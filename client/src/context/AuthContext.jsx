@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apaarApi } from "../api/client";
 import { AuthContext } from "./useAuth";
 
-const readStoredUser = () => {
+const readSessionUser = () => {
   try {
-    const token = localStorage.getItem("token");
-    const rawUser = localStorage.getItem("user");
+    const token = sessionStorage.getItem("token");
+    const rawUser = sessionStorage.getItem("user");
     if (!token || !rawUser) return null;
     return JSON.parse(rawUser);
   } catch {
@@ -13,12 +13,34 @@ const readStoredUser = () => {
   }
 };
 
+const clearLegacyPersistentAuth = () => {
+  try {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+  } catch {
+    // Ignore storage access errors
+  }
+};
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(readStoredUser);
+  const [user, setUser] = useState(readSessionUser);
+
+  useEffect(() => {
+    clearLegacyPersistentAuth();
+
+    const syncSession = () => {
+      setUser(readSessionUser());
+    };
+    window.addEventListener("pageshow", syncSession);
+    return () => {
+      window.removeEventListener("pageshow", syncSession);
+    };
+  }, []);
 
   const persistSession = (data) => {
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(data.user));
+    clearLegacyPersistentAuth();
+    sessionStorage.setItem("token", data.token);
+    sessionStorage.setItem("user", JSON.stringify(data.user));
     setUser(data.user);
     return data.user;
   };
@@ -34,12 +56,13 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    clearLegacyPersistentAuth();
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("user");
     setUser(null);
   };
 
-  const isAuthenticated = Boolean(user && localStorage.getItem("token"));
+  const isAuthenticated = Boolean(user && sessionStorage.getItem("token"));
 
   return (
     <AuthContext.Provider value={{ user, isAuthenticated, login, register, logout }}>

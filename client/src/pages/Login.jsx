@@ -44,7 +44,6 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -385,16 +384,13 @@ export default function Login() {
               </div>
 
               <div className="flex items-center justify-between pt-0.5 text-xs">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-white/25 bg-transparent"
-                    style={{ accentColor: activeTheme.swatch }}
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: activeTheme.swatch }}
                   />
-                  Remember me
-                </label>
+                  Auto-logout when site closes
+                </span>
                 <button
                   type="button"
                   onClick={() =>
