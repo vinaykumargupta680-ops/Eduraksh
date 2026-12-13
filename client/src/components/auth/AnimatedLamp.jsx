@@ -43,15 +43,22 @@ function playPullClick(isTurningOn, soundEnabled) {
 export default function AnimatedLamp({
   isLit,
   onToggle,
+  onChangeColor,
   soundEnabled = true,
   theme = LAMP_THEMES[0],
 }) {
   const [pullCount, setPullCount] = useState(0);
 
-  const handlePull = () => {
+  const handlePull = (e) => {
+    e?.stopPropagation();
     setPullCount((c) => c + 1);
     playPullClick(!isLit, soundEnabled);
     onToggle();
+  };
+
+  const handleLampClick = () => {
+    playPullClick(true, soundEnabled);
+    onChangeColor?.();
   };
 
   return (
@@ -115,18 +122,21 @@ export default function AnimatedLamp({
 
         {/* Finial Top Knob */}
         <div
-          className="relative z-20 h-2.5 w-3.5 rounded-t-full transition-all duration-500"
+          onClick={handleLampClick}
+          className="relative z-20 h-2.5 w-3.5 cursor-pointer rounded-t-full transition-all duration-500"
           style={{
             backgroundColor: isLit ? theme.accentHex : theme.dimHex,
             boxShadow: isLit ? `0 0 12px ${theme.glowHex}` : "none",
           }}
         />
 
-        {/* Curved Dome Shade */}
-        <div
-          onClick={handlePull}
-          title="Click lamp or pull cord to toggle light"
-          className="relative z-20 h-[66px] w-[142px] cursor-pointer overflow-hidden rounded-t-[74px] rounded-b-xl border border-white/15 bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 shadow-2xl transition-transform hover:scale-[1.01] sm:h-[74px] sm:w-[156px]"
+        {/* Curved Dome Shade (Click to change lamp color) */}
+        <button
+          type="button"
+          onClick={handleLampClick}
+          aria-label={`Change lamp color (current: ${theme.label})`}
+          title="Click lamp to change color"
+          className="relative z-20 h-[66px] w-[142px] cursor-pointer overflow-hidden rounded-t-[74px] rounded-b-xl border border-white/15 bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 shadow-2xl transition-transform hover:scale-[1.02] active:scale-[0.98] focus:outline-none sm:h-[74px] sm:w-[156px]"
         >
           {/* Specular Dome Sheen */}
           <div className="absolute top-2.5 left-5 h-3 w-16 -rotate-12 rounded-full bg-white/15 blur-[2px]" />
@@ -140,7 +150,7 @@ export default function AnimatedLamp({
               backgroundColor: isLit ? theme.particleHex : "#475569",
             }}
           />
-        </div>
+        </button>
 
         {/* Glowing Bulb Underneath Shade */}
         <div
@@ -175,8 +185,11 @@ export default function AnimatedLamp({
           />
         </button>
 
-        {/* Brass Collar + Slender Lamp Stand Pole */}
-        <div className="relative z-10 flex flex-col items-center">
+        {/* Brass Collar + Slender Lamp Stand Pole (Click to change lamp color) */}
+        <div
+          onClick={handleLampClick}
+          className="relative z-10 flex cursor-pointer flex-col items-center"
+        >
           <div
             className="h-2.5 w-4 rounded-sm transition-colors duration-500"
             style={{ backgroundColor: theme.dimHex }}
@@ -190,19 +203,18 @@ export default function AnimatedLamp({
 
         {/* Lamp Base */}
         <div
-          className="relative z-10 h-3.5 w-24 rounded-full border-b-2 bg-gradient-to-b from-slate-700 to-slate-950 shadow-xl transition-colors duration-500"
+          onClick={handleLampClick}
+          className="relative z-10 h-3.5 w-24 cursor-pointer rounded-full border-b-2 bg-gradient-to-b from-slate-700 to-slate-950 shadow-xl transition-colors duration-500"
           style={{ borderBottomColor: theme.accentHex }}
         />
       </div>
 
       {/* Subtle Interactive Hint */}
-      <button
-        type="button"
-        onClick={handlePull}
-        className="relative z-20 mt-4 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium text-slate-200/85 backdrop-blur transition hover:border-white/25 hover:bg-white/10"
-      >
-        {isLit ? `Pull cord to dim (${theme.label})` : "Pull cord to turn lamp ON"}
-      </button>
+      <p className="relative z-20 mt-4 rounded-full border border-white/10 bg-white/5 px-3.5 py-1 text-[11px] font-medium text-slate-300/85 backdrop-blur">
+        {isLit
+          ? `Click lamp for next color (${theme.label}) · Pull cord to dim`
+          : "Click lamp or pull cord to turn ON"}
+      </p>
     </div>
   );
 }

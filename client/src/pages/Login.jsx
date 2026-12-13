@@ -12,8 +12,6 @@ import {
   Volume2,
   VolumeX,
   Sparkles,
-  Palette,
-  RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import AnimatedLamp from "../components/auth/AnimatedLamp";
@@ -31,15 +29,14 @@ const ROOM_STARS = [
 ];
 
 /**
- * Animated Lamp Login page with multi-color lamp switcher, Auto-Cycle mode,
- * Sign In / Create Account tabs, sound toggle, and 1-click APAAR demo access.
+ * Animated Lamp Login page with click-to-change lamp colors, Sign In / Create Account tabs,
+ * sound toggle, and 1-click APAAR demo access.
  */
 export default function Login() {
   const [mode, setMode] = useState("signin"); // "signin" | "signup"
   const [isLit, setIsLit] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [themeIndex, setThemeIndex] = useState(0);
-  const [autoCycle, setAutoCycle] = useState(false);
 
   const [fullName, setFullName] = useState("");
   const [signupRole, setSignupRole] = useState("student");
@@ -61,26 +58,9 @@ export default function Login() {
     }
   }, [isAuthenticated, user, navigate]);
 
-  useEffect(() => {
-    if (!autoCycle || !isLit) return undefined;
-    const timer = setInterval(() => {
-      setThemeIndex((prev) => (prev + 1) % LAMP_THEMES.length);
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [autoCycle, isLit]);
-
-  const handleSelectTheme = (idx) => {
-    setAutoCycle(false);
-    setThemeIndex(idx);
+  const handleCycleTheme = () => {
+    setThemeIndex((prev) => (prev + 1) % LAMP_THEMES.length);
     if (!isLit) setIsLit(true);
-  };
-
-  const handleToggleAutoCycle = () => {
-    setAutoCycle((prev) => {
-      const next = !prev;
-      if (next && !isLit) setIsLit(true);
-      return next;
-    });
   };
 
   const switchMode = (nextMode) => {
@@ -241,62 +221,17 @@ export default function Login() {
         </div>
       </header>
 
-      {/* Main Two-Column Stage: Lamp + Color Switcher (Left) & Glass Auth Card (Right) */}
+      {/* Main Two-Column Stage: Interactive Lamp (Left) & Glass Auth Card (Right) */}
       <main className="relative z-10 mx-auto grid max-w-5xl grid-cols-1 items-center gap-6 px-4 pt-2 pb-12 sm:px-6 lg:min-h-[calc(100vh-5rem)] lg:grid-cols-12 lg:gap-10">
-        {/* Left: Interactive Standing Lamp + Multi-Color Switcher */}
+        {/* Left: Interactive Standing Lamp */}
         <div className="flex flex-col items-center lg:col-span-5">
           <AnimatedLamp
             isLit={isLit}
             onToggle={() => setIsLit((prev) => !prev)}
+            onChangeColor={handleCycleTheme}
             soundEnabled={soundEnabled}
             theme={activeTheme}
           />
-
-          {/* Lamp Color Theme Palette Bar */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#141821]/85 px-3.5 py-2.5 backdrop-blur-md">
-            <span className="inline-flex items-center gap-1.5 pr-1 text-[11px] font-semibold text-slate-300">
-              <Palette className="h-3.5 w-3.5 text-slate-400" />
-              Lamp Color
-            </span>
-            <div className="flex items-center gap-1.5">
-              {LAMP_THEMES.map((item, idx) => {
-                const selected = idx === themeIndex;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelectTheme(idx)}
-                    aria-label={`Set lamp color to ${item.label}`}
-                    title={item.label}
-                    className={`h-6 w-6 rounded-full border-2 transition-transform hover:scale-110 focus:outline-none ${
-                      selected
-                        ? "scale-110 border-white ring-2 ring-white/30"
-                        : "border-white/20 opacity-80 hover:opacity-100"
-                    }`}
-                    style={{
-                      backgroundColor: item.swatch,
-                      boxShadow: selected ? `0 0 12px ${item.glowHex}` : "none",
-                    }}
-                  />
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={handleToggleAutoCycle}
-              title="Automatically cycle through lamp colors"
-              className={`ml-1 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                autoCycle
-                  ? "border-white/30 bg-white/15 text-white"
-                  : "border-white/10 bg-white/5 text-slate-400 hover:text-white"
-              }`}
-            >
-              <RefreshCw
-                className={`h-3 w-3 ${autoCycle ? "animate-spin" : ""}`}
-              />
-              Auto
-            </button>
-          </div>
         </div>
 
         {/* Right: Dark Glass Auth Card */}
