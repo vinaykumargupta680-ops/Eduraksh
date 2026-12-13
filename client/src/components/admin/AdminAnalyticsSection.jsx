@@ -129,12 +129,12 @@ export default function AdminAnalyticsSection({
   return (
     <div className="space-y-4">
       {/* Export Toolbar */}
-      <div className="animate-bento-in flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+      <div className="animate-bento-in v22-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-5">
         <div>
-          <h2 className="text-base font-bold text-[#112e25]">
+          <h2 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
             Analytics &amp; Permitted Summary Reports
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs font-medium text-slate-600">
             Aggregate demo statistics without exposing raw sensitive identifiers.
           </p>
         </div>
@@ -143,7 +143,7 @@ export default function AdminAnalyticsSection({
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-4 py-2 text-xs font-bold text-[#9ce5c4] hover:bg-[#1b4a3c]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-4.5 py-2 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1b4a3c]"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             Export CSV
@@ -161,14 +161,16 @@ export default function AdminAnalyticsSection({
 
       {/* Completion % + Monthly Verification Trend */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="animate-bento-in stagger-1 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-5">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4 text-[#195e4a]" />
-            <h3 className="text-sm font-bold text-[#112e25]">
+        <div className="animate-bento-in stagger-1 v22-card rounded-3xl p-5 lg:col-span-5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+              <BarChart3 className="h-4 w-4" />
+            </span>
+            <h3 className="text-base font-extrabold text-[#0d261f]">
               APAAR Verification Completion
             </h3>
           </div>
-          <p className="mt-3 text-4xl font-extrabold text-[#112e25]">{completionPct}%</p>
+          <p className="mt-3 text-4xl font-black tracking-tight text-[#0d261f]">{completionPct}%</p>
           <p className="mt-1 text-xs text-slate-500">
             {stats.verifiedStudents || 0} of {stats.totalStudents || 0} students verified (Demo / Simulated)
           </p>
@@ -203,10 +205,12 @@ export default function AdminAnalyticsSection({
 
         {/* Monthly Trends + Institution Chart */}
         <div className="animate-bento-in stagger-2 space-y-4 lg:col-span-7">
-          <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-[#195e4a]" />
-              <h3 className="text-sm font-bold text-[#112e25]">
+          <div className="v22-card rounded-3xl p-5">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#e1f2e9] text-[#13352b]">
+                <TrendingUp className="h-4 w-4" />
+              </span>
+              <h3 className="text-base font-extrabold text-[#0d261f]">
                 Monthly Verification Trends (Demo)
               </h3>
             </div>
@@ -215,26 +219,26 @@ export default function AdminAnalyticsSection({
                 const pct = Math.max(15, Math.round((m.verifications / maxTrend) * 100));
                 return (
                   <div key={m.month} className="flex flex-1 flex-col items-center gap-1.5">
-                    <span className="text-[11px] font-bold text-[#112e25]">
+                    <span className="text-xs font-extrabold text-[#0d261f]">
                       {m.verifications}
                     </span>
-                    <div className="flex h-20 w-full max-w-[40px] items-end rounded-2xl bg-[#eef4f0] p-1">
+                    <div className="flex h-20 w-full max-w-[42px] items-end rounded-2xl bg-[#e3efe8] p-1 shadow-inner">
                       <div
                         className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${
                           barGradients[idx % barGradients.length]
-                        }`}
+                        } shadow-xs`}
                         style={{ height: `${pct}%` }}
                       />
                     </div>
-                    <span className="text-[11px] font-medium text-slate-500">{m.month}</span>
+                    <span className="text-xs font-bold text-slate-600">{m.month}</span>
                   </div>
                 );
               })}
             </div>
           </div>
 
-          <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
-            <h3 className="text-sm font-bold text-[#112e25]">
+          <div className="v22-card rounded-3xl p-5">
+            <h3 className="text-base font-extrabold text-[#0d261f]">
               Institution-wise Student Registrations
             </h3>
             <div className="mt-3 space-y-2.5">

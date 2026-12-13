@@ -191,22 +191,26 @@ export default function AdminRolesSection({
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in flex flex-col gap-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="animate-bento-in v22-card flex flex-col gap-3 rounded-3xl p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <UserCog className="h-5 w-5 text-[#13352b]" />
-            <h2 className="text-base font-extrabold text-[#112e25] sm:text-lg">
-              Admin &amp; Role Governance
-            </h2>
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+              <UserCog className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
+                Admin &amp; Role Governance
+              </h2>
+              <p className="mt-0.5 text-xs font-medium text-slate-600">
+                Configure hierarchical RBAC roles, assign college nodal admins, and activate or suspend accounts.
+              </p>
+            </div>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Configure hierarchical RBAC roles, assign college nodal admins, and activate or suspend accounts.
-          </p>
         </div>
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#13352b] px-4 py-2 text-xs font-bold text-[#9ce5c4] shadow-xs transition hover:bg-[#1a473a]"
+          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#13352b] px-5 py-2.5 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1a473a]"
         >
           <Plus className="h-4 w-4" />
           Assign Admin / College Role
@@ -218,17 +222,17 @@ export default function AdminRolesSection({
         {ROLE_HIERARCHY.map((item) => (
           <div
             key={item.role}
-            className="rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm"
+            className="v22-card rounded-3xl p-4 hover:-translate-y-0.5"
           >
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${item.cls}`}
             >
               <Shield className="h-3 w-3" /> {item.scope}
             </span>
-            <h3 className="mt-2.5 text-sm font-bold text-[#112e25]">
+            <h3 className="mt-2.5 text-sm font-extrabold text-[#0d261f]">
               {item.role}
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            <p className="mt-1 text-xs font-medium leading-relaxed text-slate-600">
               {item.permissions}
             </p>
           </div>
@@ -236,12 +240,12 @@ export default function AdminRolesSection({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="animate-bento-in stagger-2 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-8">
+        <div className="animate-bento-in stagger-2 v22-card rounded-3xl p-5 lg:col-span-8">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#112e25]">
+            <h3 className="text-base font-extrabold text-[#0d261f]">
               Platform &amp; Institutional Accounts
             </h3>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f4ed] px-2.5 py-0.5 text-[11px] font-semibold text-[#13352b]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#13352b] px-3 py-0.5 text-[11px] font-bold text-[#9ce5c4]">
               <Lock className="h-3 w-3" /> Role-Protected
             </span>
           </div>
@@ -254,8 +258,8 @@ export default function AdminRolesSection({
           />
         </div>
 
-        <div className="animate-bento-in stagger-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-4">
-          <h3 className="text-sm font-bold text-[#112e25]">
+        <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5 lg:col-span-4">
+          <h3 className="text-base font-extrabold text-[#0d261f]">
             Admin Governance Activity
           </h3>
           <div className="mt-3 space-y-2.5">
@@ -265,7 +269,7 @@ export default function AdminRolesSection({
               adminLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-2xl border border-emerald-950/5 bg-[#f8fbf9] px-3.5 py-2.5"
+                  className="v22-subcard rounded-2xl px-3.5 py-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-bold text-[#13352b]">

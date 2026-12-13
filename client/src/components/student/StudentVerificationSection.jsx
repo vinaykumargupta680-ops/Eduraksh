@@ -153,11 +153,13 @@ export default function StudentVerificationSection({ student, onUpdated }) {
       {/* Submit / Re-submit APAAR ID */}
       <form
         onSubmit={handleSubmit}
-        className="animate-bento-in stagger-2 rounded-3xl border border-white/65 bg-white/65 p-6 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:shadow-md"
+        className="animate-bento-in stagger-2 v22-card rounded-3xl p-6"
       >
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-[#13352b]" />
-          <h3 className="text-base font-bold text-slate-900">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+            <ShieldCheck className="h-4 w-4" />
+          </span>
+          <h3 className="text-base font-extrabold text-[#0d261f]">
             Enter or Update APAAR ID for Verification
           </h3>
         </div>
@@ -216,8 +218,8 @@ export default function StudentVerificationSection({ student, onUpdated }) {
       </form>
 
       {/* Verification History */}
-      <div className="animate-bento-in stagger-3 rounded-3xl border border-white/65 bg-white/65 p-6 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md">
-        <h3 className="text-base font-bold text-slate-900">
+      <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-6">
+        <h3 className="text-base font-extrabold text-[#0d261f]">
           APAAR Verification History
         </h3>
         {(verification.history || []).length === 0 ? (
@@ -229,7 +231,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
             {verification.history.map((entry) => (
               <div
                 key={entry.id}
-                className="flex flex-col justify-between gap-2 rounded-2xl border border-white/65 bg-white/45 px-4 py-3 backdrop-blur-xs sm:flex-row sm:items-center"
+                className="v22-subcard flex flex-col justify-between gap-2 rounded-2xl px-4 py-3 sm:flex-row sm:items-center"
               >
                 <div>
                   <span className="inline-block rounded-full bg-[#e7f3ec] px-2.5 py-0.5 text-xs font-bold text-[#13352b]">

@@ -216,7 +216,7 @@ export default function AdminAcademicsSection({
   return (
     <div className="space-y-5">
       {/* Filters */}
-      <div className="animate-bento-in flex flex-wrap items-center gap-3 rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs">
+      <div className="animate-bento-in v22-card flex flex-wrap items-center gap-3 rounded-3xl p-4">
         <select
           value={courseFilter}
           onChange={(e) => setCourseFilter(e.target.value)}
@@ -246,9 +246,11 @@ export default function AdminAcademicsSection({
 
       {/* Semester Submissions */}
       <div className="animate-bento-in stagger-1">
-        <div className="mb-3 flex items-center gap-2">
-          <GraduationCap className="h-4 w-4 text-[#13352b]" />
-          <h3 className="text-sm font-bold text-[#112e25]">
+        <div className="mb-3 flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+            <GraduationCap className="h-4 w-4" />
+          </span>
+          <h3 className="text-base font-extrabold text-[#0d261f]">
             Academic Record Submissions ({filteredStudents.length})
           </h3>
         </div>
@@ -257,9 +259,11 @@ export default function AdminAcademicsSection({
 
       {/* Uploaded Document Review Queue */}
       <div className="animate-bento-in stagger-2">
-        <div className="mb-3 flex items-center gap-2">
-          <FileText className="h-4 w-4 text-[#13352b]" />
-          <h3 className="text-sm font-bold text-[#112e25]">
+        <div className="mb-3 flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+            <FileText className="h-4 w-4" />
+          </span>
+          <h3 className="text-base font-extrabold text-[#0d261f]">
             Document Review &amp; Quality Indicators ({filteredDocs.length})
           </h3>
         </div>

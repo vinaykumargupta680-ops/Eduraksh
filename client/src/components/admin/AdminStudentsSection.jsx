@@ -176,7 +176,7 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in flex flex-col justify-between gap-3 rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:p-5">
+      <div className="animate-bento-in v22-card flex flex-col justify-between gap-3 rounded-3xl p-4 sm:flex-row sm:items-center sm:p-5">
         <div className="relative w-full sm:w-80">
           <Search className="pointer-events-none absolute top-2.5 left-3.5 h-4 w-4 text-slate-400" />
           <input

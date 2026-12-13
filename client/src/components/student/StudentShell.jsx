@@ -205,22 +205,22 @@ export default function StudentShell({
         {/* Main Workspace Container */}
         <div className="min-w-0 flex-1">
           {/* Top Compact Glass Bar */}
-          <header className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-white/65 bg-white/60 px-3.5 py-2.5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-lg sm:mb-4 sm:px-6 sm:py-3">
+          <header className="v22-card mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 sm:mb-4 sm:px-6 sm:py-3.5">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-950/10 bg-white/70 text-slate-700 backdrop-blur-xs hover:bg-white/90 lg:hidden"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#b8dac7] bg-white/80 text-[#0d261f] shadow-2xs hover:bg-white lg:hidden"
               >
                 <Menu className="h-4 w-4" />
               </button>
               <div>
-                <h1 className="text-lg font-bold tracking-tight text-[#112e25] sm:text-xl">
+                <h1 className="text-lg font-extrabold tracking-tight text-[#0d261f] sm:text-xl">
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="hidden text-xs text-slate-500 sm:block">{subtitle}</p>
+                  <p className="hidden text-xs font-medium text-slate-600 sm:block">{subtitle}</p>
                 )}
               </div>
             </div>

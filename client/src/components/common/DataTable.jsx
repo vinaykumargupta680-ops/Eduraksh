@@ -17,7 +17,7 @@ export default function DataTable({
       <div
         className={`border p-8 text-center ${
           isEmerald
-            ? "rounded-3xl border-white/65 bg-white/65 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md"
+            ? "v22-card rounded-3xl"
             : "rounded-xl border-slate-200 bg-white"
         }`}
       >
@@ -48,18 +48,18 @@ export default function DataTable({
 
   return (
     <div
-      className={`overflow-hidden border shadow-xs ${
+      className={`overflow-hidden ${
         isEmerald
-          ? "rounded-3xl border-white/65 bg-white/68 ring-1 ring-emerald-950/5 backdrop-blur-md"
-          : "rounded-xl border-slate-200 bg-white"
+          ? "v22-card rounded-3xl"
+          : "rounded-xl border border-slate-200 bg-white shadow-xs"
       }`}
     >
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200/70 text-left text-sm">
+        <table className="min-w-full divide-y divide-[#13352b]/10 text-left text-sm">
           <thead
-            className={`text-xs font-semibold uppercase tracking-wider ${
+            className={`text-xs font-extrabold uppercase tracking-wider ${
               isEmerald
-                ? "bg-[#f3f8f5]/75 text-[#13352b]"
+                ? "bg-[#e3f1e9]/90 text-[#0d261f]"
                 : "bg-slate-50 text-slate-600"
             }`}
           >
@@ -75,15 +75,15 @@ export default function DataTable({
             </tr>
           </thead>
           <tbody
-            className={`divide-y divide-slate-100/80 text-slate-700 ${
-              isEmerald ? "bg-white/35" : "bg-white"
+            className={`divide-y divide-[#13352b]/8 text-slate-800 ${
+              isEmerald ? "bg-white/45" : "bg-white"
             }`}
           >
             {data.map((row, idx) => (
               <tr
                 key={keyExtractor(row, idx)}
                 className={`transition ${
-                  isEmerald ? "hover:bg-[#e7f4ed]/60" : "hover:bg-blue-50/40"
+                  isEmerald ? "hover:bg-[#e5f3eb]/75" : "hover:bg-blue-50/40"
                 }`}
               >
                 {columns.map((col) => (

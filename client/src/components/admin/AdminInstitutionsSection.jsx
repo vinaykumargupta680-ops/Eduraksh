@@ -194,7 +194,7 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in flex flex-col justify-between gap-3 rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:p-5">
+      <div className="animate-bento-in v22-card flex flex-col justify-between gap-3 rounded-3xl p-4 sm:flex-row sm:items-center sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute top-2.5 left-3.5 h-4 w-4 text-slate-400" />
@@ -223,7 +223,7 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#13352b] px-4 py-2 text-xs font-bold text-[#9ce5c4] shadow-xs transition hover:bg-[#1a473a]"
+          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#13352b] px-5 py-2.5 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1a473a]"
         >
           <Plus className="h-4 w-4" />
           Onboard Institution

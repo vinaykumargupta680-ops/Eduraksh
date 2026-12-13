@@ -97,13 +97,13 @@ export default function StudentSecuritySection({
         {/* Change Password */}
         <form
           onSubmit={handlePasswordChange}
-          className="animate-bento-in stagger-1 space-y-4 rounded-3xl border border-white/65 bg-white/65 p-6 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:shadow-md lg:col-span-6"
+          className="animate-bento-in stagger-1 v22-card space-y-4 rounded-3xl p-6 lg:col-span-6"
         >
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
               <KeyRound className="h-4 w-4" />
             </div>
-            <h2 className="text-base font-bold text-[#112e25]">Change Password</h2>
+            <h2 className="text-base font-extrabold text-[#0d261f]">Change Password</h2>
           </div>
 
           <div>
@@ -171,18 +171,18 @@ export default function StudentSecuritySection({
         </form>
 
         {/* Privacy & Two-Factor Controls */}
-        <div className="animate-bento-in stagger-2 space-y-4 rounded-3xl border border-white/65 bg-white/65 p-6 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:shadow-md lg:col-span-6">
+        <div className="animate-bento-in stagger-2 v22-card space-y-4 rounded-3xl p-6 lg:col-span-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#e7f4ed] text-[#13352b]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#e1f2e9] text-[#13352b]">
               <Shield className="h-4 w-4" />
             </div>
-            <h2 className="text-base font-bold text-[#112e25]">
+            <h2 className="text-base font-extrabold text-[#0d261f]">
               Privacy &amp; Authentication Controls
             </h2>
           </div>
 
           {/* 2FA Toggle */}
-          <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/65 bg-white/45 p-4 backdrop-blur-xs">
+          <div className="v22-subcard flex items-center justify-between gap-4 rounded-2xl p-4">
             <div>
               <p className="text-sm font-bold text-slate-900">
                 Two-Factor Authentication (Optional)
@@ -208,7 +208,7 @@ export default function StudentSecuritySection({
           </div>
 
           {/* Global Data Sharing Toggle */}
-          <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/65 bg-white/45 p-4 backdrop-blur-xs">
+          <div className="v22-subcard flex items-center justify-between gap-4 rounded-2xl p-4">
             <div className="flex items-start gap-2.5">
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
               <div>

@@ -65,23 +65,27 @@ export default function AdminSettingsSection({ onUpdated }) {
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
-        <div className="flex items-center gap-2">
-          <Settings className="h-5 w-5 text-[#13352b]" />
-          <h2 className="text-base font-extrabold text-[#112e25] sm:text-lg">
-            Administrator Account &amp; Prototype Settings
-          </h2>
+      <div className="animate-bento-in v22-card rounded-3xl p-5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+            <Settings className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
+              Administrator Account &amp; Prototype Settings
+            </h2>
+            <p className="mt-0.5 text-xs font-medium text-slate-600">
+              Manage credentials, session security, and fictional demo data controls.
+            </p>
+          </div>
         </div>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Manage credentials, session security, and fictional demo data controls.
-        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Profile + Governance Disclosures */}
         <div className="animate-bento-in stagger-1 space-y-4 lg:col-span-5">
-          <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
-            <h3 className="text-sm font-bold text-[#112e25]">
+          <div className="v22-card rounded-3xl p-5">
+            <h3 className="text-base font-extrabold text-[#0d261f]">
               Active Administrator Profile
             </h3>
             <dl className="mt-3 space-y-2 text-xs">
@@ -158,11 +162,13 @@ export default function AdminSettingsSection({ onUpdated }) {
         {/* Change Password */}
         <form
           onSubmit={handlePasswordSubmit}
-          className="animate-bento-in stagger-2 space-y-3.5 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-7"
+          className="animate-bento-in stagger-2 v22-card space-y-3.5 rounded-3xl p-5 lg:col-span-7"
         >
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-[#195e4a]" />
-            <h3 className="text-sm font-bold text-[#112e25]">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#e1f2e9] text-[#13352b]">
+              <KeyRound className="h-4 w-4" />
+            </span>
+            <h3 className="text-base font-extrabold text-[#0d261f]">
               Change Administrator Password
             </h3>
           </div>

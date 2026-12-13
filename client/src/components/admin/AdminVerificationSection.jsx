@@ -174,7 +174,7 @@ export default function AdminVerificationSection({
   return (
     <div className="space-y-4">
       {/* Distinction Banner: Format vs Demo vs Official */}
-      <div className="animate-bento-in flex items-start gap-2.5 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs text-[#112e25]">
+      <div className="animate-bento-in flex items-start gap-2.5 rounded-2xl border border-[#add7bf] bg-[#e3f3ea]/90 px-4 py-3 text-xs font-medium text-[#0d261f] shadow-2xs backdrop-blur-xs">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#195e4a]" />
         <div>
           <strong>Source Distinction:</strong>{" "}
@@ -187,31 +187,33 @@ export default function AdminVerificationSection({
       {/* Summary KPIs */}
       <div className="animate-bento-in stagger-1 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Total Requests", val: total, icon: ShieldCheck, cls: "text-[#112e25]" },
-          { label: "Pending", val: pending, icon: Clock, cls: "text-amber-700" },
-          { label: "Completed (Demo)", val: completed, icon: Check, cls: "text-emerald-700" },
-          { label: "Rejected / Action", val: rejected, icon: AlertTriangle, cls: "text-red-700" },
+          { label: "Total Requests", val: total, icon: ShieldCheck, cls: "text-[#0d261f]", badge: "bg-[#e1f2e9] text-[#13352b]" },
+          { label: "Pending", val: pending, icon: Clock, cls: "text-amber-800", badge: "bg-amber-100 text-amber-800" },
+          { label: "Completed (Demo)", val: completed, icon: Check, cls: "text-emerald-800", badge: "bg-emerald-100 text-emerald-800" },
+          { label: "Rejected / Action", val: rejected, icon: AlertTriangle, cls: "text-rose-800", badge: "bg-rose-100 text-rose-800" },
         ].map((k) => {
           const Icon = k.icon;
           return (
             <div
               key={k.label}
-              className="rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm"
+              className="v22-card rounded-3xl p-4 hover:-translate-y-0.5"
             >
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
                   {k.label}
                 </p>
-                <Icon className={`h-4 w-4 ${k.cls}`} />
+                <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${k.badge}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
               </div>
-              <p className={`mt-2 text-2xl font-extrabold ${k.cls}`}>{k.val}</p>
+              <p className={`mt-2 text-3xl font-black ${k.cls}`}>{k.val}</p>
             </div>
           );
         })}
       </div>
 
       {/* Filters */}
-      <div className="animate-bento-in stagger-2 grid grid-cols-1 gap-2.5 rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs sm:grid-cols-4">
+      <div className="animate-bento-in stagger-2 v22-card grid grid-cols-1 gap-2.5 rounded-3xl p-4 sm:grid-cols-4">
         <select
           value={instFilter}
           onChange={(e) => setInstFilter(e.target.value)}

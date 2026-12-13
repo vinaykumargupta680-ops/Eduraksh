@@ -98,17 +98,17 @@ export default function StudentAcademicSection({ student }) {
           return (
             <div
               key={card.label}
-              className={`animate-bento-in ${staggers[idx % staggers.length]} rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:bg-white/75 hover:shadow-md`}
+              className={`animate-bento-in ${staggers[idx % staggers.length]} v22-card rounded-3xl p-5 hover:-translate-y-1`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
                     {card.label}
                   </p>
-                  <p className="mt-2 text-3xl font-extrabold tracking-tight text-[#112e25]">
+                  <p className="mt-2 text-4xl font-black tracking-tight text-[#0d261f]">
                     {card.value}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">{card.sub}</p>
+                  <p className="mt-1 text-xs font-medium text-slate-600">{card.sub}</p>
                 </div>
                 <div
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${card.iconBg}`}
@@ -129,10 +129,10 @@ export default function StudentAcademicSection({ student }) {
         ].map(({ label, data }) => (
           <div
             key={label}
-            className="rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:bg-white/75 hover:shadow-md"
+            className="v22-card rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#112e25]">{label}</h3>
+              <h3 className="text-base font-extrabold text-[#0d261f]">{label}</h3>
               <span className="rounded-full bg-[#e7f3ec] px-3 py-0.5 text-xs font-bold text-[#13352b]">
                 {data?.year || "—"}
               </span>
@@ -200,8 +200,8 @@ export default function StudentAcademicSection({ student }) {
       </div>
 
       {/* Backlog Details */}
-      <div className="animate-bento-in stagger-3 rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md">
-        <h3 className="text-base font-bold text-[#112e25]">Backlog Details</h3>
+      <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5">
+        <h3 className="text-base font-extrabold text-[#0d261f]">Backlog Details</h3>
         {backlogs.length === 0 ? (
           <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs font-medium text-[#112e25]">
             <CheckCircle2 className="h-4 w-4 text-emerald-700" />
@@ -219,10 +219,12 @@ export default function StudentAcademicSection({ student }) {
       </div>
 
       {/* Course Completion & Academic Certificates */}
-      <div className="animate-bento-in stagger-4 rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md">
-        <div className="mb-3 flex items-center gap-2">
-          <FileBadge className="h-5 w-5 text-[#13352b]" />
-          <h3 className="text-base font-bold text-[#112e25]">
+      <div className="animate-bento-in stagger-4 v22-card rounded-3xl p-5">
+        <div className="mb-3 flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+            <FileBadge className="h-4 w-4" />
+          </span>
+          <h3 className="text-base font-extrabold text-[#0d261f]">
             Course Completion &amp; Academic Certificates
           </h3>
         </div>
@@ -235,7 +237,7 @@ export default function StudentAcademicSection({ student }) {
             {certificates.map((cert) => (
               <div
                 key={cert.id}
-                className="flex flex-col justify-between gap-3 rounded-2xl border border-white/65 bg-white/45 p-4 backdrop-blur-xs transition hover:bg-[#e7f4ed]/70"
+                className="v22-subcard flex flex-col justify-between gap-3 rounded-2xl p-4"
               >
                 <div>
                   <p className="text-sm font-bold text-slate-900">{cert.title}</p>

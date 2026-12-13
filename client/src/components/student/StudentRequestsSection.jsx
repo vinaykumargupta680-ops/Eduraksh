@@ -80,7 +80,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
 
       {/* Incoming & Processed Requests */}
       <div className="space-y-3">
-        <h2 className="text-base font-bold text-[#112e25]">
+        <h2 className="text-base font-extrabold text-[#0d261f]">
           Authorized Verifier Requests ({requests.length})
         </h2>
 
@@ -95,7 +95,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
               return (
                 <div
                   key={req.id}
-                  className={`animate-bento-in ${staggers[idx % staggers.length]} rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:bg-white/75 hover:shadow-md`}
+                  className={`animate-bento-in ${staggers[idx % staggers.length]} v22-card rounded-3xl p-5 hover:-translate-y-1`}
                 >
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                   <div className="space-y-2.5">

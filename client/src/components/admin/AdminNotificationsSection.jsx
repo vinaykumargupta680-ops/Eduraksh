@@ -66,25 +66,29 @@ export default function AdminNotificationsSection({
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
-        <div className="flex items-center gap-2">
-          <Megaphone className="h-5 w-5 text-[#13352b]" />
-          <h2 className="text-base font-extrabold text-[#112e25] sm:text-lg">
-            Institutional Notifications &amp; Announcements
-          </h2>
+      <div className="animate-bento-in v22-card rounded-3xl p-5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+            <Megaphone className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
+              Institutional Notifications &amp; Announcements
+            </h2>
+            <p className="mt-0.5 text-xs font-medium text-slate-600">
+              Broadcast official circular guidelines, pending APAAR reminders, or submission deadlines to colleges.
+            </p>
+          </div>
         </div>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Broadcast official circular guidelines, pending APAAR reminders, or submission deadlines to colleges.
-        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Compose Announcement */}
         <form
           onSubmit={handleSubmit}
-          className="animate-bento-in stagger-1 space-y-3.5 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-5"
+          className="animate-bento-in stagger-1 v22-card space-y-3.5 rounded-3xl p-5 lg:col-span-5"
         >
-          <h3 className="text-sm font-bold text-[#112e25]">
+          <h3 className="text-base font-extrabold text-[#0d261f]">
             Compose New Notice
           </h3>
 
@@ -166,12 +170,12 @@ export default function AdminNotificationsSection({
         </form>
 
         {/* Sent Announcements Feed */}
-        <div className="animate-bento-in stagger-2 space-y-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs lg:col-span-7">
+        <div className="animate-bento-in stagger-2 v22-card space-y-3 rounded-3xl p-5 lg:col-span-7">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#112e25]">
+            <h3 className="text-base font-extrabold text-[#0d261f]">
               Sent Notices &amp; Delivery Tracker
             </h3>
-            <span className="rounded-full bg-[#e7f4ed] px-2.5 py-0.5 text-xs font-bold text-[#13352b]">
+            <span className="rounded-full bg-[#13352b] px-3 py-0.5 text-xs font-bold text-[#9ce5c4]">
               {announcements.length} Sent
             </span>
           </div>
@@ -185,7 +189,7 @@ export default function AdminNotificationsSection({
               {announcements.map((ann) => (
                 <div
                   key={ann.id}
-                  className="rounded-2xl border border-emerald-950/5 bg-[#f8fbf9] p-4 transition hover:border-emerald-200 hover:bg-[#f2f8f4]"
+                  className="v22-subcard rounded-2xl p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span

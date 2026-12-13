@@ -270,14 +270,14 @@ export default function StudentDashboard() {
 
                 <div className="animate-bento-in stagger-2 space-y-4 lg:col-span-7">
                   {/* Consent Toggle */}
-                  <div className="rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md">
+                  <div className="v22-card rounded-3xl p-5">
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                       <div className="flex items-start gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
                           <Lock className="h-5 w-5" />
                         </div>
                         <div>
-                          <h3 className="text-base font-bold text-[#112e25]">
+                          <h3 className="text-base font-extrabold text-[#0d261f]">
                             QR Data-Sharing Consent
                           </h3>
                           <p className="mt-0.5 text-xs text-slate-500">
@@ -322,8 +322,8 @@ export default function StudentDashboard() {
                       </ul>
                     </div>
 
-                    <div className="rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md">
-                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">
+                    <div className="v22-card rounded-3xl p-5">
+                      <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#0d261f]">
                         <EyeOff className="h-4 w-4" />
                         Protected (Never in QR)
                       </p>

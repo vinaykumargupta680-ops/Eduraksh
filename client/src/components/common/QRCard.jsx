@@ -76,16 +76,24 @@ export default function QRCard({
 
   return (
     <div
-      className={`border p-5 shadow-xs ${
+      className={`p-5 ${
         isEmerald
-          ? "rounded-3xl border-white/65 bg-white/68 ring-1 ring-emerald-950/5 backdrop-blur-md"
-          : "rounded-xl border-slate-200 bg-white"
+          ? "v22-card rounded-3xl"
+          : "rounded-xl border border-slate-200 bg-white shadow-xs"
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <QrCode className={`h-5 w-5 ${isEmerald ? "text-[#13352b]" : "text-blue-700"}`} />
-          <h3 className="text-base font-bold text-slate-900">{title}</h3>
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+              isEmerald
+                ? "bg-[#13352b] text-[#9ce5c4] shadow-xs"
+                : "bg-blue-50 text-blue-700"
+            }`}
+          >
+            <QrCode className="h-4 w-4" />
+          </span>
+          <h3 className="text-base font-extrabold text-[#0d261f]">{title}</h3>
         </div>
         {onGenerate && (
           <button

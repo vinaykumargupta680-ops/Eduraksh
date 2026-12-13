@@ -35,7 +35,14 @@ export default function AdminShell({
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[#ebf3ee] text-slate-900">
+    <div className="relative min-h-screen overflow-x-clip bg-gradient-to-br from-[#d9ebe1]/75 via-[#eef6f1]/55 to-[#d2e7dc]/75 text-slate-900">
+      {/* Subtle Ambient Orbs for Translucent Frosted Glass Depth */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute -top-24 -left-20 h-96 w-96 rounded-full bg-[#8cdbb6]/35 blur-3xl" />
+        <div className="absolute top-1/3 -right-24 h-80 w-80 rounded-full bg-[#f5c07a]/25 blur-3xl" />
+        <div className="absolute -bottom-24 left-1/3 h-96 w-96 rounded-full bg-[#5ec499]/25 blur-3xl" />
+      </div>
+
       <div className="mx-auto flex max-w-[1440px] gap-3 p-2.5 sm:gap-4 sm:p-5">
         {mobileOpen && (
           <div
@@ -191,27 +198,27 @@ export default function AdminShell({
         {/* Main Workspace Container */}
         <div className="min-w-0 flex-1">
           {/* Top Compact Glass Bar */}
-          <header className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-emerald-950/5 bg-white/80 px-3.5 py-2.5 shadow-xs backdrop-blur-md sm:mb-4 sm:px-6 sm:py-3">
+          <header className="v22-card mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 sm:mb-4 sm:px-6 sm:py-3.5">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 lg:hidden"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#b8dac7] bg-white/80 text-[#0d261f] shadow-2xs hover:bg-white lg:hidden"
               >
                 <Menu className="h-4 w-4" />
               </button>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-lg font-bold tracking-tight text-[#112e25] sm:text-xl">
+                  <h1 className="text-lg font-extrabold tracking-tight text-[#0d261f] sm:text-xl">
                     {title}
                   </h1>
-                  <span className="rounded-full border border-[#c7e2d3] bg-[#e7f4ed] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#13352b]">
+                  <span className="rounded-full border border-[#195e4a]/20 bg-[#e1f2e9] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#13352b]">
                     Demo / Simulated
                   </span>
                 </div>
                 {subtitle && (
-                  <p className="hidden text-xs text-slate-500 sm:block">{subtitle}</p>
+                  <p className="hidden text-xs font-medium text-slate-600 sm:block">{subtitle}</p>
                 )}
               </div>
             </div>
@@ -221,7 +228,7 @@ export default function AdminShell({
                 type="button"
                 onClick={() => onSelect("notifications")}
                 aria-label="Announcements & Circulars"
-                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-emerald-300 hover:text-[#13352b]"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#b8dac7] bg-white/80 text-[#0d261f] transition hover:border-emerald-400 hover:bg-white"
               >
                 <Bell className="h-4 w-4" />
                 {noticeCount > 0 && (
@@ -234,12 +241,12 @@ export default function AdminShell({
               <button
                 type="button"
                 onClick={() => onSelect("settings")}
-                className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pr-3 pl-1 transition hover:border-emerald-300"
+                className="flex items-center gap-2 rounded-full border border-[#b8dac7] bg-white/80 py-1 pr-3 pl-1 transition hover:border-emerald-400 hover:bg-white"
               >
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#13352b] text-[11px] font-bold text-[#9ce5c4]">
                   {initials}
                 </div>
-                <span className="hidden text-xs font-bold text-slate-800 sm:inline">
+                <span className="hidden text-xs font-extrabold text-[#0d261f] sm:inline">
                   {user?.name}
                 </span>
               </button>
@@ -249,7 +256,7 @@ export default function AdminShell({
           {/* Mobile Quick One-Tap Pill Navigation Bar */}
           <nav
             aria-label="Admin dashboard sections"
-            className="no-scrollbar mb-3.5 flex items-center gap-1.5 overflow-x-auto rounded-2xl bg-[#13352b] p-1.5 shadow-sm lg:hidden"
+            className="no-scrollbar mb-3.5 flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-[#13352b]/90 p-1.5 shadow-sm backdrop-blur-lg lg:hidden"
           >
             {items.map((item) => {
               const Icon = item.icon;
@@ -284,7 +291,7 @@ export default function AdminShell({
           </nav>
 
           {/* Prototype Authority & Fictional Data Disclaimer */}
-          <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed]/90 px-4 py-2.5 text-[11px] text-[#112e25]">
+          <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#add7bf] bg-[#e3f3ea]/90 px-4 py-2.5 text-xs font-medium text-[#0d261f] shadow-2xs backdrop-blur-xs">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#195e4a]" />
             <span>
               <strong>Demo / Simulated Prototype:</strong> Proposed hackathon AICTE admin dashboard — not an official AICTE or APAAR system. Uses fictional institutions and masked student IDs only.

@@ -156,14 +156,14 @@ export default function StudentDocumentVault({ student, onUpdated }) {
       {/* Secure Upload Card */}
       <form
         onSubmit={handleUpload}
-        className="animate-bento-in rounded-3xl border border-white/65 bg-white/65 p-6 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md"
+        className="animate-bento-in v22-card rounded-3xl p-6"
       >
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
             <Upload className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-[#112e25]">
+            <h2 className="text-base font-extrabold text-[#0d261f]">
               Upload Supporting Document
             </h2>
             <p className="text-xs text-slate-500">
@@ -249,7 +249,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
           return (
             <div
               key={doc.id}
-              className={`animate-bento-in ${staggers[idx % staggers.length]} flex flex-col justify-between rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:bg-white/75 hover:shadow-md`}
+              className={`animate-bento-in ${staggers[idx % staggers.length]} v22-card flex flex-col justify-between rounded-3xl p-5 hover:-translate-y-1`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">

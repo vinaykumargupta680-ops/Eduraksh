@@ -121,17 +121,18 @@ export default function AdminOverviewSection({ data, onNavigate }) {
       {/* LEFT / CENTER MAIN BENTO AREA */}
       <div className="space-y-4 xl:col-span-8">
         {/* Top Dark Forest-Emerald Hero Welcome Card */}
-        <div className="animate-bento-in relative overflow-hidden rounded-[26px] bg-gradient-to-r from-[#13352b] via-[#173f33] to-[#1d4c3e] p-4 text-white shadow-md sm:p-6">
-          <div className="pointer-events-none absolute -top-16 -right-10 h-48 w-48 rounded-full bg-emerald-300/10 blur-2xl" />
+        <div className="animate-bento-in v22-hero relative overflow-hidden rounded-[26px] p-5 text-white sm:p-7">
+          <div className="pointer-events-none absolute -top-20 -right-10 h-56 w-56 rounded-full bg-[#9ce5c4]/18 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-16 left-12 h-44 w-44 rounded-full bg-[#f4b975]/15 blur-2xl" />
 
           <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
             <div className="max-w-lg">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#9ce5c4]/25 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#9ce5c4]">
                 <Sparkles className="h-3 w-3" />
                 Central Monitoring Console (Demo / Simulated)
               </div>
 
-              <h2 className="mt-2.5 text-xl font-bold tracking-tight sm:text-[26px]">
+              <h2 className="mt-3 text-2xl font-extrabold leading-tight tracking-tight sm:text-[30px]">
                 Institution-wide{" "}
                 <span className="font-serif font-normal italic text-[#f5c07a]">
                   visibility
@@ -139,15 +140,15 @@ export default function AdminOverviewSection({ data, onNavigate }) {
                 &amp; trusted records
               </h2>
 
-              <p className="mt-1.5 text-xs leading-relaxed text-emerald-100/80 sm:text-sm">
+              <p className="mt-1.5 text-xs font-medium leading-relaxed text-emerald-50/90 sm:text-sm">
                 One platform. Institution-wide visibility. Trusted academic records.
               </p>
 
-              <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => onNavigate("verification")}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#f4b975] px-4 py-2 text-xs font-bold text-[#102d24] shadow-xs transition hover:-translate-y-0.5 hover:bg-[#f7c88f]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#f4b975] px-4.5 py-2.5 text-xs font-extrabold text-[#102d24] shadow-md transition hover:-translate-y-0.5 hover:bg-[#f7c88f]"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
                   Monitor Verification Queue
@@ -155,7 +156,7 @@ export default function AdminOverviewSection({ data, onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate("analytics")}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/15"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-xs transition hover:bg-white/20"
                 >
                   Analytics &amp; Exports
                 </button>
@@ -197,39 +198,39 @@ export default function AdminOverviewSection({ data, onNavigate }) {
           {/* Card 1: Institutions Registered vs Active */}
           <div
             onClick={() => onNavigate("institutions")}
-            className="animate-bento-in stagger-1 cursor-pointer rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+            className="animate-bento-in stagger-1 v22-card cursor-pointer rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-bold text-slate-900">Institutions</p>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+              <p className="text-sm font-extrabold text-[#0d261f]">Institutions</p>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900">
                 <CheckCircle2 className="h-3 w-3" />
                 {activeInst} Active
               </span>
             </div>
 
             <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-3xl font-extrabold tracking-tight text-[#112e25]">
+              <span className="text-4xl font-black tracking-tight text-[#0d261f]">
                 {totalInst}
               </span>
-              <span className="text-xs font-semibold text-slate-400">
+              <span className="text-xs font-bold text-slate-500">
                 registered
               </span>
             </div>
 
-            <div className="mt-4 flex h-3 w-full gap-1 overflow-hidden rounded-full bg-[#e6efe9] p-0.5">
+            <div className="mt-4 flex h-3.5 w-full gap-1 overflow-hidden rounded-full bg-[#dcebe3] p-0.5 shadow-inner">
               <div
                 className="h-full rounded-full bg-[#13352b] transition-all duration-500"
                 style={{ width: `${Math.max(15, activeInstPct)}%` }}
               />
               <div
-                className="h-full rounded-full bg-[#5ec499] transition-all duration-500"
+                className="h-full rounded-full bg-[#3ebd87] transition-all duration-500"
                 style={{ width: `${Math.max(8, 100 - activeInstPct)}%` }}
               />
             </div>
 
-            <div className="mt-2.5 flex justify-between text-[11px] text-slate-500">
+            <div className="mt-2.5 flex justify-between text-xs font-medium text-slate-600">
               <span>Onboarded Network</span>
-              <span className="font-semibold text-[#13352b]">
+              <span className="font-extrabold text-[#13352b]">
                 {activeInstPct}% Active
               </span>
             </div>
@@ -238,30 +239,30 @@ export default function AdminOverviewSection({ data, onNavigate }) {
           {/* Card 2: Students & Verified Count */}
           <div
             onClick={() => onNavigate("students")}
-            className="animate-bento-in stagger-2 cursor-pointer rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+            className="animate-bento-in stagger-2 v22-card cursor-pointer rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between">
-              <p className="text-sm font-bold text-slate-900">Students</p>
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+              <p className="text-sm font-extrabold text-[#0d261f]">Students</p>
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-[#e1f2e9] px-2.5 py-0.5 text-[11px] font-extrabold text-[#13352b]">
                 <ArrowUpRight className="h-3 w-3" />
                 {verifiedStu} Verified
               </span>
             </div>
 
             <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-3xl font-extrabold tracking-tight text-[#112e25]">
+              <span className="text-4xl font-black tracking-tight text-[#0d261f]">
                 {totalStu}
               </span>
-              <span className="text-xs font-semibold text-slate-400">
+              <span className="text-xs font-bold text-slate-500">
                 registered profiles
               </span>
             </div>
 
             <div className="mt-4 flex flex-wrap gap-1.5">
-              <span className="rounded-full bg-[#e7f3ec] px-2.5 py-0.5 text-[11px] font-semibold text-[#13352b]">
+              <span className="rounded-full bg-[#e1f2e9] px-2.5 py-0.5 text-[11px] font-bold text-[#102d24] ring-1 ring-[#13352b]/10">
                 ✓ Masked APAAR IDs
               </span>
-              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200">
                 {pendingReqs} Pending
               </span>
             </div>
@@ -270,11 +271,11 @@ export default function AdminOverviewSection({ data, onNavigate }) {
           {/* Card 3: Queue & Documents Capsule Chart */}
           <div
             onClick={() => onNavigate("academics")}
-            className="animate-bento-in stagger-3 cursor-pointer rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+            className="animate-bento-in stagger-3 v22-card cursor-pointer rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between">
-              <p className="text-sm font-bold text-slate-900">Queue &amp; Docs</p>
-              <span className="text-[11px] font-semibold text-slate-400">
+              <p className="text-sm font-extrabold text-[#0d261f]">Queue &amp; Docs</p>
+              <span className="rounded-full bg-[#edf5f0] px-2 py-0.5 text-[11px] font-bold text-[#195e4a]">
                 {docsTotal} files
               </span>
             </div>
@@ -290,16 +291,16 @@ export default function AdminOverviewSection({ data, onNavigate }) {
                     key={bar.label}
                     className="flex flex-1 flex-col items-center gap-1.5"
                   >
-                    <span className="text-[10px] font-bold text-slate-700">
+                    <span className="text-[11px] font-extrabold text-[#0d261f]">
                       {bar.value}
                     </span>
-                    <div className="flex h-14 w-full max-w-[34px] items-end rounded-2xl bg-[#eef4f0] p-1">
+                    <div className="flex h-14 w-full max-w-[38px] items-end rounded-2xl bg-[#e3efe8] p-1 shadow-inner">
                       <div
-                        className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${bar.grad} transition-all duration-500`}
+                        className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${bar.grad} shadow-xs transition-all duration-500`}
                         style={{ height: `${pct}%` }}
                       />
                     </div>
-                    <span className="text-[10px] font-medium text-slate-500">
+                    <span className="text-[11px] font-bold text-slate-600">
                       {bar.label}
                     </span>
                   </div>
@@ -312,13 +313,13 @@ export default function AdminOverviewSection({ data, onNavigate }) {
         {/* Bottom 2 Bento Cards: All 7 Overview Metrics + Quick Governance */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
           {/* Segmented Verification Meter + Complete 7-Stat Matrix */}
-          <div className="animate-bento-in stagger-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md md:col-span-7">
+          <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5 hover:-translate-y-1 md:col-span-7">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-bold text-slate-900">
+                <p className="text-base font-extrabold text-[#0d261f]">
                   Verification &amp; Compliance Rate
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs font-medium text-slate-600">
                   {verifiedStu} of {totalStu} students verified ·{" "}
                   {docsVerified}/{docsTotal} documents verified ({docsPending}{" "}
                   pending, {docsCorrection} fix)
@@ -327,17 +328,17 @@ export default function AdminOverviewSection({ data, onNavigate }) {
               <button
                 type="button"
                 onClick={() => onNavigate("compliance")}
-                className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-emerald-50 hover:text-[#13352b]"
+                className="rounded-full border border-[#13352b]/15 bg-[#e6f3ec] px-3.5 py-1.5 text-xs font-bold text-[#13352b] transition hover:bg-[#13352b] hover:text-white"
               >
                 Compliance
               </button>
             </div>
 
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-[#112e25]">
+            <div className="mt-3 flex items-baseline gap-2.5">
+              <span className="text-4xl font-black tracking-tight text-[#0d261f]">
                 {verifiedPct}%
               </span>
-              <span className="text-xs font-medium text-emerald-700">
+              <span className="rounded-full bg-[#e1f2e9] px-2.5 py-0.5 text-xs font-bold text-[#13352b]">
                 Demo / Simulated completion
               </span>
             </div>
@@ -348,7 +349,7 @@ export default function AdminOverviewSection({ data, onNavigate }) {
                 <span
                   key={idx}
                   className={`h-5 flex-1 rounded-full transition-colors duration-300 ${
-                    idx < filledTicks ? "bg-[#195e4a]" : "bg-[#dce9e2]"
+                    idx < filledTicks ? "bg-[#195e4a] shadow-2xs" : "bg-[#d4e5dc]"
                   }`}
                 />
               ))}
@@ -359,52 +360,52 @@ export default function AdminOverviewSection({ data, onNavigate }) {
               <button
                 type="button"
                 onClick={() => onNavigate("institutions")}
-                className="rounded-2xl bg-[#f3f8f5] p-3 text-left transition hover:bg-[#e7f2ec]"
+                className="v22-subcard rounded-2xl p-3 text-left"
               >
-                <Building2 className="h-3.5 w-3.5 text-[#13352b]" />
-                <p className="mt-1 text-lg font-extrabold text-[#112e25]">
+                <Building2 className="h-4 w-4 text-[#13352b]" />
+                <p className="mt-1 text-xl font-black text-[#0d261f]">
                   {activeInst}/{totalInst}
                 </p>
-                <p className="text-[10px] font-semibold text-slate-600">
+                <p className="text-[11px] font-bold text-[#195e4a]">
                   Active Inst
                 </p>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate("students")}
-                className="rounded-2xl bg-[#f3f8f5] p-3 text-left transition hover:bg-[#e7f2ec]"
+                className="v22-subcard rounded-2xl p-3 text-left"
               >
-                <GraduationCap className="h-3.5 w-3.5 text-[#13352b]" />
-                <p className="mt-1 text-lg font-extrabold text-[#112e25]">
+                <GraduationCap className="h-4 w-4 text-[#13352b]" />
+                <p className="mt-1 text-xl font-black text-[#0d261f]">
                   {verifiedStu}/{totalStu}
                 </p>
-                <p className="text-[10px] font-semibold text-slate-600">
+                <p className="text-[11px] font-bold text-[#195e4a]">
                   Verified Stu
                 </p>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate("verification")}
-                className="rounded-2xl bg-[#f3f8f5] p-3 text-left transition hover:bg-[#e7f2ec]"
+                className="v22-subcard rounded-2xl p-3 text-left"
               >
-                <Clock className="h-3.5 w-3.5 text-amber-600" />
-                <p className="mt-1 text-lg font-extrabold text-[#112e25]">
+                <Clock className="h-4 w-4 text-amber-600" />
+                <p className="mt-1 text-xl font-black text-[#0d261f]">
                   {pendingReqs}
                 </p>
-                <p className="text-[10px] font-semibold text-slate-600">
+                <p className="text-[11px] font-bold text-[#195e4a]">
                   Pending Req
                 </p>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate("academics")}
-                className="rounded-2xl bg-[#f3f8f5] p-3 text-left transition hover:bg-[#e7f2ec]"
+                className="v22-subcard rounded-2xl p-3 text-left"
               >
-                <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
-                <p className="mt-1 text-lg font-extrabold text-[#112e25]">
+                <AlertTriangle className="h-4 w-4 text-rose-600" />
+                <p className="mt-1 text-xl font-black text-[#0d261f]">
                   {rejectedReqs} · {docsTotal}D
                 </p>
-                <p className="text-[10px] font-semibold text-slate-600">
+                <p className="text-[11px] font-bold text-[#195e4a]">
                   Action · Docs
                 </p>
               </button>
@@ -415,32 +416,32 @@ export default function AdminOverviewSection({ data, onNavigate }) {
           <div className="animate-bento-in stagger-4 flex flex-col justify-between gap-4 md:col-span-5">
             <form
               onSubmit={handleQuickSearch}
-              className="flex items-center gap-2 rounded-full border border-emerald-950/5 bg-white px-4 py-2.5 shadow-xs"
+              className="v22-card flex items-center gap-2 rounded-full px-4 py-2.5"
             >
-              <Search className="h-4 w-4 shrink-0 text-slate-400" />
+              <Search className="h-4 w-4 shrink-0 text-[#195e4a]" />
               <input
                 type="text"
                 value={quickQuery}
                 onChange={(e) => setQuickQuery(e.target.value)}
                 placeholder="Jump to institutions, audit, roles..."
-                className="w-full bg-transparent text-xs text-slate-800 placeholder-slate-400 focus:outline-none"
+                className="w-full bg-transparent text-xs font-medium text-[#0d261f] placeholder-slate-500 focus:outline-none"
               />
             </form>
 
-            <div className="flex flex-1 flex-col justify-between rounded-3xl border border-emerald-950/5 bg-gradient-to-br from-[#e7f4ed] via-white to-[#f4faf7] p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
+            <div className="v22-card flex flex-1 flex-col justify-between rounded-3xl bg-gradient-to-br from-[#e2f3ea]/85 via-white/75 to-[#f4faf7]/80 p-5 hover:-translate-y-1">
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4] shadow-xs">
                     <ShieldCheck className="h-4 w-4" />
                   </span>
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-emerald-900 ring-1 ring-emerald-300">
                     Audit Active
                   </span>
                 </div>
-                <h3 className="mt-3 text-base font-bold text-[#112e25]">
+                <h3 className="mt-3 text-base font-extrabold text-[#0d261f]">
                   Oversight Without Exposure
                 </h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                <p className="mt-1 text-xs font-medium leading-relaxed text-slate-600">
                   APAAR numbers stay masked while every export, flag, and profile access is logged.
                 </p>
               </div>
@@ -448,7 +449,7 @@ export default function AdminOverviewSection({ data, onNavigate }) {
               <button
                 type="button"
                 onClick={() => onNavigate("audit")}
-                className="mt-4 w-full rounded-full bg-[#13352b] py-2 text-xs font-bold text-white transition hover:bg-[#1b4a3c]"
+                className="mt-4 w-full rounded-full bg-[#13352b] py-2.5 text-xs font-extrabold text-[#9ce5c4] shadow-sm transition hover:bg-[#1b4a3c]"
               >
                 Inspect Audit Trail ({auditLogs.length})
               </button>
@@ -460,9 +461,9 @@ export default function AdminOverviewSection({ data, onNavigate }) {
       {/* RIGHT COLUMN: CALENDAR + CAMPUSES STRIP + LIVE AUDIT/INSTITUTE SWITCHER */}
       <div className="space-y-4 xl:col-span-4">
         {/* Mini Calendar Week Strip */}
-        <div className="animate-bento-in stagger-1 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
+        <div className="animate-bento-in stagger-1 v22-card rounded-3xl p-5 hover:-translate-y-1">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">December, 2026</h3>
+            <h3 className="text-sm font-extrabold text-[#0d261f]">December, 2026</h3>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -510,15 +511,15 @@ export default function AdminOverviewSection({ data, onNavigate }) {
         </div>
 
         {/* Participating Campuses Highlight Strip (matches Recent Documents 3-tile strip) */}
-        <div className="animate-bento-in stagger-2 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
+        <div className="animate-bento-in stagger-2 v22-card rounded-3xl p-5 hover:-translate-y-1">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-extrabold text-[#0d261f]">
               Participating Campuses
             </h3>
             <button
               type="button"
               onClick={() => onNavigate("institutions")}
-              className="text-xs font-semibold text-[#13352b] hover:underline"
+              className="rounded-full bg-[#e6f3ec] px-2.5 py-0.5 text-xs font-bold text-[#13352b] hover:bg-[#d3eadc]"
             >
               Manage all ({institutes.length})
             </button>
@@ -527,16 +528,16 @@ export default function AdminOverviewSection({ data, onNavigate }) {
           <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
             {institutes.slice(0, 3).map((inst, idx) => {
               const tints = [
-                "bg-emerald-50 text-emerald-700",
-                "bg-blue-50 text-blue-700",
-                "bg-amber-50 text-amber-700",
+                "bg-emerald-100/80 text-emerald-800",
+                "bg-sky-100/80 text-sky-800",
+                "bg-amber-100/80 text-amber-800",
               ];
               return (
                 <button
                   key={inst.id}
                   type="button"
                   onClick={() => onNavigate("institutions")}
-                  className="flex min-w-[132px] shrink-0 flex-col justify-between rounded-2xl border border-slate-100 bg-[#f8fbf9] p-2.5 text-left transition hover:border-emerald-200 hover:bg-[#eef6f1] sm:min-w-0 sm:shrink"
+                  className="v22-subcard flex min-w-[132px] shrink-0 flex-col justify-between rounded-2xl p-2.5 text-left sm:min-w-0 sm:shrink"
                 >
                   <div
                     className={`flex h-9 w-full items-center justify-center rounded-xl ${
@@ -558,11 +559,13 @@ export default function AdminOverviewSection({ data, onNavigate }) {
         </div>
 
         {/* Live Updates Switcher (Audit Trail | Institutions) */}
-        <div className="animate-bento-in stagger-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
+        <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5 hover:-translate-y-1">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Activity className="h-4 w-4 text-[#13352b]" />
-              <h3 className="text-sm font-bold text-slate-900">Live Activity</h3>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#e1f2e9] text-[#13352b]">
+                <Activity className="h-3.5 w-3.5" />
+              </span>
+              <h3 className="text-sm font-extrabold text-[#0d261f]">Live Activity</h3>
             </div>
 
             <div className="inline-flex rounded-full bg-[#eef4f0] p-0.5 text-[11px] font-semibold">
@@ -597,7 +600,7 @@ export default function AdminOverviewSection({ data, onNavigate }) {
                   <div
                     key={log.id}
                     onClick={() => onNavigate("audit")}
-                    className="flex cursor-pointer items-start justify-between gap-2.5 rounded-2xl border border-slate-100 bg-[#f9fcfa] p-3 transition hover:border-emerald-200"
+                    className="v22-subcard flex cursor-pointer items-start justify-between gap-2.5 rounded-2xl p-3"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-slate-900">
@@ -619,7 +622,7 @@ export default function AdminOverviewSection({ data, onNavigate }) {
                   <div
                     key={inst.id}
                     onClick={() => onNavigate("institutions")}
-                    className="flex cursor-pointer items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-[#f9fcfa] p-3 transition hover:border-emerald-200"
+                    className="v22-subcard flex cursor-pointer items-center justify-between gap-2 rounded-2xl p-3"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-slate-900">

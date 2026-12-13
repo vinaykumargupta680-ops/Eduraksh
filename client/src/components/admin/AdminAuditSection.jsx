@@ -103,25 +103,27 @@ export default function AdminAuditSection({ auditLogs = [] }) {
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in flex flex-col gap-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="animate-bento-in v22-card flex flex-col gap-3 rounded-3xl p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <ScrollText className="h-5 w-5 text-[#13352b]" />
-            <h2 className="text-base font-extrabold text-[#112e25] sm:text-lg">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
+              <ScrollText className="h-4 w-4" />
+            </span>
+            <h2 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
               Platform Activity &amp; Audit Trail
             </h2>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-1 text-xs font-medium text-slate-600">
             Immutable operational history recording actor, action, target, details, and timestamp.
           </p>
         </div>
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f4ed] px-3 py-1 text-xs font-semibold text-[#13352b]">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-3.5 py-1.5 text-xs font-bold text-[#9ce5c4] shadow-xs">
           <ShieldCheck className="h-3.5 w-3.5" />
           {filteredLogs.length} of {auditLogs.length} Events
         </div>
       </div>
 
-      <div className="animate-bento-in stagger-1 flex flex-col gap-3 rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs lg:flex-row lg:items-center">
+      <div className="animate-bento-in stagger-1 v22-card flex flex-col gap-3 rounded-3xl p-4 lg:flex-row lg:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -160,7 +162,7 @@ export default function AdminAuditSection({ auditLogs = [] }) {
         </div>
       </div>
 
-      <div className="animate-bento-in stagger-2 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+      <div className="animate-bento-in stagger-2 v22-card rounded-3xl p-5">
         <DataTable
           variant="emerald"
           columns={columns}
