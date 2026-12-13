@@ -1,11 +1,9 @@
 import { GraduationCap, Award, BookOpen, CheckCircle2, FileBadge } from "lucide-react";
 import toast from "react-hot-toast";
-import StatCard from "../common/StatCard";
 import DataTable from "../common/DataTable";
 
 /**
- * Academic Records view: Class 10/12 schooling, semester marksheets, SGPA/CGPA,
- * backlog details, and academic certificates.
+ * Academic Records view styled in Dashboard V22 mint & forest-emerald bento cards.
  */
 export default function StudentAcademicSection({ student }) {
   const records = student.records || [];
@@ -46,7 +44,7 @@ export default function StudentAcademicSection({ student }) {
     {
       header: "SGPA",
       key: "sgpa",
-      render: (row) => <span className="font-bold text-blue-700">{row.sgpa}</span>,
+      render: (row) => <span className="font-bold text-[#13352b]">{row.sgpa}</span>,
     },
     { header: "Credits", key: "credits", accessor: "credits" },
     {
@@ -66,34 +64,63 @@ export default function StudentAcademicSection({ student }) {
     },
   ];
 
+  const kpiCards = [
+    {
+      label: "CGPA / Avg SGPA",
+      value: avgSgpa,
+      sub: `${records.length} semester(s) published`,
+      icon: Award,
+      iconBg: "bg-[#13352b] text-[#9ce5c4]",
+    },
+    {
+      label: "Credits Earned",
+      value: totalCredits,
+      sub: `${student.course} · ${student.branch}`,
+      icon: GraduationCap,
+      iconBg: "bg-[#e7f4ed] text-[#13352b]",
+    },
+    {
+      label: "Active Backlogs",
+      value: backlogs.length,
+      sub: backlogs.length === 0 ? "Clear academic standing" : "Pending clearance",
+      icon: BookOpen,
+      iconBg: "bg-[#fbe9d6] text-[#8a4f16]",
+    },
+  ];
+
   return (
-    <div className="space-y-6">
-      {/* Course & CGPA Overview */}
+    <div className="space-y-4">
+      {/* V22 KPI Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard
-          title="CGPA / Avg SGPA"
-          value={avgSgpa}
-          subtitle={`${records.length} semester(s) published`}
-          icon={Award}
-          highlight="blue"
-        />
-        <StatCard
-          title="Credits Earned"
-          value={totalCredits}
-          subtitle={`${student.course} · ${student.branch}`}
-          icon={GraduationCap}
-          highlight="indigo"
-        />
-        <StatCard
-          title="Active Backlogs"
-          value={backlogs.length}
-          subtitle={backlogs.length === 0 ? "Clear academic standing" : "Pending clearance"}
-          icon={BookOpen}
-          highlight="slate"
-        />
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.label}
+              className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    {card.label}
+                  </p>
+                  <p className="mt-2 text-3xl font-extrabold tracking-tight text-[#112e25]">
+                    {card.value}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">{card.sub}</p>
+                </div>
+                <div
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${card.iconBg}`}
+                >
+                  <Icon className="h-5 w-5" />
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Class 10 & Class 12 Details */}
+      {/* Class 10 & Class 12 Bento Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {[
           { label: "Class 10 Details", data: schooling.class10 },
@@ -101,15 +128,15 @@ export default function StudentAcademicSection({ student }) {
         ].map(({ label, data }) => (
           <div
             key={label}
-            className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+            className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">{label}</h3>
-              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700">
+              <h3 className="text-sm font-bold text-[#112e25]">{label}</h3>
+              <span className="rounded-full bg-[#e7f3ec] px-3 py-0.5 text-xs font-bold text-[#13352b]">
                 {data?.year || "—"}
               </span>
             </div>
-            <dl className="mt-3 space-y-2 text-xs">
+            <dl className="mt-3.5 space-y-2 rounded-2xl bg-[#f7fbf9] p-4 text-xs">
               <div className="flex justify-between gap-2">
                 <dt className="text-slate-500">Board</dt>
                 <dd className="font-semibold text-slate-900">{data?.board || "—"}</dd>
@@ -138,7 +165,7 @@ export default function StudentAcademicSection({ student }) {
       {/* Semester-wise Marksheets */}
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold text-slate-900">
+          <h3 className="text-base font-bold text-[#112e25]">
             Semester-wise Marksheets &amp; Grades
           </h3>
           {records.length > 0 && (
@@ -156,13 +183,14 @@ export default function StudentAcademicSection({ student }) {
                   ),
                 ])
               }
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-full bg-[#13352b] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1a473a]"
             >
               Download Transcript Summary
             </button>
           )}
         </div>
         <DataTable
+          variant="emerald"
           columns={recordColumns}
           data={records}
           emptyTitle="No semester marksheets published"
@@ -171,17 +199,17 @@ export default function StudentAcademicSection({ student }) {
       </div>
 
       {/* Backlog Details */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <h3 className="text-base font-bold text-slate-900">Backlog Details</h3>
+      <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+        <h3 className="text-base font-bold text-[#112e25]">Backlog Details</h3>
         {backlogs.length === 0 ? (
-          <div className="mt-3 flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-medium text-emerald-800">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs font-medium text-[#112e25]">
+            <CheckCircle2 className="h-4 w-4 text-emerald-700" />
             <span>No active or pending academic backlogs across completed semesters.</span>
           </div>
         ) : (
           <ul className="mt-3 space-y-2 text-xs text-slate-700">
             {backlogs.map((b, idx) => (
-              <li key={idx} className="rounded-lg bg-amber-50 px-3 py-2">
+              <li key={idx} className="rounded-2xl bg-amber-50 px-3 py-2">
                 {b.subject} ({b.semester}) — {b.status}
               </li>
             ))}
@@ -190,10 +218,10 @@ export default function StudentAcademicSection({ student }) {
       </div>
 
       {/* Course Completion & Academic Certificates */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
         <div className="mb-3 flex items-center gap-2">
-          <FileBadge className="h-5 w-5 text-blue-700" />
-          <h3 className="text-base font-bold text-slate-900">
+          <FileBadge className="h-5 w-5 text-[#13352b]" />
+          <h3 className="text-base font-bold text-[#112e25]">
             Course Completion &amp; Academic Certificates
           </h3>
         </div>
@@ -206,7 +234,7 @@ export default function StudentAcademicSection({ student }) {
             {certificates.map((cert) => (
               <div
                 key={cert.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-emerald-950/5 bg-[#f5faf7] p-4 transition hover:bg-[#ebf5ef]"
               >
                 <div>
                   <p className="text-sm font-bold text-slate-900">{cert.title}</p>
@@ -226,7 +254,7 @@ export default function StudentAcademicSection({ student }) {
                       `Code: ${cert.code} | Issued: ${cert.issuedAt}`,
                     ])
                   }
-                  className="self-start rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                  className="self-start rounded-full bg-[#13352b] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1a473a]"
                 >
                   Download Demo Certificate
                 </button>

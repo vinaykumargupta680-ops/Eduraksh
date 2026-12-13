@@ -6,7 +6,7 @@ import { useAuth } from "../../context/useAuth";
 import { isValidApaar } from "../../utils/apaar";
 
 /**
- * My Profile view allowing students to inspect and update personal & academic identity fields.
+ * My Profile view styled in Dashboard V22 forest-emerald and mint bento cards.
  */
 export default function StudentProfileSection({ student, onUpdated }) {
   const { user } = useAuth();
@@ -50,7 +50,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
     const reader = new FileReader();
     reader.onload = () => {
       setForm((prev) => ({ ...prev, photoUrl: String(reader.result || "") }));
-      toast.success("Photo preview ready — click Save Profile to apply");
+      toast.success("Photo preview ready — click Update Profile to apply");
     };
     reader.readAsDataURL(file);
   };
@@ -73,36 +73,38 @@ export default function StudentProfileSection({ student, onUpdated }) {
     }
   };
 
+  const inputClass =
+    "mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-[#13352b] focus:bg-white focus:ring-2 focus:ring-[#13352b]/15 focus:outline-none";
+
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
-    >
-      {/* Profile Header & Photo Upload */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Dark Forest-Emerald Profile Hero Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] bg-gradient-to-r from-[#13352b] via-[#173f33] to-[#1c4b3d] p-6 text-white shadow-md">
         <div className="flex items-center gap-4">
           {form.photoUrl ? (
             <img
               src={form.photoUrl}
               alt={form.name}
-              className="h-16 w-16 rounded-2xl border border-slate-200 object-cover"
+              className="h-16 w-16 rounded-2xl border-2 border-[#9ce5c4]/50 object-cover shadow"
             />
           ) : (
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-700 text-white">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#9ce5c4] text-[#102d24] shadow">
               <User className="h-8 w-8" />
             </div>
           )}
           <div>
-            <h2 className="text-lg font-bold text-slate-900">My Profile</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-xl font-bold tracking-tight">
+              {form.name || "Student Profile"}
+            </h2>
+            <p className="mt-0.5 text-xs text-emerald-100/80">
               Manage your identity, contact details, and enrollment records (demo data).
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-            <Camera className="h-3.5 w-3.5 text-blue-700" />
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#f4b975] px-4 py-2 text-xs font-bold text-[#102d24] transition hover:bg-[#f7c88f]">
+            <Camera className="h-3.5 w-3.5" />
             Upload Photo
             <input
               type="file"
@@ -115,7 +117,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
             <button
               type="button"
               onClick={() => setForm((p) => ({ ...p, photoUrl: "" }))}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/15"
             >
               Remove
             </button>
@@ -123,180 +125,180 @@ export default function StudentProfileSection({ student, onUpdated }) {
         </div>
       </div>
 
-      {/* Personal Details */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Full Name
-          </label>
-          <input
-            type="text"
-            name="name"
-            required
-            value={form.name}
-            onChange={handleChange}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Date of Birth
-          </label>
-          <input
-            type="date"
-            name="dob"
-            required
-            value={form.dob}
-            onChange={handleChange}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Gender (Optional)
-          </label>
-          <select
-            name="gender"
-            value={form.gender}
-            onChange={handleChange}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-          >
-            <option value="">Select gender</option>
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-            <option value="Non-binary">Non-binary</option>
-            <option value="Prefer not to say">Prefer not to say</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Contact Details */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Mobile Number
-          </label>
-          <input
-            type="tel"
-            name="mobile"
-            value={form.mobile}
-            onChange={handleChange}
-            placeholder="+91 98100 00000"
-            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Email Address
-          </label>
-          <input
-            type="email"
-            name="email"
-            required
-            value={form.email}
-            onChange={handleChange}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-          />
-        </div>
-      </div>
-
-      {/* Academic Identity Details */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            College / Institute
-          </label>
-          <input
-            type="text"
-            disabled
-            value={student.instituteName || ""}
-            className="mt-1.5 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-600"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Affiliated University
-          </label>
-          <input
-            type="text"
-            name="university"
-            value={form.university}
-            onChange={handleChange}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Course &amp; Branch
-          </label>
-          <div className="mt-1.5 grid grid-cols-3 gap-2">
+      {/* Bento Form Body */}
+      <div className="space-y-6 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Full Name
+            </label>
             <input
               type="text"
-              name="course"
-              value={form.course}
+              name="name"
+              required
+              value={form.name}
               onChange={handleChange}
-              placeholder="B.Tech"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+              className={inputClass}
             />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Date of Birth
+            </label>
             <input
-              type="text"
-              name="branch"
-              value={form.branch}
+              type="date"
+              name="dob"
+              required
+              value={form.dob}
               onChange={handleChange}
-              placeholder="Branch"
-              className="col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Gender (Optional)
+            </label>
+            <select
+              name="gender"
+              value={form.gender}
+              onChange={handleChange}
+              className={inputClass}
+            >
+              <option value="">Select gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Non-binary">Non-binary</option>
+              <option value="Prefer not to say">Prefer not to say</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Mobile Number
+            </label>
+            <input
+              type="tel"
+              name="mobile"
+              value={form.mobile}
+              onChange={handleChange}
+              placeholder="+91 98100 00000"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Email Address
+            </label>
+            <input
+              type="email"
+              name="email"
+              required
+              value={form.email}
+              onChange={handleChange}
+              className={inputClass}
             />
           </div>
         </div>
-        <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Enrollment Number
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              College / Institute
+            </label>
+            <input
+              type="text"
+              disabled
+              value={student.instituteName || ""}
+              className="mt-1.5 w-full cursor-not-allowed rounded-2xl border border-slate-200 bg-slate-100/80 px-3.5 py-2.5 text-sm text-slate-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Affiliated University
+            </label>
+            <input
+              type="text"
+              name="university"
+              value={form.university}
+              onChange={handleChange}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Course &amp; Branch
+            </label>
+            <div className="mt-1.5 grid grid-cols-3 gap-2">
+              <input
+                type="text"
+                name="course"
+                value={form.course}
+                onChange={handleChange}
+                placeholder="B.Tech"
+                className="rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#13352b] focus:bg-white focus:outline-none"
+              />
+              <input
+                type="text"
+                name="branch"
+                value={form.branch}
+                onChange={handleChange}
+                placeholder="Branch"
+                className="col-span-2 rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#13352b] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Enrollment Number
+            </label>
+            <input
+              type="text"
+              name="enrollmentNo"
+              value={form.enrollmentNo}
+              onChange={handleChange}
+              className={`${inputClass} font-mono`}
+            />
+          </div>
+        </div>
+
+        {/* APAAR ID Field */}
+        <div className="rounded-2xl border border-[#d6e9de] bg-[#f2f8f4] p-4">
+          <label className="block text-xs font-semibold uppercase tracking-wide text-[#13352b]">
+            APAAR ID (12 Digits)
           </label>
           <input
             type="text"
-            name="enrollmentNo"
-            value={form.enrollmentNo}
+            name="apaarId"
+            maxLength={12}
+            inputMode="numeric"
+            value={form.apaarId}
             onChange={handleChange}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+            placeholder="901234567890"
+            className={`mt-1.5 w-full max-w-sm rounded-2xl border bg-white px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:ring-2 focus:outline-none ${
+              apaarError
+                ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
+                : "border-emerald-950/15 focus:border-[#13352b] focus:ring-[#13352b]/15"
+            }`}
           />
+          {apaarError && (
+            <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-600">
+              <AlertCircle className="h-3.5 w-3.5" /> {apaarError}
+            </p>
+          )}
         </div>
-      </div>
 
-      {/* APAAR ID Field */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-          APAAR ID (12 Digits)
-        </label>
-        <input
-          type="text"
-          name="apaarId"
-          maxLength={12}
-          inputMode="numeric"
-          value={form.apaarId}
-          onChange={handleChange}
-          placeholder="901234567890"
-          className={`mt-1.5 w-full max-w-sm rounded-lg border bg-white px-3.5 py-2 font-mono text-sm text-slate-900 focus:ring-2 focus:outline-none ${
-            apaarError
-              ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
-              : "border-slate-300 focus:border-blue-600 focus:ring-blue-600/20"
-          }`}
-        />
-        {apaarError && (
-          <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-600">
-            <AlertCircle className="h-3.5 w-3.5" /> {apaarError}
-          </p>
-        )}
-      </div>
-
-      <div className="flex justify-end border-t border-slate-100 pt-4">
-        <button
-          type="submit"
-          disabled={saving || Boolean(apaarError)}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <Save className="h-4 w-4" />
-          {saving ? "Saving..." : "Update Profile"}
-        </button>
+        <div className="flex justify-end border-t border-slate-100 pt-4">
+          <button
+            type="submit"
+            disabled={saving || Boolean(apaarError)}
+            className="inline-flex items-center gap-2 rounded-full bg-[#13352b] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-[#1a473a] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? "Saving..." : "Update Profile"}
+          </button>
+        </div>
       </div>
     </form>
   );

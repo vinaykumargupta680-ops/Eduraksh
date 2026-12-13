@@ -13,8 +13,7 @@ const statusBadge = {
 };
 
 /**
- * Verification Requests & Consent: review requester purpose & requested fields,
- * approve/reject data sharing, and audit past consent decisions.
+ * Verification Requests & Consent styled in Dashboard V22 mint & forest-emerald theme.
  */
 export default function StudentRequestsSection({ student, onUpdated }) {
   const { user } = useAuth();
@@ -74,19 +73,19 @@ export default function StudentRequestsSection({ student, onUpdated }) {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-xs text-blue-900">
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs text-[#112e25]">
         <strong>Consent First:</strong> Only the specific fields listed on each request are shared if you approve. Sensitive files and full APAAR IDs stay protected.
       </div>
 
       {/* Incoming & Processed Requests */}
-      <div className="space-y-4">
-        <h2 className="text-base font-bold text-slate-900">
+      <div className="space-y-3">
+        <h2 className="text-base font-bold text-[#112e25]">
           Authorized Verifier Requests ({requests.length})
         </h2>
 
         {requests.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          <div className="rounded-3xl border border-dashed border-emerald-950/15 bg-white p-8 text-center text-sm text-slate-500">
             No incoming verification requests at the moment.
           </div>
         ) : (
@@ -94,16 +93,18 @@ export default function StudentRequestsSection({ student, onUpdated }) {
             {requests.map((req) => (
               <div
                 key={req.id}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+                className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md"
               >
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Building2 className="h-4 w-4 text-blue-700" />
+                      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#e7f4ed] text-[#13352b]">
+                        <Building2 className="h-4 w-4" />
+                      </div>
                       <h3 className="text-sm font-bold text-slate-900">
                         {req.requesterName}
                       </h3>
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                      <span className="rounded-full bg-[#f3f8f5] px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
                         {req.organizationType}
                       </span>
                       <span
@@ -126,7 +127,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
                       {(req.requestedFields || []).map((field) => (
                         <span
                           key={field}
-                          className="rounded-md border border-blue-100 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700"
+                          className="rounded-full bg-[#e7f4ed] px-2.5 py-0.5 text-[11px] font-semibold text-[#13352b]"
                         >
                           {field}
                         </span>
@@ -146,7 +147,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
                         type="button"
                         disabled={processingId === req.id}
                         onClick={() => handleDecision(req.id, "Approved")}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-full bg-[#13352b] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1a473a] disabled:opacity-50"
                       >
                         <Check className="h-3.5 w-3.5" />
                         Approve
@@ -155,7 +156,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
                         type="button"
                         disabled={processingId === req.id}
                         onClick={() => handleDecision(req.id, "Rejected")}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                       >
                         <X className="h-3.5 w-3.5" />
                         Reject
@@ -172,12 +173,13 @@ export default function StudentRequestsSection({ student, onUpdated }) {
       {/* Past Consent Decisions */}
       <div>
         <div className="mb-3 flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-blue-700" />
-          <h3 className="text-base font-bold text-slate-900">
+          <ShieldCheck className="h-4 w-4 text-[#13352b]" />
+          <h3 className="text-base font-bold text-[#112e25]">
             Past Consent Decisions
           </h3>
         </div>
         <DataTable
+          variant="emerald"
           columns={consentColumns}
           data={consentHistory}
           emptyTitle="No consent decisions recorded yet"

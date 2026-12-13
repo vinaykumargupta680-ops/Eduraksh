@@ -254,10 +254,11 @@ export default function StudentDashboard() {
           )}
 
           {activeTab === "qr" && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                 <div className="lg:col-span-5">
                   <QRCard
+                    variant="emerald"
                     token={token}
                     studentName={student.name}
                     consentGiven={student.consentGiven}
@@ -269,14 +270,14 @@ export default function StudentDashboard() {
 
                 <div className="space-y-4 lg:col-span-7">
                   {/* Consent Toggle */}
-                  <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                       <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
                           <Lock className="h-5 w-5" />
                         </div>
                         <div>
-                          <h3 className="text-base font-bold text-slate-900">
+                          <h3 className="text-base font-bold text-[#112e25]">
                             QR Data-Sharing Consent
                           </h3>
                           <p className="mt-0.5 text-xs text-slate-500">
@@ -293,7 +294,7 @@ export default function StudentDashboard() {
                         onClick={handleToggleConsent}
                         className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition disabled:opacity-60 ${
                           student.consentGiven
-                            ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                            ? "bg-[#13352b] text-[#9ce5c4] hover:bg-[#1a473a]"
                             : "bg-slate-200 text-slate-700 hover:bg-slate-300"
                         }`}
                       >
@@ -308,12 +309,12 @@ export default function StudentDashboard() {
 
                   {/* Field Disclosure Rules */}
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
-                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-emerald-800">
+                    <div className="rounded-3xl border border-[#c7e2d3] bg-[#e7f4ed] p-5">
+                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#13352b]">
                         <CheckCircle2 className="h-4 w-4" />
                         Shared on Public Scan
                       </p>
-                      <ul className="mt-2.5 space-y-1 text-xs text-emerald-900">
+                      <ul className="mt-2.5 space-y-1.5 text-xs text-[#112e25]">
                         <li>• Student Name &amp; Course</li>
                         <li>• Masked APAAR ID (last 4 digits)</li>
                         <li>• Institute Name &amp; Status</li>
@@ -321,12 +322,12 @@ export default function StudentDashboard() {
                       </ul>
                     </div>
 
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
                       <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">
                         <EyeOff className="h-4 w-4" />
                         Protected (Never in QR)
                       </p>
-                      <ul className="mt-2.5 space-y-1 text-xs text-slate-600">
+                      <ul className="mt-2.5 space-y-1.5 text-xs text-slate-600">
                         <li>• Full 12-digit APAAR ID</li>
                         <li>• Date of Birth &amp; Gender</li>
                         <li>• Mobile Number &amp; Email</li>
@@ -338,10 +339,11 @@ export default function StudentDashboard() {
               </div>
 
               <div>
-                <h3 className="mb-3 text-base font-bold text-slate-900">
+                <h3 className="mb-3 text-base font-bold text-[#112e25]">
                   QR Verification History
                 </h3>
                 <DataTable
+                  variant="emerald"
                   columns={historyColumns}
                   data={student.verificationHistory || []}
                   emptyTitle="No QR scans logged yet"

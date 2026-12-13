@@ -15,35 +15,34 @@ import { formatDateTime, isValidApaar, maskApaarId } from "../../utils/apaar";
 
 const statusStyles = {
   Verified: {
-    box: "border-emerald-200 bg-emerald-50 text-emerald-900",
-    pill: "bg-emerald-600 text-white",
+    box: "border-emerald-200 bg-gradient-to-r from-[#e7f4ed] to-white text-[#112e25]",
+    pill: "bg-[#13352b] text-[#9ce5c4]",
     icon: CheckCircle2,
   },
   Pending: {
-    box: "border-amber-200 bg-amber-50 text-amber-900",
+    box: "border-amber-200 bg-amber-50/80 text-amber-900",
     pill: "bg-amber-500 text-white",
     icon: Clock,
   },
   "Action Required": {
-    box: "border-orange-200 bg-orange-50 text-orange-900",
+    box: "border-orange-200 bg-orange-50/80 text-orange-900",
     pill: "bg-orange-600 text-white",
     icon: AlertTriangle,
   },
   Rejected: {
-    box: "border-red-200 bg-red-50 text-red-900",
+    box: "border-red-200 bg-red-50/80 text-red-900",
     pill: "bg-red-600 text-white",
     icon: XCircle,
   },
   "Not Submitted": {
-    box: "border-slate-200 bg-slate-50 text-slate-800",
-    pill: "bg-slate-600 text-white",
+    box: "border-emerald-950/10 bg-white text-slate-800",
+    pill: "bg-slate-700 text-white",
     icon: Info,
   },
 };
 
 /**
- * APAAR ID Verification module: 12-digit validation, simulated request submission,
- * status tracking, correction instructions, and verification history.
+ * APAAR ID Verification view styled in Dashboard V22 mint & forest-emerald theme.
  */
 export default function StudentVerificationSection({ student, onUpdated }) {
   const { user } = useAuth();
@@ -106,25 +105,27 @@ export default function StudentVerificationSection({ student, onUpdated }) {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Prototype Disclaimer */}
-      <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
+    <div className="space-y-4">
+      {/* Prototype Disclaimer Banner */}
+      <div className="flex items-start gap-3 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs text-[#112e25]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
         <div>
           <strong className="font-bold">Demo / Simulated Verification:</strong> Format validation and status checks below demonstrate the end-to-end hackathon workflow and do not connect to live government APAAR servers.
         </div>
       </div>
 
-      {/* Current Request Status Banner */}
-      <div className={`rounded-xl border p-5 ${currentStyle.box}`}>
+      {/* Current Request Status Card */}
+      <div className={`rounded-3xl border p-6 shadow-xs ${currentStyle.box}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <StatusIcon className="h-6 w-6 shrink-0" />
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
+              <StatusIcon className="h-6 w-6" />
+            </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider opacity-80">
+              <p className="text-[11px] font-semibold uppercase tracking-wider opacity-75">
                 Current APAAR Request Status
               </p>
-              <div className="mt-1 flex items-center gap-2.5">
+              <div className="mt-1 flex flex-wrap items-center gap-2.5">
                 <span className={`rounded-full px-3 py-0.5 text-xs font-bold ${currentStyle.pill}`}>
                   {verification.status}
                 </span>
@@ -136,14 +137,14 @@ export default function StudentVerificationSection({ student, onUpdated }) {
           </div>
 
           {verification.submittedAt && (
-            <span className="text-xs opacity-80">
-              Last updated: {formatDateTime(verification.reviewedAt || verification.submittedAt)}
+            <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200/70">
+              Updated {formatDateTime(verification.reviewedAt || verification.submittedAt)}
             </span>
           )}
         </div>
 
         {verification.correctionNote && (
-          <div className="mt-4 rounded-lg border border-current/20 bg-white/70 px-3.5 py-2.5 text-xs font-medium">
+          <div className="mt-4 rounded-2xl border border-current/15 bg-white/80 px-4 py-3 text-xs font-medium">
             <strong>Correction Instructions:</strong> {verification.correctionNote}
           </div>
         )}
@@ -152,10 +153,10 @@ export default function StudentVerificationSection({ student, onUpdated }) {
       {/* Submit / Re-submit APAAR ID */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs"
       >
         <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-blue-700" />
+          <ShieldCheck className="h-5 w-5 text-[#13352b]" />
           <h3 className="text-base font-bold text-slate-900">
             Enter or Update APAAR ID for Verification
           </h3>
@@ -174,10 +175,10 @@ export default function StudentVerificationSection({ student, onUpdated }) {
               value={apaarInput}
               onChange={handleInputChange}
               placeholder="Enter 12-digit APAAR ID (e.g. 901234567890)"
-              className={`w-full rounded-lg border px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:ring-2 focus:outline-none ${
+              className={`w-full rounded-2xl border bg-[#f6faf8] px-4 py-2.5 font-mono text-sm text-slate-900 transition focus:bg-white focus:ring-2 focus:outline-none ${
                 error
                   ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
-                  : "border-slate-300 focus:border-blue-600 focus:ring-blue-600/20"
+                  : "border-emerald-950/15 focus:border-[#13352b] focus:ring-[#13352b]/15"
               }`}
             />
             {error && <p className="mt-1.5 text-xs font-medium text-red-600">{error}</p>}
@@ -186,26 +187,26 @@ export default function StudentVerificationSection({ student, onUpdated }) {
           <button
             type="submit"
             disabled={submitting || Boolean(error)}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#13352b] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-[#1a473a] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Send className="h-4 w-4" />
             {submitting ? "Submitting..." : "Submit Verification"}
           </button>
         </div>
 
-        {/* Hackathon Demo Review Simulator Controls */}
+        {/* Demo Status Simulator Pills */}
         <div className="mt-5 border-t border-slate-100 pt-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Demo Status Simulator (For Judge Walkthrough)
           </p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2.5 flex flex-wrap gap-2">
             {["Pending", "Verified", "Action Required", "Rejected"].map((st) => (
               <button
                 key={st}
                 type="button"
                 disabled={submitting}
                 onClick={() => handleSimulateStatus(st)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50"
+                className="rounded-full border border-emerald-950/10 bg-[#f3f8f5] px-3.5 py-1.5 text-xs font-semibold text-[#13352b] transition hover:bg-[#13352b] hover:text-white disabled:opacity-50"
               >
                 Simulate {st}
               </button>
@@ -215,7 +216,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
       </form>
 
       {/* Verification History */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+      <div className="rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs">
         <h3 className="text-base font-bold text-slate-900">
           APAAR Verification History
         </h3>
@@ -224,14 +225,14 @@ export default function StudentVerificationSection({ student, onUpdated }) {
             No verification requests submitted yet.
           </p>
         ) : (
-          <div className="mt-4 divide-y divide-slate-100">
+          <div className="mt-4 space-y-2.5">
             {verification.history.map((entry) => (
               <div
                 key={entry.id}
-                className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-100 bg-[#f8fbf9] px-4 py-3 sm:flex-row sm:items-center"
               >
                 <div>
-                  <span className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-800">
+                  <span className="inline-block rounded-full bg-[#e7f3ec] px-2.5 py-0.5 text-xs font-bold text-[#13352b]">
                     {entry.status}
                   </span>
                   <p className="mt-1 text-xs text-slate-600">{entry.note}</p>

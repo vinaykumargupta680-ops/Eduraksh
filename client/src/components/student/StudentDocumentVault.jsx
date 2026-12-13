@@ -62,8 +62,7 @@ const readFileValidated = (file) =>
   });
 
 /**
- * Document Vault: secure PDF/JPG/PNG uploads, preview modal, download,
- * and replacement/deletion enforcing college lock rules.
+ * Document Vault styled in Dashboard V22 mint & forest-emerald bento cards.
  */
 export default function StudentDocumentVault({ student, onUpdated }) {
   const { user } = useAuth();
@@ -153,31 +152,35 @@ export default function StudentDocumentVault({ student, onUpdated }) {
   const documents = student.documents || [];
 
   return (
-    <div className="space-y-6">
-      {/* Secure Upload Form */}
+    <div className="space-y-4">
+      {/* Secure Upload Card */}
       <form
         onSubmit={handleUpload}
-        className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs"
       >
-        <div className="flex items-center gap-2">
-          <Upload className="h-5 w-5 text-blue-700" />
-          <h2 className="text-base font-bold text-slate-900">
-            Upload Supporting Document
-          </h2>
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
+            <Upload className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-[#112e25]">
+              Upload Supporting Document
+            </h2>
+            <p className="text-xs text-slate-500">
+              Allowed: <strong>PDF, JPG, PNG</strong> (max 5 MB). Private &amp; protected from public links.
+            </p>
+          </div>
         </div>
-        <p className="mt-1 text-xs text-slate-500">
-          Allowed formats: <strong>PDF, JPG, PNG</strong> (max 5 MB). Files remain private and are never exposed via public links.
-        </p>
 
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
               Document Type
             </label>
             <select
               value={docType}
               onChange={(e) => setDocType(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+              className="mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#13352b] focus:bg-white focus:outline-none"
             >
               {DOC_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -188,7 +191,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
               Document Title
             </label>
             <input
@@ -196,19 +199,19 @@ export default function StudentDocumentVault({ student, onUpdated }) {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Updated Student ID Scan"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+              className="mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#13352b] focus:bg-white focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
               Select File (PDF/JPG/PNG)
             </label>
             <input
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
               onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-              className="mt-1.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+              className="mt-1.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-[#e7f4ed] file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-[#13352b] hover:file:bg-[#d5ebde]"
             />
           </div>
         </div>
@@ -222,7 +225,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
           <button
             type="submit"
             disabled={uploading || !selectedFile}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-[#1a473a] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Upload className="h-3.5 w-3.5" />
             {uploading ? "Uploading..." : "Upload Document"}
@@ -231,26 +234,26 @@ export default function StudentDocumentVault({ student, onUpdated }) {
       </form>
 
       {/* College Lock Rule Note */}
-      <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
+      <div className="flex items-start gap-2.5 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs text-[#112e25]">
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
         <span>
           <strong>College Rule:</strong> Official college-verified documents are locked and cannot be deleted or overwritten directly. Pending or correction-needed documents can be replaced or deleted anytime.
         </span>
       </div>
 
-      {/* Document List */}
+      {/* Document Bento Grid */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {documents.map((doc) => {
           const locked = doc.lockedByCollege || doc.status === "Verified";
           return (
             <div
               key={doc.id}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+              className="flex flex-col justify-between rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#e7f4ed] text-[#13352b]">
                       <FileText className="h-5 w-5" />
                     </div>
                     <div>
@@ -276,10 +279,10 @@ export default function StudentDocumentVault({ student, onUpdated }) {
 
                 {doc.note && (
                   <p
-                    className={`mt-2.5 rounded-lg px-3 py-2 text-xs ${
+                    className={`mt-2.5 rounded-2xl px-3.5 py-2 text-xs ${
                       doc.status === "Correction Needed"
                         ? "bg-red-50 text-red-700"
-                        : "bg-slate-50 text-slate-600"
+                        : "bg-[#f6faf8] text-slate-600"
                     }`}
                   >
                     {doc.note}
@@ -291,7 +294,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
                 <button
                   type="button"
                   onClick={() => setPreviewDoc(doc)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   Preview
@@ -299,7 +302,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
                 <button
                   type="button"
                   onClick={() => handleDownload(doc)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Download
@@ -311,7 +314,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
                   </span>
                 ) : (
                   <div className="ml-auto flex items-center gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#e7f4ed] px-3 py-1.5 text-xs font-semibold text-[#13352b] hover:bg-[#d5ebde]">
                       <RefreshCw className="h-3.5 w-3.5" />
                       Replace
                       <input
@@ -326,7 +329,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
                       type="button"
                       disabled={busyDocId === doc.id}
                       onClick={() => handleDelete(doc)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Delete
@@ -341,11 +344,11 @@ export default function StudentDocumentVault({ student, onUpdated }) {
 
       {/* Document Preview Modal */}
       {previewDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-xl rounded-3xl border border-emerald-950/10 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div>
-                <h3 className="text-base font-bold text-slate-900">{previewDoc.title}</h3>
+                <h3 className="text-base font-bold text-[#112e25]">{previewDoc.title}</h3>
                 <p className="text-xs text-slate-500">
                   {previewDoc.fileName} · {previewDoc.status}
                 </p>
@@ -353,26 +356,26 @@ export default function StudentDocumentVault({ student, onUpdated }) {
               <button
                 type="button"
                 onClick={() => setPreviewDoc(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="p-5">
+            <div className="p-6">
               {previewDoc.dataUrl && previewDoc.mimeType.startsWith("image/") ? (
                 <img
                   src={previewDoc.dataUrl}
                   alt={previewDoc.title}
-                  className="mx-auto max-h-80 rounded-xl border border-slate-200 object-contain"
+                  className="mx-auto max-h-80 rounded-2xl border border-slate-200 object-contain"
                 />
               ) : previewDoc.dataUrl && previewDoc.mimeType === "application/pdf" ? (
                 <iframe
                   src={previewDoc.dataUrl}
                   title={previewDoc.title}
-                  className="h-80 w-full rounded-xl border border-slate-200"
+                  className="h-80 w-full rounded-2xl border border-slate-200"
                 />
               ) : (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 font-mono text-xs whitespace-pre-wrap text-slate-700">
+                <div className="rounded-2xl border border-emerald-950/10 bg-[#f5faf7] p-5 font-mono text-xs whitespace-pre-wrap text-slate-700">
                   {previewDoc.previewText ||
                     `Demo Preview: ${previewDoc.title}\nFile: ${previewDoc.fileName}`}
                 </div>

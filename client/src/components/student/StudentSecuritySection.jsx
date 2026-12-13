@@ -7,8 +7,7 @@ import { useAuth } from "../../context/useAuth";
 import { formatDateTime } from "../../utils/apaar";
 
 /**
- * Security & Privacy Settings: password update, sign out, optional 2FA toggle,
- * global data-sharing consent control, and recent login/access activity.
+ * Security & Privacy Settings styled in Dashboard V22 mint & forest-emerald theme.
  */
 export default function StudentSecuritySection({
   student,
@@ -89,21 +88,26 @@ export default function StudentSecuritySection({
     },
   ];
 
+  const inputClass =
+    "mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-[#13352b] focus:bg-white focus:outline-none";
+
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Change Password */}
         <form
           onSubmit={handlePasswordChange}
-          className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-6"
+          className="space-y-4 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs lg:col-span-6"
         >
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-5 w-5 text-blue-700" />
-            <h2 className="text-base font-bold text-slate-900">Change Password</h2>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
+              <KeyRound className="h-4 w-4" />
+            </div>
+            <h2 className="text-base font-bold text-[#112e25]">Change Password</h2>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
               Current Password
             </label>
             <input
@@ -112,13 +116,13 @@ export default function StudentSecuritySection({
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Enter current password (demo123)"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+              className={inputClass}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 New Password
               </label>
               <input
@@ -128,11 +132,11 @@ export default function StudentSecuritySection({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Min 4 chars"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Confirm New Password
               </label>
               <input
@@ -142,7 +146,7 @@ export default function StudentSecuritySection({
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Repeat password"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                className={inputClass}
               />
             </div>
           </div>
@@ -151,7 +155,7 @@ export default function StudentSecuritySection({
             <button
               type="button"
               onClick={logout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign Out
@@ -159,7 +163,7 @@ export default function StudentSecuritySection({
             <button
               type="submit"
               disabled={savingPassword}
-              className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+              className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#1a473a] disabled:opacity-60"
             >
               {savingPassword ? "Updating..." : "Update Password"}
             </button>
@@ -167,16 +171,18 @@ export default function StudentSecuritySection({
         </form>
 
         {/* Privacy & Two-Factor Controls */}
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-6">
-          <div className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-blue-700" />
-            <h2 className="text-base font-bold text-slate-900">
+        <div className="space-y-4 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs lg:col-span-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#e7f4ed] text-[#13352b]">
+              <Shield className="h-4 w-4" />
+            </div>
+            <h2 className="text-base font-bold text-[#112e25]">
               Privacy &amp; Authentication Controls
             </h2>
           </div>
 
           {/* 2FA Toggle */}
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-emerald-950/5 bg-[#f5faf7] p-4">
             <div>
               <p className="text-sm font-bold text-slate-900">
                 Two-Factor Authentication (Optional)
@@ -191,9 +197,9 @@ export default function StudentSecuritySection({
               aria-checked={twoFactorEnabled}
               disabled={toggling2fa}
               onClick={handleToggle2fa}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
                 twoFactorEnabled
-                  ? "bg-emerald-600 text-white"
+                  ? "bg-[#13352b] text-[#9ce5c4]"
                   : "bg-slate-200 text-slate-700 hover:bg-slate-300"
               }`}
             >
@@ -202,9 +208,9 @@ export default function StudentSecuritySection({
           </div>
 
           {/* Global Data Sharing Toggle */}
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-emerald-950/5 bg-[#f5faf7] p-4">
             <div className="flex items-start gap-2.5">
-              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
               <div>
                 <p className="text-sm font-bold text-slate-900">
                   Public QR Verification Consent
@@ -220,9 +226,9 @@ export default function StudentSecuritySection({
               aria-checked={student.consentGiven}
               disabled={togglingConsent}
               onClick={onToggleConsent}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
                 student.consentGiven
-                  ? "bg-emerald-600 text-white"
+                  ? "bg-[#13352b] text-[#9ce5c4]"
                   : "bg-slate-200 text-slate-700 hover:bg-slate-300"
               }`}
             >
@@ -235,12 +241,13 @@ export default function StudentSecuritySection({
       {/* Recent Login & Access Activity */}
       <div>
         <div className="mb-3 flex items-center gap-2">
-          <Activity className="h-4 w-4 text-blue-700" />
-          <h3 className="text-base font-bold text-slate-900">
+          <Activity className="h-4 w-4 text-[#13352b]" />
+          <h3 className="text-base font-bold text-[#112e25]">
             Recent Login &amp; Access Activity
           </h3>
         </div>
         <DataTable
+          variant="emerald"
           columns={activityColumns}
           data={accessActivity}
           emptyTitle="No access activity logged yet"
