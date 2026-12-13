@@ -54,19 +54,22 @@ export default function StudentShell({
         )}
 
         {/* Compact Dark Forest-Emerald Floating Icon Rail (Desktop) */}
-        <aside className="animate-bento-in sticky top-5 hidden h-[calc(100vh-2.5rem)] w-[72px] shrink-0 flex-col items-center justify-between rounded-[28px] border border-white/15 bg-[#13352b]/88 py-5 text-white shadow-xl backdrop-blur-xl lg:flex">
+        <aside className="animate-bento-in sticky top-5 z-40 hidden h-[calc(100vh-2.5rem)] w-[72px] shrink-0 flex-col items-center justify-between rounded-[28px] border border-white/15 bg-[#13352b]/90 py-5 text-white shadow-xl backdrop-blur-xl lg:flex">
           {/* Brand Emblem */}
           <button
             type="button"
             onClick={() => onSelect("dashboard")}
-            title="VidyaSatya · APAAR Connect"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-emerald-300 transition-transform duration-200 hover:scale-105 hover:bg-white/15 active:scale-95"
+            aria-label="VidyaSatya · APAAR Connect"
+            className="group relative flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-emerald-300 transition-transform duration-200 hover:scale-105 hover:bg-white/15 active:scale-95"
           >
             <ShieldCheck className="h-5 w-5" />
+            <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#9ce5c4]/35 bg-[#0c221b] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
+              VidyaSatya · APAAR Connect
+            </span>
           </button>
 
           {/* 9 Navigation Icons */}
-          <nav className="flex flex-col items-center gap-1.5">
+          <nav className="flex flex-col items-center gap-1.5 overflow-visible">
             {items.map((item) => {
               const Icon = item.icon;
               const active = activeId === item.id;
@@ -75,7 +78,6 @@ export default function StudentShell({
                   key={item.id}
                   type="button"
                   onClick={() => onSelect(item.id)}
-                  title={item.label}
                   aria-label={item.label}
                   className={`group relative flex h-10 w-10 items-center justify-center rounded-full transition-all duration-200 hover:scale-110 active:scale-90 ${
                     active
@@ -90,8 +92,8 @@ export default function StudentShell({
                     </span>
                   )}
 
-                  {/* Floating Tooltip Label */}
-                  <span className="pointer-events-none absolute left-14 z-50 translate-x-1 whitespace-nowrap rounded-lg bg-[#0f2921] px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-lg transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100">
+                  {/* Floating Tooltip Label (positioned cleanly above & over cards) */}
+                  <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#9ce5c4]/35 bg-[#0c221b] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
                     {item.label}
                   </span>
                 </button>
@@ -104,20 +106,24 @@ export default function StudentShell({
             <button
               type="button"
               onClick={handleResetDemo}
-              title="Reset Demo Data"
               aria-label="Reset Demo Data"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-emerald-100/70 transition hover:bg-white/10 hover:text-white"
+              className="group relative flex h-9 w-9 items-center justify-center rounded-full text-emerald-100/70 transition hover:bg-white/10 hover:text-white"
             >
               <RotateCcw className="h-4 w-4" />
+              <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#9ce5c4]/35 bg-[#0c221b] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
+                Reset Demo Data
+              </span>
             </button>
             <button
               type="button"
               onClick={logout}
-              title="Sign Out"
               aria-label="Sign Out"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-emerald-100/70 transition hover:bg-red-500/20 hover:text-red-200"
+              className="group relative flex h-9 w-9 items-center justify-center rounded-full text-emerald-100/70 transition hover:bg-red-500/20 hover:text-red-200"
             >
               <LogOut className="h-4 w-4" />
+              <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-red-300/35 bg-[#0c221b] px-3 py-1.5 text-xs font-semibold text-red-100 opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
+                Sign Out
+              </span>
             </button>
           </div>
         </aside>
