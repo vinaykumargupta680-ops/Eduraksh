@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 
 const ROLE_THEMES = {
-  College: { r: 255, g: 122, b: 92, warmth: 1.0 },
-  Student: { r: 255, g: 146, b: 102, warmth: 1.08 },
-  Admin: { r: 238, g: 108, b: 118, warmth: 0.94 },
+  College: { r: 25, g: 132, b: 96, warmth: 1.0 },
+  Student: { r: 62, g: 186, b: 138, warmth: 1.08 },
+  Admin: { r: 224, g: 162, b: 84, warmth: 0.96 },
 };
 
 /**
@@ -234,7 +234,7 @@ export default function AmbientCanvas({
 
       const { r, g, b, warmth } = currentRoleTheme;
 
-      ctx.fillStyle = "#C8D0DC";
+      ctx.fillStyle = "#C1D3C9";
       ctx.fillRect(0, 0, width, height);
 
       const coolGrad = ctx.createRadialGradient(
@@ -245,9 +245,9 @@ export default function AmbientCanvas({
         height * 0.36,
         Math.max(width, height) * 0.78
       );
-      coolGrad.addColorStop(0, "rgba(226, 232, 241, 0.72)");
-      coolGrad.addColorStop(0.55, "rgba(196, 205, 219, 0.35)");
-      coolGrad.addColorStop(1, "rgba(176, 186, 203, 0)");
+      coolGrad.addColorStop(0, "rgba(229, 242, 235, 0.74)");
+      coolGrad.addColorStop(0.55, "rgba(186, 212, 198, 0.36)");
+      coolGrad.addColorStop(1, "rgba(164, 194, 178, 0)");
       ctx.fillStyle = coolGrad;
       ctx.fillRect(0, 0, width, height);
 
@@ -257,10 +257,10 @@ export default function AmbientCanvas({
       const wMul = warmBoost * warmth;
 
       const warmGrad = ctx.createRadialGradient(warmX, warmY, 10, warmX, warmY, warmRadius);
-      warmGrad.addColorStop(0, `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${0.38 * wMul})`);
-      warmGrad.addColorStop(0.4, `rgba(248, 177, 149, ${0.24 * wMul})`);
-      warmGrad.addColorStop(0.75, `rgba(228, 186, 178, ${0.1 * wMul})`);
-      warmGrad.addColorStop(1, "rgba(200, 208, 220, 0)");
+      warmGrad.addColorStop(0, `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${0.32 * wMul})`);
+      warmGrad.addColorStop(0.4, `rgba(155, 226, 194, ${0.28 * wMul})`);
+      warmGrad.addColorStop(0.75, `rgba(218, 236, 226, ${0.12 * wMul})`);
+      warmGrad.addColorStop(1, "rgba(193, 211, 201, 0)");
       ctx.fillStyle = warmGrad;
       ctx.fillRect(0, 0, width, height);
     };
@@ -283,13 +283,13 @@ export default function AmbientCanvas({
           0,
           `rgba(${Math.round(currentRoleTheme.r)}, ${Math.round(currentRoleTheme.g)}, ${Math.round(currentRoleTheme.b)}, 0.22)`
         );
-        shadowGrad.addColorStop(0.35, "rgba(88, 98, 118, 0.22)");
-        shadowGrad.addColorStop(0.7, "rgba(110, 122, 142, 0.1)");
-        shadowGrad.addColorStop(1, "rgba(110, 122, 142, 0)");
+        shadowGrad.addColorStop(0.35, "rgba(17, 49, 39, 0.2)");
+        shadowGrad.addColorStop(0.7, "rgba(56, 98, 82, 0.1)");
+        shadowGrad.addColorStop(1, "rgba(56, 98, 82, 0)");
       } else {
-        shadowGrad.addColorStop(0, "rgba(72, 82, 98, 0.34)");
-        shadowGrad.addColorStop(0.55, "rgba(92, 102, 120, 0.14)");
-        shadowGrad.addColorStop(1, "rgba(92, 102, 120, 0)");
+        shadowGrad.addColorStop(0, "rgba(17, 49, 39, 0.28)");
+        shadowGrad.addColorStop(0.55, "rgba(46, 84, 68, 0.14)");
+        shadowGrad.addColorStop(1, "rgba(46, 84, 68, 0)");
       }
       ctx.fillStyle = shadowGrad;
       ctx.beginPath();
@@ -302,14 +302,14 @@ export default function AmbientCanvas({
 
       if (s.material === "glass") {
         bodyGrad.addColorStop(0, "rgba(255, 255, 255, 0.92)");
-        bodyGrad.addColorStop(0.38, "rgba(245, 247, 250, 0.56)");
-        bodyGrad.addColorStop(0.78, "rgba(224, 230, 239, 0.42)");
+        bodyGrad.addColorStop(0.38, "rgba(238, 248, 243, 0.56)");
+        bodyGrad.addColorStop(0.78, "rgba(206, 232, 219, 0.42)");
         bodyGrad.addColorStop(1, "rgba(255, 255, 255, 0.85)");
       } else {
         bodyGrad.addColorStop(0, "#FFFFFF");
-        bodyGrad.addColorStop(0.35, "#F6F7FA");
-        bodyGrad.addColorStop(0.76, "#E1E5EC");
-        bodyGrad.addColorStop(1, "#CCD2DC");
+        bodyGrad.addColorStop(0.35, "#F2F8F5");
+        bodyGrad.addColorStop(0.76, "#D6E6DD");
+        bodyGrad.addColorStop(1, "#BDD2C6");
       }
 
       ctx.fillStyle = bodyGrad;
@@ -329,8 +329,8 @@ export default function AmbientCanvas({
         0,
         `rgba(${Math.round(currentRoleTheme.r)}, ${Math.round(currentRoleTheme.g)}, ${Math.round(currentRoleTheme.b)}, ${0.14 + s.warmTint * 0.42})`
       );
-      rimGrad.addColorStop(0.68, "rgba(255, 142, 112, 0)");
-      rimGrad.addColorStop(1, "rgba(255, 142, 112, 0)");
+      rimGrad.addColorStop(0.68, "rgba(155, 226, 194, 0)");
+      rimGrad.addColorStop(1, "rgba(155, 226, 194, 0)");
       ctx.fillStyle = rimGrad;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
@@ -388,9 +388,9 @@ export default function AmbientCanvas({
 
       if (pointer.active) {
         const spot = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 260);
-        spot.addColorStop(0, "rgba(255, 138, 107, 0.12)");
-        spot.addColorStop(0.5, "rgba(255, 255, 255, 0.14)");
-        spot.addColorStop(1, "rgba(255, 145, 115, 0)");
+        spot.addColorStop(0, "rgba(155, 226, 194, 0.2)");
+        spot.addColorStop(0.5, "rgba(255, 255, 255, 0.15)");
+        spot.addColorStop(1, "rgba(25, 94, 74, 0)");
         ctx.fillStyle = spot;
         ctx.fillRect(0, 0, width, height);
       }
@@ -453,16 +453,16 @@ export default function AmbientCanvas({
         const grad = ctx.createLinearGradient(xTop - w, 0, xTop + skew + w, height);
         if (b.hue === "coral") {
           grad.addColorStop(0, "rgba(255, 255, 255, 0)");
-          grad.addColorStop(0.45, `rgba(255, 132, 102, ${b.alpha})`);
-          grad.addColorStop(0.65, `rgba(255, 190, 165, ${b.alpha * 0.7})`);
+          grad.addColorStop(0.45, `rgba(25, 138, 99, ${b.alpha})`);
+          grad.addColorStop(0.65, `rgba(155, 226, 194, ${b.alpha * 0.85})`);
           grad.addColorStop(1, "rgba(255, 255, 255, 0)");
         } else if (b.hue === "amber") {
           grad.addColorStop(0, "rgba(255, 255, 255, 0)");
-          grad.addColorStop(0.5, `rgba(255, 212, 168, ${b.alpha})`);
+          grad.addColorStop(0.5, `rgba(244, 185, 117, ${b.alpha * 0.9})`);
           grad.addColorStop(1, "rgba(255, 255, 255, 0)");
         } else if (b.hue === "lavender") {
           grad.addColorStop(0, "rgba(255, 255, 255, 0)");
-          grad.addColorStop(0.5, `rgba(196, 204, 238, ${b.alpha})`);
+          grad.addColorStop(0.5, `rgba(155, 226, 194, ${b.alpha * 1.1})`);
           grad.addColorStop(1, "rgba(255, 255, 255, 0)");
         } else {
           grad.addColorStop(0, "rgba(255, 255, 255, 0)");
@@ -485,7 +485,7 @@ export default function AmbientCanvas({
         const ry = height * (0.32 + (r % 2) * 0.34) + Math.cos(time * 0.00055 + r) * 32 - parallaxY * 0.35;
         const radius = 130 + Math.sin(time * 0.001 + r * 1.9) * 38;
 
-        ctx.strokeStyle = r >= 3 ? "rgba(255, 138, 107, 0.15)" : "rgba(255, 255, 255, 0.52)";
+        ctx.strokeStyle = r >= 3 ? "rgba(155, 226, 194, 0.25)" : "rgba(255, 255, 255, 0.52)";
         ctx.lineWidth = 16;
         ctx.beginPath();
         ctx.arc(rx, ry, radius, 0, Math.PI * 2);
@@ -512,7 +512,7 @@ export default function AmbientCanvas({
 
         const twinkle = 0.45 + Math.sin(time * 0.003 + m.phase) * 0.45;
         ctx.fillStyle = m.warm
-          ? `rgba(255, 132, 102, ${twinkle * 0.55})`
+          ? `rgba(25, 132, 96, ${twinkle * 0.55})`
           : `rgba(255, 255, 255, ${twinkle * 0.95})`;
         ctx.beginPath();
         ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
@@ -548,8 +548,8 @@ export default function AmbientCanvas({
         ctx.rotate(time * rc.speed + idx);
         ctx.setLineDash(rc.dash);
         ctx.strokeStyle = rc.coral
-          ? `rgba(255, 107, 74, ${rc.alpha})`
-          : `rgba(110, 120, 138, ${rc.alpha})`;
+          ? `rgba(17, 49, 39, ${rc.alpha * 1.25})`
+          : `rgba(62, 96, 82, ${rc.alpha})`;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(0, 0, rc.r, 0, Math.PI * 2);
@@ -559,7 +559,7 @@ export default function AmbientCanvas({
         const ox = Math.cos(nodeAngle) * rc.r;
         const oy = Math.sin(nodeAngle) * rc.r;
         ctx.setLineDash([]);
-        ctx.fillStyle = rc.coral ? "#FF6B4A" : "#8A92A0";
+        ctx.fillStyle = rc.coral ? "#195e4a" : "#f4b975";
         ctx.beginPath();
         ctx.arc(ox, oy, 3, 0, Math.PI * 2);
         ctx.fill();
@@ -590,8 +590,8 @@ export default function AmbientCanvas({
             const alpha = (1 - dist / maxDist) * 0.25;
             ctx.strokeStyle =
               a.verified && b.verified
-                ? `rgba(255, 107, 74, ${alpha * 1.35})`
-                : `rgba(110, 120, 136, ${alpha})`;
+                ? `rgba(25, 94, 74, ${alpha * 1.45})`
+                : `rgba(74, 110, 96, ${alpha})`;
             ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
@@ -614,7 +614,7 @@ export default function AmbientCanvas({
         const cdist = Math.hypot(a.x - pointer.x, a.y - pointer.y);
         if (cdist < cursorDist) {
           const cAlpha = (1 - cdist / cursorDist) * 0.42;
-          ctx.strokeStyle = `rgba(255, 107, 74, ${cAlpha})`;
+          ctx.strokeStyle = `rgba(25, 94, 74, ${cAlpha})`;
           ctx.lineWidth = 1.15;
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
@@ -634,8 +634,8 @@ export default function AmbientCanvas({
         const py = p.ay + (p.by - p.ay) * p.t;
 
         const glow = ctx.createRadialGradient(px, py, 0, px, py, 10);
-        glow.addColorStop(0, "rgba(255, 107, 74, 0.9)");
-        glow.addColorStop(1, "rgba(255, 107, 74, 0)");
+        glow.addColorStop(0, "rgba(155, 226, 194, 0.95)");
+        glow.addColorStop(1, "rgba(25, 94, 74, 0)");
         ctx.fillStyle = glow;
         ctx.beginPath();
         ctx.arc(px, py, 10, 0, Math.PI * 2);
@@ -646,7 +646,7 @@ export default function AmbientCanvas({
         const n = nodes[i];
         if (n.verified) {
           const haloR = n.r * (2.4 + Math.sin(time * 0.003 + n.phase) * 0.6);
-          ctx.fillStyle = "rgba(255, 107, 74, 0.16)";
+          ctx.fillStyle = "rgba(155, 226, 194, 0.34)";
           ctx.beginPath();
           ctx.arc(n.x, n.y, haloR, 0, Math.PI * 2);
           ctx.fill();
@@ -654,7 +654,7 @@ export default function AmbientCanvas({
 
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-        ctx.fillStyle = n.verified ? "rgba(255, 107, 74, 0.78)" : "rgba(116, 125, 140, 0.48)";
+        ctx.fillStyle = n.verified ? "rgba(17, 49, 39, 0.85)" : "rgba(74, 110, 96, 0.5)";
         ctx.fill();
       }
 
@@ -670,9 +670,9 @@ export default function AmbientCanvas({
       const aura1R = Math.max(width, height) * (0.46 + Math.sin(time * 0.0009) * 0.05);
 
       const g1 = ctx.createRadialGradient(aura1X, aura1Y, 10, aura1X, aura1Y, aura1R);
-      g1.addColorStop(0, "rgba(255, 122, 92, 0.36)");
-      g1.addColorStop(0.55, "rgba(250, 186, 166, 0.16)");
-      g1.addColorStop(1, "rgba(236, 238, 241, 0)");
+      g1.addColorStop(0, "rgba(25, 132, 96, 0.28)");
+      g1.addColorStop(0.55, "rgba(155, 226, 194, 0.22)");
+      g1.addColorStop(1, "rgba(193, 211, 201, 0)");
       ctx.fillStyle = g1;
       ctx.fillRect(0, 0, width, height);
 
@@ -704,21 +704,21 @@ export default function AmbientCanvas({
         ctx.lineCap = "round";
         ctx.lineWidth = ribbon.thickness;
         ctx.strokeStyle = ribbon.warm
-          ? "rgba(255, 146, 118, 0.11)"
+          ? "rgba(155, 226, 194, 0.2)"
           : "rgba(255, 255, 255, 0.42)";
         ctx.stroke();
 
         ctx.lineWidth = 1.2;
         ctx.strokeStyle = ribbon.warm
-          ? "rgba(255, 122, 92, 0.18)"
+          ? "rgba(25, 94, 74, 0.22)"
           : "rgba(255, 255, 255, 0.65)";
         ctx.stroke();
       }
 
       const cursorSpot = ctx.createRadialGradient(pointer.x, pointer.y, 10, pointer.x, pointer.y, 320);
-      cursorSpot.addColorStop(0, "rgba(255, 118, 84, 0.22)");
-      cursorSpot.addColorStop(0.5, "rgba(255, 178, 154, 0.08)");
-      cursorSpot.addColorStop(1, "rgba(255, 168, 142, 0)");
+      cursorSpot.addColorStop(0, "rgba(155, 226, 194, 0.28)");
+      cursorSpot.addColorStop(0.5, "rgba(25, 132, 96, 0.1)");
+      cursorSpot.addColorStop(1, "rgba(25, 94, 74, 0)");
       ctx.fillStyle = cursorSpot;
       ctx.fillRect(0, 0, width, height);
 
