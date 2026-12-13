@@ -46,7 +46,7 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+      <div className="animate-bento-in flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
             <Bell className="h-5 w-5" />
@@ -103,15 +103,17 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {visible.map((item) => (
-            <div
-              key={item.id}
-              className={`flex flex-col justify-between gap-3 rounded-3xl border p-5 shadow-xs transition-all duration-300 hover:-translate-y-0.5 sm:flex-row sm:items-center ${
-                item.read
-                  ? "border-emerald-950/5 bg-white"
-                  : "border-[#bce0cc] bg-gradient-to-r from-[#eef7f2] to-white"
-              }`}
-            >
+          {visible.map((item, idx) => {
+            const staggers = ["stagger-1", "stagger-2", "stagger-3"];
+            return (
+              <div
+                key={item.id}
+                className={`animate-bento-in ${staggers[idx % staggers.length]} flex flex-col justify-between gap-3 rounded-3xl border p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md sm:flex-row sm:items-center ${
+                  item.read
+                    ? "border-emerald-950/5 bg-white"
+                    : "border-[#bce0cc] bg-gradient-to-r from-[#eef7f2] to-white"
+                }`}
+              >
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   {!item.read && (
@@ -142,7 +144,8 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
                 </button>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

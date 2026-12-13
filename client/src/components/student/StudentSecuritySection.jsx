@@ -97,7 +97,7 @@ export default function StudentSecuritySection({
         {/* Change Password */}
         <form
           onSubmit={handlePasswordChange}
-          className="space-y-4 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs lg:col-span-6"
+          className="animate-bento-in stagger-1 space-y-4 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs transition-all duration-300 hover:shadow-md lg:col-span-6"
         >
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
@@ -171,7 +171,7 @@ export default function StudentSecuritySection({
         </form>
 
         {/* Privacy & Two-Factor Controls */}
-        <div className="space-y-4 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs lg:col-span-6">
+        <div className="animate-bento-in stagger-2 space-y-4 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs transition-all duration-300 hover:shadow-md lg:col-span-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#e7f4ed] text-[#13352b]">
               <Shield className="h-4 w-4" />
@@ -239,7 +239,7 @@ export default function StudentSecuritySection({
       </div>
 
       {/* Recent Login & Access Activity */}
-      <div>
+      <div className="animate-bento-in stagger-3">
         <div className="mb-3 flex items-center gap-2">
           <Activity className="h-4 w-4 text-[#13352b]" />
           <h3 className="text-base font-bold text-[#112e25]">

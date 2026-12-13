@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import StudentShell from "../../components/student/StudentShell";
+import StudentLoadingSkeleton from "../../components/student/StudentLoadingSkeleton";
 import DataTable from "../../components/common/DataTable";
 import QRCard from "../../components/common/QRCard";
 import StudentOverview from "../../components/student/StudentOverview";
@@ -89,9 +90,13 @@ export default function StudentDashboard() {
 
   useEffect(() => {
     let cancelled = false;
-    apaarApi
-      .getStudentById(studentId)
-      .then((data) => {
+    const minSkeletonWait =
+      refreshKey === 0
+        ? new Promise((resolve) => setTimeout(resolve, 650))
+        : Promise.resolve();
+
+    Promise.all([apaarApi.getStudentById(studentId), minSkeletonWait])
+      .then(([data]) => {
         if (cancelled) return;
         setStudent(data);
         setToken(data.activeToken || null);
@@ -218,21 +223,16 @@ export default function StudentDashboard() {
       student={student}
       unreadCount={unreadNotifCount}
     >
-      {loading && (
-        <div className="rounded-3xl border border-emerald-950/5 bg-white p-12 text-center shadow-xs">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#13352b] border-t-transparent" />
-          <p className="mt-3 text-sm text-slate-500">Loading your APAAR Connect portal...</p>
-        </div>
-      )}
+      {loading && <StudentLoadingSkeleton />}
 
       {!loading && error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+        <div className="rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
           {error}
         </div>
       )}
 
       {!loading && !error && student && (
-        <>
+        <div key={activeTab} className="animate-tab-enter">
           {activeTab === "dashboard" && (
             <StudentOverview student={student} onNavigate={setActiveTab} />
           )}
@@ -256,7 +256,7 @@ export default function StudentDashboard() {
           {activeTab === "qr" && (
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                <div className="lg:col-span-5">
+                <div className="animate-bento-in stagger-1 lg:col-span-5">
                   <QRCard
                     variant="emerald"
                     token={token}
@@ -268,7 +268,7 @@ export default function StudentDashboard() {
                   />
                 </div>
 
-                <div className="space-y-4 lg:col-span-7">
+                <div className="animate-bento-in stagger-2 space-y-4 lg:col-span-7">
                   {/* Consent Toggle */}
                   <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -338,7 +338,7 @@ export default function StudentDashboard() {
                 </div>
               </div>
 
-              <div>
+              <div className="animate-bento-in stagger-3">
                 <h3 className="mb-3 text-base font-bold text-[#112e25]">
                   QR Verification History
                 </h3>
@@ -369,7 +369,7 @@ export default function StudentDashboard() {
               onUpdated={loadStudent}
             />
           )}
-        </>
+        </div>
       )}
     </StudentShell>
   );

@@ -92,12 +92,13 @@ export default function StudentAcademicSection({ student }) {
     <div className="space-y-4">
       {/* V22 KPI Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {kpiCards.map((card) => {
+        {kpiCards.map((card, idx) => {
           const Icon = card.icon;
+          const staggers = ["stagger-1", "stagger-2", "stagger-3"];
           return (
             <div
               key={card.label}
-              className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+              className={`animate-bento-in ${staggers[idx % staggers.length]} rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -121,7 +122,7 @@ export default function StudentAcademicSection({ student }) {
       </div>
 
       {/* Class 10 & Class 12 Bento Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="animate-bento-in stagger-2 grid grid-cols-1 gap-4 md:grid-cols-2">
         {[
           { label: "Class 10 Details", data: schooling.class10 },
           { label: "Class 12 Details", data: schooling.class12 },
@@ -163,7 +164,7 @@ export default function StudentAcademicSection({ student }) {
       </div>
 
       {/* Semester-wise Marksheets */}
-      <div>
+      <div className="animate-bento-in stagger-3">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-[#112e25]">
             Semester-wise Marksheets &amp; Grades
@@ -199,7 +200,7 @@ export default function StudentAcademicSection({ student }) {
       </div>
 
       {/* Backlog Details */}
-      <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+      <div className="animate-bento-in stagger-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
         <h3 className="text-base font-bold text-[#112e25]">Backlog Details</h3>
         {backlogs.length === 0 ? (
           <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs font-medium text-[#112e25]">
@@ -218,7 +219,7 @@ export default function StudentAcademicSection({ student }) {
       </div>
 
       {/* Course Completion & Academic Certificates */}
-      <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+      <div className="animate-bento-in stagger-4 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
         <div className="mb-3 flex items-center gap-2">
           <FileBadge className="h-5 w-5 text-[#13352b]" />
           <h3 className="text-base font-bold text-[#112e25]">

@@ -107,7 +107,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
   return (
     <div className="space-y-4">
       {/* Prototype Disclaimer Banner */}
-      <div className="flex items-start gap-3 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs text-[#112e25]">
+      <div className="animate-bento-in flex items-start gap-3 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs text-[#112e25]">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
         <div>
           <strong className="font-bold">Demo / Simulated Verification:</strong> Format validation and status checks below demonstrate the end-to-end hackathon workflow and do not connect to live government APAAR servers.
@@ -115,7 +115,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
       </div>
 
       {/* Current Request Status Card */}
-      <div className={`rounded-3xl border p-6 shadow-xs ${currentStyle.box}`}>
+      <div className={`animate-bento-in stagger-1 rounded-3xl border p-6 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md ${currentStyle.box}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
@@ -153,7 +153,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
       {/* Submit / Re-submit APAAR ID */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs"
+        className="animate-bento-in stagger-2 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs transition-all duration-300 hover:shadow-md"
       >
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-[#13352b]" />
@@ -216,7 +216,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
       </form>
 
       {/* Verification History */}
-      <div className="rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs">
+      <div className="animate-bento-in stagger-3 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs">
         <h3 className="text-base font-bold text-slate-900">
           APAAR Verification History
         </h3>

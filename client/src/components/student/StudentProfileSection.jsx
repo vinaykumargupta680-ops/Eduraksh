@@ -79,7 +79,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* Dark Forest-Emerald Profile Hero Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] bg-gradient-to-r from-[#13352b] via-[#173f33] to-[#1c4b3d] p-6 text-white shadow-md">
+      <div className="animate-bento-in flex flex-wrap items-center justify-between gap-4 rounded-[26px] bg-gradient-to-r from-[#13352b] via-[#173f33] to-[#1c4b3d] p-6 text-white shadow-md">
         <div className="flex items-center gap-4">
           {form.photoUrl ? (
             <img
@@ -126,7 +126,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
       </div>
 
       {/* Bento Form Body */}
-      <div className="space-y-6 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs">
+      <div className="animate-bento-in stagger-1 space-y-6 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">

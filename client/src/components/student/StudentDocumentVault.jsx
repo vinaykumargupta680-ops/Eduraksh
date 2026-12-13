@@ -156,7 +156,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
       {/* Secure Upload Card */}
       <form
         onSubmit={handleUpload}
-        className="rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs"
+        className="animate-bento-in rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs"
       >
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
@@ -234,7 +234,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
       </form>
 
       {/* College Lock Rule Note */}
-      <div className="flex items-start gap-2.5 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs text-[#112e25]">
+      <div className="animate-bento-in stagger-1 flex items-start gap-2.5 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs text-[#112e25]">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
         <span>
           <strong>College Rule:</strong> Official college-verified documents are locked and cannot be deleted or overwritten directly. Pending or correction-needed documents can be replaced or deleted anytime.
@@ -243,12 +243,13 @@ export default function StudentDocumentVault({ student, onUpdated }) {
 
       {/* Document Bento Grid */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {documents.map((doc) => {
+        {documents.map((doc, idx) => {
           const locked = doc.lockedByCollege || doc.status === "Verified";
+          const staggers = ["stagger-1", "stagger-2", "stagger-3", "stagger-4"];
           return (
             <div
               key={doc.id}
-              className="flex flex-col justify-between rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+              className={`animate-bento-in ${staggers[idx % staggers.length]} flex flex-col justify-between rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">

@@ -141,6 +141,62 @@
   }
 }
 
+@keyframes tab-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes bento-in {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes bar-rise {
+  0% {
+    transform: scaleY(0.15);
+    transform-origin: bottom;
+    opacity: 0.4;
+  }
+  100% {
+    transform: scaleY(1);
+    transform-origin: bottom;
+    opacity: 1;
+  }
+}
+
+@keyframes badge-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 5px rgba(250, 204, 21, 0);
+  }
+}
+
 .animate-lamp-firefly {
   animation: lamp-firefly-float var(--duration, 6s) ease-in-out infinite;
   animation-delay: var(--delay, 0s);
@@ -181,4 +237,48 @@
 
 .animate-btn-shimmer {
   animation: btn-shimmer 3.2s ease-in-out infinite;
+}
+
+.animate-tab-enter {
+  animation: tab-enter 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-bento-in {
+  animation: bento-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stagger-1 {
+  animation-delay: 50ms;
+}
+
+.stagger-2 {
+  animation-delay: 110ms;
+}
+
+.stagger-3 {
+  animation-delay: 170ms;
+}
+
+.stagger-4 {
+  animation-delay: 230ms;
+}
+
+.animate-bar-rise {
+  animation: bar-rise 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-badge-pulse {
+  animation: badge-pulse 2.2s ease-in-out infinite;
+}
+
+.v22-skeleton {
+  background: linear-gradient(90deg, #e2eee7 25%, #f4faf6 50%, #e2eee7 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.v22-skeleton-dark {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.08) 25%, rgba(255, 255, 255, 0.18) 50%, rgba(255, 255, 255, 0.08) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }

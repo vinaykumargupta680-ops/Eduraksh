@@ -124,7 +124,7 @@ export default function StudentOverview({ student, onNavigate }) {
       {/* LEFT / CENTER MAIN BENTO AREA */}
       <div className="space-y-4 xl:col-span-8">
         {/* Top Dark Forest-Emerald Hero Welcome Card */}
-        <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-r from-[#13352b] via-[#173f33] to-[#1d4c3e] p-6 text-white shadow-md">
+        <div className="animate-bento-in relative overflow-hidden rounded-[26px] bg-gradient-to-r from-[#13352b] via-[#173f33] to-[#1d4c3e] p-6 text-white shadow-md">
           <div className="pointer-events-none absolute -top-16 -right-10 h-48 w-48 rounded-full bg-emerald-300/10 blur-2xl" />
 
           <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
@@ -202,7 +202,7 @@ export default function StudentOverview({ student, onNavigate }) {
           {/* Card 1: APAAR Verification & Checklist */}
           <div
             onClick={() => onNavigate("verification")}
-            className="cursor-pointer rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+            className="animate-bento-in stagger-1 cursor-pointer rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-bold text-slate-900">APAAR Status</p>
@@ -238,7 +238,7 @@ export default function StudentOverview({ student, onNavigate }) {
           {/* Card 2: Credits & SGPA Progress */}
           <div
             onClick={() => onNavigate("academics")}
-            className="cursor-pointer rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+            className="animate-bento-in stagger-2 cursor-pointer rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
           >
             <div className="flex items-center justify-between">
               <p className="text-sm font-bold text-slate-900">Credits Earned</p>
@@ -278,7 +278,7 @@ export default function StudentOverview({ student, onNavigate }) {
           {/* Card 3: Semester SGPA Capsule Chart */}
           <div
             onClick={() => onNavigate("academics")}
-            className="cursor-pointer rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+            className="animate-bento-in stagger-3 cursor-pointer rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
           >
             <div className="flex items-center justify-between">
               <p className="text-sm font-bold text-slate-900">SGPA Trend</p>
@@ -306,7 +306,7 @@ export default function StudentOverview({ student, onNavigate }) {
                     <span className="text-[10px] font-bold text-slate-700">{rec.sgpa}</span>
                     <div className="flex h-16 w-full max-w-[34px] items-end rounded-2xl bg-[#eef4f0] p-1">
                       <div
-                        className={`w-full rounded-xl bg-gradient-to-b ${
+                        className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${
                           barColors[idx % barColors.length]
                         } transition-all duration-500`}
                         style={{ height: `${pct}%` }}
@@ -325,7 +325,7 @@ export default function StudentOverview({ student, onNavigate }) {
         {/* Bottom 2 Bento Cards */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
           {/* Segmented Statistics & Profile Completion Card */}
-          <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md md:col-span-7">
+          <div className="animate-bento-in stagger-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md md:col-span-7">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-bold text-slate-900">Profile Completion</p>
@@ -389,7 +389,7 @@ export default function StudentOverview({ student, onNavigate }) {
           </div>
 
           {/* Search Jump Bar + Consent Control Promo Card */}
-          <div className="flex flex-col justify-between gap-4 md:col-span-5">
+          <div className="animate-bento-in stagger-4 flex flex-col justify-between gap-4 md:col-span-5">
             <form
               onSubmit={handleQuickSearch}
               className="flex items-center gap-2 rounded-full border border-emerald-950/5 bg-white px-4 py-2.5 shadow-xs"
@@ -443,7 +443,7 @@ export default function StudentOverview({ student, onNavigate }) {
       {/* RIGHT COLUMN: CALENDAR + RECENT VAULT + NOTIFICATIONS */}
       <div className="space-y-4 xl:col-span-4">
         {/* Mini Calendar Week Strip */}
-        <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
+        <div className="animate-bento-in stagger-1 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-900">December, 2026</h3>
             <div className="flex items-center gap-1.5">
@@ -490,7 +490,7 @@ export default function StudentOverview({ student, onNavigate }) {
         </div>
 
         {/* Vault Documents Highlight Strip (3 compact cards) */}
-        <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
+        <div className="animate-bento-in stagger-2 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-900">Recent Documents</h3>
             <button
@@ -536,7 +536,7 @@ export default function StudentOverview({ student, onNavigate }) {
         </div>
 
         {/* Notifications & Activity Panel */}
-        <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
+        <div className="animate-bento-in stagger-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bell className="h-4 w-4 text-[#13352b]" />
