@@ -7,7 +7,6 @@ import {
   User,
   Eye,
   EyeOff,
-  QrCode,
   AlertCircle,
   Volume2,
   VolumeX,
@@ -214,31 +213,22 @@ export default function Login() {
           </div>
         </Link>
 
-        <div className="flex items-center gap-2.5">
-          <Link
-            to="/verify/demo-valid-token"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-transparent px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur-xs transition hover:border-white/30 hover:bg-white/5 hover:text-white"
-          >
-            <QrCode className={`h-3.5 w-3.5 ${activeTheme.accentTextClass}`} />
-            <span>Verify Demo</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => setSoundEnabled((prev) => !prev)}
-            aria-label={soundEnabled ? "Mute sound effects" : "Enable sound effects"}
-            title="Sound Effects (ON/OFF)"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-transparent px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur-xs transition hover:border-white/30 hover:bg-white/5 hover:text-white"
-          >
-            {soundEnabled ? (
-              <Volume2 className={`h-4 w-4 ${activeTheme.accentTextClass}`} />
-            ) : (
-              <VolumeX className="h-4 w-4 text-slate-400" />
-            )}
-            <span className="hidden sm:inline">
-              {soundEnabled ? "Sound On" : "Muted"}
-            </span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setSoundEnabled((prev) => !prev)}
+          aria-label={soundEnabled ? "Mute sound effects" : "Enable sound effects"}
+          title="Sound Effects (ON/OFF)"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-transparent px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur-xs transition hover:border-white/30 hover:bg-white/5 hover:text-white"
+        >
+          {soundEnabled ? (
+            <Volume2 className={`h-4 w-4 ${activeTheme.accentTextClass}`} />
+          ) : (
+            <VolumeX className="h-4 w-4 text-slate-400" />
+          )}
+          <span className="hidden sm:inline">
+            {soundEnabled ? "Sound On" : "Muted"}
+          </span>
+        </button>
       </header>
 
       {/* Main Two-Column Stage: Interactive Lamp (Left) & Transparent Glass Card (Right) */}
