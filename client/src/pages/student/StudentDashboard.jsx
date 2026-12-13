@@ -270,7 +270,7 @@ export default function StudentDashboard() {
 
                 <div className="animate-bento-in stagger-2 space-y-4 lg:col-span-7">
                   {/* Consent Toggle */}
-                  <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+                  <div className="rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md">
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                       <div className="flex items-start gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
@@ -309,7 +309,7 @@ export default function StudentDashboard() {
 
                   {/* Field Disclosure Rules */}
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="rounded-3xl border border-[#c7e2d3] bg-[#e7f4ed] p-5">
+                    <div className="rounded-3xl border border-[#c7e2d3]/80 bg-[#e7f4ed]/70 p-5 backdrop-blur-md">
                       <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#13352b]">
                         <CheckCircle2 className="h-4 w-4" />
                         Shared on Public Scan
@@ -322,7 +322,7 @@ export default function StudentDashboard() {
                       </ul>
                     </div>
 
-                    <div className="rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+                    <div className="rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md">
                       <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">
                         <EyeOff className="h-4 w-4" />
                         Protected (Never in QR)

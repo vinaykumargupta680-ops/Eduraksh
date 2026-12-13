@@ -46,7 +46,7 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs">
+      <div className="animate-bento-in flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
             <Bell className="h-5 w-5" />
@@ -98,7 +98,7 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-emerald-950/15 bg-white p-10 text-center text-sm text-slate-500">
+        <div className="rounded-3xl border border-dashed border-emerald-950/15 bg-white/60 p-10 text-center text-sm text-slate-500 backdrop-blur-md">
           {filter === "unread" ? "You have no unread notifications." : "No notifications yet."}
         </div>
       ) : (
@@ -108,10 +108,10 @@ export default function StudentNotificationsSection({ student, onUpdated }) {
             return (
               <div
                 key={item.id}
-                className={`animate-bento-in ${staggers[idx % staggers.length]} flex flex-col justify-between gap-3 rounded-3xl border p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md sm:flex-row sm:items-center ${
+                className={`animate-bento-in ${staggers[idx % staggers.length]} flex flex-col justify-between gap-3 rounded-3xl border p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-md sm:flex-row sm:items-center ${
                   item.read
-                    ? "border-emerald-950/5 bg-white"
-                    : "border-[#bce0cc] bg-gradient-to-r from-[#eef7f2] to-white"
+                    ? "border-white/65 bg-white/65"
+                    : "border-[#bce0cc]/85 bg-gradient-to-r from-[#e7f4ed]/80 to-white/70"
                 }`}
               >
               <div className="space-y-1.5">

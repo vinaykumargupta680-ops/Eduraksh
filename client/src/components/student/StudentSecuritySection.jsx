@@ -89,7 +89,7 @@ export default function StudentSecuritySection({
   ];
 
   const inputClass =
-    "mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-[#13352b] focus:bg-white focus:outline-none";
+    "mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 backdrop-blur-xs transition focus:border-[#13352b] focus:bg-white/90 focus:outline-none";
 
   return (
     <div className="space-y-4">
@@ -97,7 +97,7 @@ export default function StudentSecuritySection({
         {/* Change Password */}
         <form
           onSubmit={handlePasswordChange}
-          className="animate-bento-in stagger-1 space-y-4 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs transition-all duration-300 hover:shadow-md lg:col-span-6"
+          className="animate-bento-in stagger-1 space-y-4 rounded-3xl border border-white/65 bg-white/65 p-6 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:shadow-md lg:col-span-6"
         >
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
@@ -171,7 +171,7 @@ export default function StudentSecuritySection({
         </form>
 
         {/* Privacy & Two-Factor Controls */}
-        <div className="animate-bento-in stagger-2 space-y-4 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs transition-all duration-300 hover:shadow-md lg:col-span-6">
+        <div className="animate-bento-in stagger-2 space-y-4 rounded-3xl border border-white/65 bg-white/65 p-6 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:shadow-md lg:col-span-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#e7f4ed] text-[#13352b]">
               <Shield className="h-4 w-4" />
@@ -182,7 +182,7 @@ export default function StudentSecuritySection({
           </div>
 
           {/* 2FA Toggle */}
-          <div className="flex items-center justify-between gap-4 rounded-2xl border border-emerald-950/5 bg-[#f5faf7] p-4">
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/65 bg-white/45 p-4 backdrop-blur-xs">
             <div>
               <p className="text-sm font-bold text-slate-900">
                 Two-Factor Authentication (Optional)
@@ -208,7 +208,7 @@ export default function StudentSecuritySection({
           </div>
 
           {/* Global Data Sharing Toggle */}
-          <div className="flex items-center justify-between gap-4 rounded-2xl border border-emerald-950/5 bg-[#f5faf7] p-4">
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/65 bg-white/45 p-4 backdrop-blur-xs">
             <div className="flex items-start gap-2.5">
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
               <div>

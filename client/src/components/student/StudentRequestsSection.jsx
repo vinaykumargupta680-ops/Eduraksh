@@ -74,7 +74,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
 
   return (
     <div className="space-y-4">
-      <div className="animate-bento-in rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs text-[#112e25]">
+      <div className="animate-bento-in rounded-2xl border border-[#c7e2d3]/80 bg-[#e7f4ed]/70 px-4 py-3 text-xs text-[#112e25] backdrop-blur-md">
         <strong>Consent First:</strong> Only the specific fields listed on each request are shared if you approve. Sensitive files and full APAAR IDs stay protected.
       </div>
 
@@ -85,7 +85,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
         </h2>
 
         {requests.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-emerald-950/15 bg-white p-8 text-center text-sm text-slate-500">
+          <div className="rounded-3xl border border-dashed border-emerald-950/15 bg-white/60 p-8 text-center text-sm text-slate-500 backdrop-blur-md">
             No incoming verification requests at the moment.
           </div>
         ) : (
@@ -95,7 +95,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
               return (
                 <div
                   key={req.id}
-                  className={`animate-bento-in ${staggers[idx % staggers.length]} rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md`}
+                  className={`animate-bento-in ${staggers[idx % staggers.length]} rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:bg-white/75 hover:shadow-md`}
                 >
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                   <div className="space-y-2.5">

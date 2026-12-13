@@ -36,7 +36,14 @@ export default function StudentShell({
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[#ebf3ee] text-slate-900">
+    <div className="relative min-h-screen overflow-x-clip bg-gradient-to-br from-[#d9ebe1]/75 via-[#eef6f1]/55 to-[#d2e7dc]/75 text-slate-900">
+      {/* Subtle Ambient Orbs for Translucent Frosted Glass Depth */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute -top-24 -left-20 h-96 w-96 rounded-full bg-[#8cdbb6]/35 blur-3xl" />
+        <div className="absolute top-1/3 -right-24 h-80 w-80 rounded-full bg-[#f5c07a]/25 blur-3xl" />
+        <div className="absolute -bottom-24 left-1/3 h-96 w-96 rounded-full bg-[#5ec499]/25 blur-3xl" />
+      </div>
+
       <div className="mx-auto flex max-w-[1440px] gap-3 p-2.5 sm:gap-4 sm:p-5">
         {/* Mobile drawer backdrop */}
         {mobileOpen && (
@@ -47,7 +54,7 @@ export default function StudentShell({
         )}
 
         {/* Compact Dark Forest-Emerald Floating Icon Rail (Desktop) */}
-        <aside className="animate-bento-in sticky top-5 hidden h-[calc(100vh-2.5rem)] w-[72px] shrink-0 flex-col items-center justify-between rounded-[28px] bg-[#13352b] py-5 text-white shadow-xl lg:flex">
+        <aside className="animate-bento-in sticky top-5 hidden h-[calc(100vh-2.5rem)] w-[72px] shrink-0 flex-col items-center justify-between rounded-[28px] border border-white/15 bg-[#13352b]/88 py-5 text-white shadow-xl backdrop-blur-xl lg:flex">
           {/* Brand Emblem */}
           <button
             type="button"
@@ -117,7 +124,7 @@ export default function StudentShell({
 
         {/* Mobile Slide-Over Navigation Drawer */}
         <aside
-          className={`fixed inset-y-3 left-3 z-50 flex w-60 flex-col justify-between rounded-[26px] bg-[#13352b] p-4 text-white shadow-2xl transition-transform duration-200 lg:hidden ${
+          className={`fixed inset-y-3 left-3 z-50 flex w-60 flex-col justify-between rounded-[26px] border border-white/15 bg-[#13352b]/90 p-4 text-white shadow-2xl backdrop-blur-xl transition-transform duration-200 lg:hidden ${
             mobileOpen ? "translate-x-0" : "-translate-x-[120%]"
           }`}
         >
@@ -192,13 +199,13 @@ export default function StudentShell({
         {/* Main Workspace Container */}
         <div className="min-w-0 flex-1">
           {/* Top Compact Glass Bar */}
-          <header className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-emerald-950/5 bg-white/80 px-3.5 py-2.5 shadow-xs backdrop-blur-md sm:mb-4 sm:px-6 sm:py-3">
+          <header className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-white/65 bg-white/60 px-3.5 py-2.5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-lg sm:mb-4 sm:px-6 sm:py-3">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 lg:hidden"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-950/10 bg-white/70 text-slate-700 backdrop-blur-xs hover:bg-white/90 lg:hidden"
               >
                 <Menu className="h-4 w-4" />
               </button>
@@ -217,7 +224,7 @@ export default function StudentShell({
                 type="button"
                 onClick={() => onSelect("notifications")}
                 aria-label="Notifications"
-                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-emerald-300 hover:text-[#13352b]"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-emerald-950/10 bg-white/70 text-slate-600 backdrop-blur-xs transition hover:border-emerald-300 hover:text-[#13352b]"
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
@@ -230,7 +237,7 @@ export default function StudentShell({
               <button
                 type="button"
                 onClick={() => onSelect("profile")}
-                className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1 pr-3 pl-1 transition hover:border-emerald-300"
+                className="flex items-center gap-2.5 rounded-full border border-emerald-950/10 bg-white/70 py-1 pr-3 pl-1 backdrop-blur-xs transition hover:border-emerald-300"
               >
                 {student?.photoUrl ? (
                   <img
@@ -255,7 +262,7 @@ export default function StudentShell({
           {/* Mobile Quick One-Tap Pill Navigation Bar */}
           <nav
             aria-label="Student dashboard sections"
-            className="no-scrollbar mb-3.5 flex items-center gap-1.5 overflow-x-auto rounded-2xl bg-[#13352b] p-1.5 shadow-sm lg:hidden"
+            className="no-scrollbar mb-3.5 flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-[#13352b]/88 p-1.5 shadow-sm backdrop-blur-lg lg:hidden"
           >
             {items.map((item) => {
               const Icon = item.icon;

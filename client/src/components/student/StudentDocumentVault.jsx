@@ -156,7 +156,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
       {/* Secure Upload Card */}
       <form
         onSubmit={handleUpload}
-        className="animate-bento-in rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs"
+        className="animate-bento-in rounded-3xl border border-white/65 bg-white/65 p-6 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md"
       >
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#13352b] text-[#9ce5c4]">
@@ -180,7 +180,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
             <select
               value={docType}
               onChange={(e) => setDocType(e.target.value)}
-              className="mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#13352b] focus:bg-white focus:outline-none"
+              className="mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-white/55 px-3 py-2.5 text-sm text-slate-900 backdrop-blur-xs focus:border-[#13352b] focus:bg-white/90 focus:outline-none"
             >
               {DOC_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -199,7 +199,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Updated Student ID Scan"
-              className="mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#13352b] focus:bg-white focus:outline-none"
+              className="mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 backdrop-blur-xs focus:border-[#13352b] focus:bg-white/90 focus:outline-none"
             />
           </div>
 
@@ -234,7 +234,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
       </form>
 
       {/* College Lock Rule Note */}
-      <div className="animate-bento-in stagger-1 flex items-start gap-2.5 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs text-[#112e25]">
+      <div className="animate-bento-in stagger-1 flex items-start gap-2.5 rounded-2xl border border-[#c7e2d3]/80 bg-[#e7f4ed]/70 px-4 py-3 text-xs text-[#112e25] backdrop-blur-md">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
         <span>
           <strong>College Rule:</strong> Official college-verified documents are locked and cannot be deleted or overwritten directly. Pending or correction-needed documents can be replaced or deleted anytime.
@@ -249,7 +249,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
           return (
             <div
               key={doc.id}
-              className={`animate-bento-in ${staggers[idx % staggers.length]} flex flex-col justify-between rounded-3xl border border-emerald-950/5 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md`}
+              className={`animate-bento-in ${staggers[idx % staggers.length]} flex flex-col justify-between rounded-3xl border border-white/65 bg-white/65 p-5 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:bg-white/75 hover:shadow-md`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -283,7 +283,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
                     className={`mt-2.5 rounded-2xl px-3.5 py-2 text-xs ${
                       doc.status === "Correction Needed"
                         ? "bg-red-50 text-red-700"
-                        : "bg-[#f6faf8] text-slate-600"
+                        : "bg-white/50 text-slate-600 backdrop-blur-xs"
                     }`}
                   >
                     {doc.note}

@@ -74,12 +74,12 @@ export default function StudentProfileSection({ student, onUpdated }) {
   };
 
   const inputClass =
-    "mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-[#13352b] focus:bg-white focus:ring-2 focus:ring-[#13352b]/15 focus:outline-none";
+    "mt-1.5 w-full rounded-2xl border border-emerald-950/10 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 backdrop-blur-xs transition focus:border-[#13352b] focus:bg-white/90 focus:ring-2 focus:ring-[#13352b]/15 focus:outline-none";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* Dark Forest-Emerald Profile Hero Header */}
-      <div className="animate-bento-in flex flex-wrap items-center justify-between gap-4 rounded-[26px] bg-gradient-to-r from-[#13352b] via-[#173f33] to-[#1c4b3d] p-6 text-white shadow-md">
+      <div className="animate-bento-in flex flex-wrap items-center justify-between gap-4 rounded-[26px] border border-white/15 bg-gradient-to-r from-[#13352b]/90 via-[#173f33]/88 to-[#1c4b3d]/88 p-6 text-white shadow-md backdrop-blur-md">
         <div className="flex items-center gap-4">
           {form.photoUrl ? (
             <img
@@ -126,7 +126,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
       </div>
 
       {/* Bento Form Body */}
-      <div className="animate-bento-in stagger-1 space-y-6 rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs sm:p-6">
+      <div className="animate-bento-in stagger-1 space-y-6 rounded-3xl border border-white/65 bg-white/65 p-4 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md sm:p-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -264,7 +264,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
         </div>
 
         {/* APAAR ID Field */}
-        <div className="rounded-2xl border border-[#d6e9de] bg-[#f2f8f4] p-4">
+        <div className="rounded-2xl border border-[#c7e2d3]/80 bg-[#e7f4ed]/60 p-4 backdrop-blur-xs">
           <label className="block text-xs font-semibold uppercase tracking-wide text-[#13352b]">
             APAAR ID (12 Digits)
           </label>

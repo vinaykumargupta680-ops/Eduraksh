@@ -15,7 +15,7 @@ import { formatDateTime, isValidApaar, maskApaarId } from "../../utils/apaar";
 
 const statusStyles = {
   Verified: {
-    box: "border-emerald-200 bg-gradient-to-r from-[#e7f4ed] to-white text-[#112e25]",
+    box: "border-white/70 bg-gradient-to-r from-[#e7f4ed]/75 to-white/65 text-[#112e25] ring-1 ring-emerald-950/5 backdrop-blur-md",
     pill: "bg-[#13352b] text-[#9ce5c4]",
     icon: CheckCircle2,
   },
@@ -35,7 +35,7 @@ const statusStyles = {
     icon: XCircle,
   },
   "Not Submitted": {
-    box: "border-emerald-950/10 bg-white text-slate-800",
+    box: "border-white/65 bg-white/65 text-slate-800 ring-1 ring-emerald-950/5 backdrop-blur-md",
     pill: "bg-slate-700 text-white",
     icon: Info,
   },
@@ -107,7 +107,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
   return (
     <div className="space-y-4">
       {/* Prototype Disclaimer Banner */}
-      <div className="animate-bento-in flex items-start gap-3 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-4 py-3 text-xs text-[#112e25]">
+      <div className="animate-bento-in flex items-start gap-3 rounded-2xl border border-[#c7e2d3]/80 bg-[#e7f4ed]/70 px-4 py-3 text-xs text-[#112e25] backdrop-blur-md">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#13352b]" />
         <div>
           <strong className="font-bold">Demo / Simulated Verification:</strong> Format validation and status checks below demonstrate the end-to-end hackathon workflow and do not connect to live government APAAR servers.
@@ -153,7 +153,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
       {/* Submit / Re-submit APAAR ID */}
       <form
         onSubmit={handleSubmit}
-        className="animate-bento-in stagger-2 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs transition-all duration-300 hover:shadow-md"
+        className="animate-bento-in stagger-2 rounded-3xl border border-white/65 bg-white/65 p-6 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md transition-all duration-300 hover:shadow-md"
       >
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-[#13352b]" />
@@ -175,7 +175,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
               value={apaarInput}
               onChange={handleInputChange}
               placeholder="Enter 12-digit APAAR ID (e.g. 901234567890)"
-              className={`w-full rounded-2xl border bg-[#f6faf8] px-4 py-2.5 font-mono text-sm text-slate-900 transition focus:bg-white focus:ring-2 focus:outline-none ${
+              className={`w-full rounded-2xl border bg-white/55 px-4 py-2.5 font-mono text-sm text-slate-900 backdrop-blur-xs transition focus:bg-white/90 focus:ring-2 focus:outline-none ${
                 error
                   ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
                   : "border-emerald-950/15 focus:border-[#13352b] focus:ring-[#13352b]/15"
@@ -216,7 +216,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
       </form>
 
       {/* Verification History */}
-      <div className="animate-bento-in stagger-3 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs">
+      <div className="animate-bento-in stagger-3 rounded-3xl border border-white/65 bg-white/65 p-6 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md">
         <h3 className="text-base font-bold text-slate-900">
           APAAR Verification History
         </h3>
@@ -229,7 +229,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
             {verification.history.map((entry) => (
               <div
                 key={entry.id}
-                className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-100 bg-[#f8fbf9] px-4 py-3 sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-2 rounded-2xl border border-white/65 bg-white/45 px-4 py-3 backdrop-blur-xs sm:flex-row sm:items-center"
               >
                 <div>
                   <span className="inline-block rounded-full bg-[#e7f3ec] px-2.5 py-0.5 text-xs font-bold text-[#13352b]">

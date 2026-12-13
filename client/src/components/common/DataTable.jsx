@@ -15,10 +15,10 @@ export default function DataTable({
   if (loading) {
     return (
       <div
-        className={`border bg-white p-8 text-center ${
+        className={`border p-8 text-center ${
           isEmerald
-            ? "rounded-3xl border-emerald-950/5 shadow-xs"
-            : "rounded-xl border-slate-200"
+            ? "rounded-3xl border-white/65 bg-white/65 shadow-xs ring-1 ring-emerald-950/5 backdrop-blur-md"
+            : "rounded-xl border-slate-200 bg-white"
         }`}
       >
         <div
@@ -34,10 +34,10 @@ export default function DataTable({
   if (!data || data.length === 0) {
     return (
       <div
-        className={`border border-dashed bg-white px-6 py-10 text-center ${
+        className={`border border-dashed px-6 py-10 text-center ${
           isEmerald
-            ? "rounded-3xl border-emerald-950/15"
-            : "rounded-xl border-slate-300"
+            ? "rounded-3xl border-emerald-950/15 bg-white/60 backdrop-blur-md"
+            : "rounded-xl border-slate-300 bg-white"
         }`}
       >
         <p className="text-sm font-semibold text-slate-800">{emptyTitle}</p>
@@ -48,16 +48,18 @@ export default function DataTable({
 
   return (
     <div
-      className={`overflow-hidden border bg-white shadow-xs ${
-        isEmerald ? "rounded-3xl border-emerald-950/5" : "rounded-xl border-slate-200"
+      className={`overflow-hidden border shadow-xs ${
+        isEmerald
+          ? "rounded-3xl border-white/65 bg-white/68 ring-1 ring-emerald-950/5 backdrop-blur-md"
+          : "rounded-xl border-slate-200 bg-white"
       }`}
     >
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <table className="min-w-full divide-y divide-slate-200/70 text-left text-sm">
           <thead
             className={`text-xs font-semibold uppercase tracking-wider ${
               isEmerald
-                ? "bg-[#f3f8f5] text-[#13352b]"
+                ? "bg-[#f3f8f5]/75 text-[#13352b]"
                 : "bg-slate-50 text-slate-600"
             }`}
           >
@@ -72,12 +74,16 @@ export default function DataTable({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 bg-white text-slate-700">
+          <tbody
+            className={`divide-y divide-slate-100/80 text-slate-700 ${
+              isEmerald ? "bg-white/35" : "bg-white"
+            }`}
+          >
             {data.map((row, idx) => (
               <tr
                 key={keyExtractor(row, idx)}
                 className={`transition ${
-                  isEmerald ? "hover:bg-[#f2f8f4]" : "hover:bg-blue-50/40"
+                  isEmerald ? "hover:bg-[#e7f4ed]/60" : "hover:bg-blue-50/40"
                 }`}
               >
                 {columns.map((col) => (

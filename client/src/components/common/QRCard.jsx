@@ -76,8 +76,10 @@ export default function QRCard({
 
   return (
     <div
-      className={`border bg-white p-5 shadow-xs ${
-        isEmerald ? "rounded-3xl border-emerald-950/5" : "rounded-xl border-slate-200"
+      className={`border p-5 shadow-xs ${
+        isEmerald
+          ? "rounded-3xl border-white/65 bg-white/68 ring-1 ring-emerald-950/5 backdrop-blur-md"
+          : "rounded-xl border-slate-200 bg-white"
       }`}
     >
       <div className="flex items-center justify-between gap-2">
