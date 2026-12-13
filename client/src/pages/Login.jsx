@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ShieldCheck,
@@ -8,33 +8,56 @@ import {
   Eye,
   EyeOff,
   AlertCircle,
-  ArrowRight,
   Building2,
   GraduationCap,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import AmbientCanvas from "../components/auth/AmbientCanvas";
 import { demoCredentialsList } from "../api/mockData";
 import { useAuth } from "../context/useAuth";
 import { homeByRole } from "../utils/apaar";
 
-const ROLE_ICON = {
-  institute: Building2,
-  student: GraduationCap,
-  admin: ShieldCheck,
-};
+const ROLE_PILLS = [
+  {
+    id: "College",
+    authRole: "institute",
+    label: "College",
+    placeholder: "you@eduraksh.edu.in",
+    icon: Building2,
+  },
+  {
+    id: "Student",
+    authRole: "student",
+    label: "Student",
+    placeholder: "student.apaar@eduraksh.edu.in",
+    icon: GraduationCap,
+  },
+  {
+    id: "Admin",
+    authRole: "admin",
+    label: "Admin",
+    placeholder: "admin.registry@eduraksh.edu.in",
+    icon: ShieldCheck,
+  },
+];
 
-const ROLE_SHORT_LABEL = {
-  institute: "College",
-  student: "Student",
-  admin: "Admin",
-};
+const BACKGROUND_MODES = [
+  { id: "spheres", label: "1. Luminous Glass Orbs", actionLabel: "INTERACT WITH AMBIENT SPHERES" },
+  { id: "caustics", label: "2. Prismatic Light Caustics", actionLabel: "RIPPLE PRISMATIC LIGHT" },
+  { id: "nodes", label: "3. Consent Constellation", actionLabel: "TRIGGER CONSENT HANDSHAKE" },
+  { id: "aurora", label: "4. Liquid Silk & Aura", actionLabel: "PULSE LIQUID SILK AURA" },
+];
 
 /**
- * Editorial Frosted Glass & Coral Blush Login page with animated 3D pearl spheres,
- * smooth Sign In / Create Account transitions, and 1-click APAAR demo access.
+ * Editorial Frosted Glass & Interactive Optical Canvas Login page for Eduraksh:
+ * 4 switchable interactive backgrounds, 3D specular card tilt, sliding role selector,
+ * Sign In / Create Account flow, and 1-click demo portal login.
  */
 export default function Login() {
-  const [mode, setMode] = useState("signin"); // "signin" | "signup"
+  const [authMode, setAuthMode] = useState("signin"); // "signin" | "signup"
+  const [bgMode, setBgMode] = useState("spheres");
+  const [activeRoleIndex, setActiveRoleIndex] = useState(0);
+
   const [fullName, setFullName] = useState("");
   const [signupRole, setSignupRole] = useState("student");
   const [email, setEmail] = useState("");
@@ -42,11 +65,23 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [ambientShift, setAmbientShift] = useState(false);
-  const [parallax, setParallax] = useState({ x: 0, y: 0 });
 
+  const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0 });
+  const [glintPos, setGlintPos] = useState({ x: "50%", y: "20%", visible: false });
+  const [pulseTrigger, setPulseTrigger] = useState(null);
+  const [cardBanner, setCardBanner] = useState("");
+
+  const cardRef = useRef(null);
+  const triggerBtnRef = useRef(null);
   const { login, register, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
+
+  const currentRole = ROLE_PILLS[activeRoleIndex] || ROLE_PILLS[0];
+  const currentBgMeta =
+    BACKGROUND_MODES.find((m) => m.id === bgMode) || BACKGROUND_MODES[0];
+  const activeDemoCred =
+    demoCredentialsList.find((c) => c.role === currentRole.authRole) ||
+    demoCredentialsList[0];
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -54,28 +89,82 @@ export default function Login() {
     }
   }, [isAuthenticated, user, navigate]);
 
-  const handlePointerMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setParallax({ x: nx * 18, y: ny * 14 });
+  const firePulse = (x, y, strength = 1, burstNodes = false) => {
+    setPulseTrigger({
+      x,
+      y,
+      strength,
+      burstNodes,
+      seq: Date.now() + Math.random(),
+    });
   };
 
-  const switchMode = (nextMode) => {
-    setMode(nextMode);
+  const switchAuthMode = (nextMode) => {
+    setAuthMode(nextMode);
     setError("");
+    if (cardRef.current) {
+      const rect = cardRef.current.getBoundingClientRect();
+      firePulse(rect.left + rect.width * 0.5, rect.top + 85, 0.8);
+    }
   };
 
-  const performSignIn = async (loginEmail, loginPassword) => {
+  const handleSelectRole = (idx, pill) => {
+    setActiveRoleIndex(idx);
+    if (pill.authRole === "student" || pill.authRole === "institute") {
+      setSignupRole(pill.authRole);
+    }
+    if (cardRef.current) {
+      const rect = cardRef.current.getBoundingClientRect();
+      firePulse(rect.left + rect.width * 0.5, rect.top + 85, 0.75);
+    }
+  };
+
+  const handleSelectBgMode = (modeId) => {
+    setBgMode(modeId);
+    firePulse(window.innerWidth * 0.5, window.innerHeight * 0.5, 1.15, true);
+  };
+
+  const handleHeroInteract = () => {
+    if (triggerBtnRef.current) {
+      const rect = triggerBtnRef.current.getBoundingClientRect();
+      firePulse(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5, 1.25, true);
+    } else {
+      firePulse(window.innerWidth * 0.3, window.innerHeight * 0.65, 1.25, true);
+    }
+  };
+
+  const handleCardPointerMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = e.clientX - rect.left;
+    const relY = e.clientY - rect.top;
+    const normX = relX / rect.width - 0.5;
+    const normY = relY / rect.height - 0.5;
+
+    setCardTilt({ rx: -normY * 4.5, ry: normX * 4.5 });
+    setGlintPos({ x: `${relX}px`, y: `${relY}px`, visible: true });
+  };
+
+  const handleCardPointerLeave = () => {
+    setCardTilt({ rx: 0, ry: 0 });
+    setGlintPos((prev) => ({ ...prev, visible: false }));
+  };
+
+  const performSignIn = async (loginEmail, loginPassword, roleLabel = currentRole.label) => {
     setError("");
     setSubmitting(true);
+    if (cardRef.current) {
+      const rect = cardRef.current.getBoundingClientRect();
+      firePulse(rect.left + rect.width * 0.5, rect.bottom - 65, 1.35, true);
+    }
     try {
       const loggedInUser = await login(loginEmail, loginPassword);
+      setCardBanner(`${roleLabel} workspace verified`);
       toast.success(`Welcome back, ${loggedInUser.name}`);
       navigate(homeByRole[loggedInUser.role] || "/institute/dashboard", {
         replace: true,
       });
     } catch (err) {
+      setCardBanner("");
       const message =
         err.response?.data?.message || err.message || "Invalid email or password";
       setError(message);
@@ -88,13 +177,17 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (mode === "signin") {
-      await performSignIn(email, password);
+    if (authMode === "signin") {
+      await performSignIn(email, password, currentRole.label);
       return;
     }
 
     setError("");
     setSubmitting(true);
+    if (cardRef.current) {
+      const rect = cardRef.current.getBoundingClientRect();
+      firePulse(rect.left + rect.width * 0.5, rect.bottom - 65, 1.35, true);
+    }
     try {
       const createdUser = await register({
         name: fullName,
@@ -115,214 +208,233 @@ export default function Login() {
     }
   };
 
-  const handleDemoQuickSignIn = (cred) => {
-    setMode("signin");
-    setEmail(cred.email);
-    setPassword(cred.password);
-    performSignIn(cred.email, cred.password);
+  const handleDemoQuickSignIn = () => {
+    if (!activeDemoCred) return;
+    setAuthMode("signin");
+    setEmail(activeDemoCred.email);
+    setPassword(activeDemoCred.password);
+    performSignIn(activeDemoCred.email, activeDemoCred.password, currentRole.label);
   };
 
   return (
-    <div
-      onPointerMove={handlePointerMove}
-      onPointerLeave={() => setParallax({ x: 0, y: 0 })}
-      className="relative flex min-h-screen flex-col overflow-hidden bg-gradient-to-br from-[#ccd7e1] via-[#dee4ea] to-[#ded7d7] text-[#111318] transition-colors duration-700"
-    >
-      {/* Ambient Coral-Peach & Frost Light Mesh */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-opacity duration-700"
-        style={{
-          backgroundImage: ambientShift
-            ? "radial-gradient(circle at 72% 38%, rgba(255, 134, 108, 0.65) 0%, rgba(252, 198, 184, 0.38) 32%, transparent 65%), radial-gradient(circle at 18% 24%, rgba(255, 255, 255, 0.85) 0%, transparent 50%)"
-            : "radial-gradient(circle at 76% 30%, rgba(255, 162, 140, 0.56) 0%, rgba(250, 210, 198, 0.34) 30%, transparent 62%), radial-gradient(circle at 16% 20%, rgba(255, 255, 255, 0.78) 0%, transparent 48%)",
-        }}
+    <div className="relative flex min-h-screen flex-col justify-between overflow-x-hidden bg-[#ECEEF1] text-[#16181D] selection:bg-[#FF6B4A]/20 selection:text-[#16181D]">
+      {/* Full-Viewport Interactive Optical Canvas */}
+      <AmbientCanvas
+        mode={bgMode}
+        activeRole={currentRole.id}
+        pulseTrigger={pulseTrigger}
       />
 
-      {/* Soft Studio Horizon Shading */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#95a4b3]/40 via-[#bac6d1]/15 to-transparent"
-      />
+      {/* Subtle Procedural Grain & Depth Vignette */}
+      <div className="login-film-grain pointer-events-none fixed inset-0 z-[1]" />
+      <div className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(circle_at_center,transparent_52%,rgba(214,220,230,0.48)_100%)]" />
 
-      {/* Interactive 3D Floating Pearl Spheres & Warm Card Halo */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        {/* Large Left Hero Pearl Sphere */}
-        <div
-          className="animate-sphere-float absolute top-[18%] -left-16 h-60 w-60 rounded-full opacity-90 transition-transform duration-500 ease-out sm:top-[16%] sm:left-[7%] sm:h-72 sm:w-72 lg:h-[330px] lg:w-[330px]"
-          style={{
-            transform: `translate3d(${parallax.x * 1.1}px, ${parallax.y * 1.1}px, 0)`,
-            background: ambientShift
-              ? "radial-gradient(circle at 30% 26%, #ffffff 0%, #fdf1ed 38%, #d8c8ca 76%, #b2a9b5 100%)"
-              : "radial-gradient(circle at 32% 28%, #ffffff 0%, #eef2f6 38%, #c7d1dc 76%, #a6b4c3 100%)",
-            boxShadow:
-              "0 40px 80px -22px rgba(71, 85, 105, 0.28), inset -14px -18px 34px rgba(100, 116, 139, 0.14)",
-          }}
-        />
-
-        {/* Small Floating Satellite Sphere */}
-        <div
-          className="animate-sphere-float-reverse absolute bottom-[14%] left-[12%] h-7 w-7 rounded-full opacity-95 transition-transform duration-500 ease-out sm:bottom-[18%] sm:left-[26%] sm:h-8 sm:w-8"
-          style={{
-            transform: `translate3d(${-parallax.x * 1.4}px, ${parallax.y * 1.2}px, 0)`,
-            background:
-              "radial-gradient(circle at 34% 30%, #ffffff 0%, #e5ebf1 48%, #b9c5d1 100%)",
-            boxShadow: "0 12px 24px -6px rgba(51, 65, 85, 0.25)",
-          }}
-        />
-
-        {/* Medium Midground Pearl Sphere */}
-        <div
-          className="animate-sphere-float absolute right-[10%] bottom-[10%] hidden h-32 w-32 rounded-full opacity-90 transition-transform duration-500 ease-out sm:block lg:right-[41%] lg:bottom-[15%] lg:h-36 lg:w-36"
-          style={{
-            transform: `translate3d(${parallax.x * 0.8}px, ${-parallax.y * 0.9}px, 0)`,
-            background:
-              "radial-gradient(circle at 30% 26%, #ffffff 0%, #f1eff2 44%, #d6cdd2 80%, #b3acb5 100%)",
-            boxShadow:
-              "0 28px 55px -16px rgba(71, 85, 105, 0.26), inset -8px -10px 22px rgba(100, 116, 139, 0.12)",
-          }}
-        />
-
-        {/* Warm Coral Aurora Halo Behind Right Auth Card */}
-        <div
-          className="animate-glow-breathe absolute top-[18%] right-[6%] h-72 w-72 rounded-full bg-[#ff8f74]/40 blur-3xl transition-transform duration-500 sm:h-80 sm:w-80 lg:right-[10%]"
-          style={{
-            transform: `translate3d(${-parallax.x * 0.6}px, ${-parallax.y * 0.6}px, 0)`,
-          }}
-        />
-      </div>
-
-      {/* Minimal Editorial Top Header */}
-      <header className="relative z-20 mx-auto flex w-full max-w-[1320px] items-center justify-between px-5 py-5 sm:px-8 sm:py-6">
+      {/* Top Navigation Header */}
+      <header className="pointer-events-none relative z-10 mx-auto flex w-full max-w-[1380px] items-center justify-between px-6 pt-6 sm:px-10 sm:pt-8">
         <Link
           to="/"
-          className="group flex items-center gap-2.5 transition-opacity hover:opacity-80"
+          className="group pointer-events-auto inline-flex items-center gap-2.5"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-900/10 bg-white/70 text-[#111318] shadow-xs backdrop-blur-md">
-            <ShieldCheck className="h-4 w-4 text-[#ff6b57]" />
-          </span>
-          <span className="text-base font-extrabold tracking-tight text-[#111318]">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full border border-white bg-white/95 shadow-[0_4px_12px_rgba(255,107,74,0.14)] transition-transform duration-300 group-hover:scale-105">
+            <svg
+              className="h-4 w-4 text-[#FF6B4A]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="12" r="9" strokeOpacity="0.35" />
+              <circle cx="12" cy="12" r="5" />
+              <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+            </svg>
+          </div>
+          <span className="font-display-jakarta text-[17px] font-bold tracking-tight text-[#16181D]">
             Eduraksh
           </span>
         </Link>
 
-        <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em] text-slate-600 uppercase">
-          <span className="hidden sm:inline">APAAR REGISTRY / CONSENT / VERIFIED ACCESS</span>
-          <span className="inline sm:hidden">APAAR PORTAL</span>
+        <div className="hidden items-center gap-2.5 text-[10px] font-semibold tracking-[0.22em] text-[#666D7A] uppercase select-none sm:flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#FF6B4A]/70" />
+          <span>APAAR REGISTRY</span>
+          <span className="text-[#B4BAC4]">/</span>
+          <span>CONSENT</span>
+          <span className="text-[#B4BAC4]">/</span>
+          <span>VERIFIED ACCESS</span>
         </div>
       </header>
 
-      {/* Main Split Editorial Layout */}
-      <main className="relative z-10 mx-auto grid w-full max-w-[1260px] flex-1 grid-cols-1 items-center gap-8 px-4 pt-2 pb-10 sm:px-8 lg:grid-cols-12 lg:gap-12 lg:pb-14">
-        {/* Left Editorial Hero Copy */}
-        <section className="flex flex-col items-start lg:col-span-6 lg:pl-4">
-          <p className="animate-fade-slide text-[10px] font-bold tracking-[0.22em] text-slate-600/85 uppercase">
-            In The Art Of Academic Trust
-          </p>
+      {/* Main Two-Column Split Layout */}
+      <main className="pointer-events-none relative z-10 mx-auto my-auto w-full max-w-[1220px] px-6 py-8 sm:px-10 lg:py-0">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
+          {/* Left Hero Column */}
+          <section className="flex flex-col items-start text-left lg:col-span-6 lg:pr-6">
+            <p className="mb-3.5 text-[10.5px] font-semibold tracking-[0.24em] text-[#5C6370] uppercase select-none sm:text-[11px]">
+              In The Art Of Academic Trust
+            </p>
 
-          <h1 className="animate-bento-in mt-3 text-[44px] leading-[0.98] font-extrabold tracking-[-0.04em] text-[#111318] sm:text-6xl lg:text-[70px]">
-            Beyond
-            <br />
-            the surface.
-          </h1>
+            <h1 className="font-display-jakarta mb-5 text-[3.1rem] leading-[0.98] font-extrabold tracking-[-0.035em] text-[#16181D] select-none sm:text-[4.15rem] xl:text-[4.65rem]">
+              Beyond
+              <br />
+              the surface.
+            </h1>
 
-          <p className="animate-bento-in stagger-1 mt-5 max-w-md text-xs leading-relaxed font-medium text-slate-600 sm:text-[13px]">
-            Eduraksh identity, reimagined through clarity. Verified APAAR credentials
-            built from consented records and transparent light.
-          </p>
+            <p className="mb-8 max-w-[405px] text-[14.5px] leading-[1.6] font-normal text-[#4E5562] sm:text-[15.5px]">
+              Eduraksh identity, reimagined through clarity. Verified APAAR credentials
+              built from consented records and transparent light.
+            </p>
 
-          <button
-            type="button"
-            onClick={() => setAmbientShift((prev) => !prev)}
-            className="animate-bento-in stagger-2 mt-7 inline-flex items-center gap-2.5 rounded-full border border-slate-900/15 bg-white/45 px-5 py-2.5 text-[10px] font-bold tracking-[0.16em] text-[#111318] uppercase shadow-xs backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-white/80 active:scale-[0.98]"
+            <button
+              ref={triggerBtnRef}
+              type="button"
+              onClick={handleHeroInteract}
+              className="login-glass-pill group pointer-events-auto inline-flex items-center gap-3 rounded-full px-5 py-3 text-[10.5px] font-bold tracking-[0.16em] text-[#1D2026] uppercase transition-all duration-300 hover:bg-white hover:shadow-lg active:scale-95"
+            >
+              <span className="h-2 w-2 rounded-full bg-[#16181D] transition-colors duration-300 group-hover:bg-[#FF6B4A]" />
+              <span>{currentBgMeta.actionLabel}</span>
+            </button>
+          </section>
+
+          {/* Right Frosted Glass Login Card Column */}
+          <section
+            className="flex justify-center lg:col-span-6 lg:justify-end"
+            style={{ perspective: "1100px" }}
           >
-            <span
-              className={`h-2 w-2 rounded-full transition-colors ${
-                ambientShift ? "bg-[#ff6b57] shadow-[0_0_8px_#ff6b57]" : "bg-slate-900"
-              }`}
-            />
-            Interact With Ambient Spheres
-          </button>
-        </section>
-
-        {/* Right Frosted Coral-Glow Auth Card */}
-        <section className="lg:col-span-6">
-          <div className="animate-card-enter relative mx-auto w-full max-w-[440px] overflow-hidden rounded-[28px] border border-white/80 bg-white/60 p-6 shadow-[0_32px_80px_-22px_rgba(30,41,59,0.22)] backdrop-blur-2xl sm:p-8">
-            {/* Internal Top-Right Coral Blush Refraction Sheen */}
             <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-16 -right-16 h-56 w-56 rounded-full bg-gradient-to-br from-[#ff967d]/45 via-[#ffc0b2]/25 to-transparent blur-2xl"
-            />
+              ref={cardRef}
+              onPointerMove={handleCardPointerMove}
+              onPointerLeave={handleCardPointerLeave}
+              style={{
+                transform: `rotateX(${cardTilt.rx.toFixed(2)}deg) rotateY(${cardTilt.ry.toFixed(2)}deg)`,
+              }}
+              className="login-glass-card pointer-events-auto relative w-full max-w-[430px] overflow-hidden rounded-[28px] p-7 sm:p-9"
+            >
+              {/* Dynamic Specular Glint Overlay */}
+              <div
+                className="login-card-glint absolute inset-0 rounded-[28px] transition-opacity duration-300"
+                style={{
+                  "--glint-x": glintPos.x,
+                  "--glint-y": glintPos.y,
+                  opacity: glintPos.visible ? 1 : 0,
+                }}
+              />
 
-            <div className="relative z-10">
-              {/* Animated Mode Heading */}
-              <div key={`heading-${mode}`} className="animate-fade-slide">
-                <h2 className="text-2xl font-extrabold tracking-tight text-[#111318] sm:text-[26px]">
-                  {mode === "signin" ? "Welcome back." : "Create an account."}
+              {/* Subtle Top Verification Toast Feedback */}
+              <div
+                className={`pointer-events-none absolute top-3.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#16181D]/95 px-4 py-1.5 text-[11px] font-medium whitespace-nowrap text-white shadow-lg backdrop-blur-md transition-all duration-300 ${
+                  cardBanner ? "opacity-100" : "opacity-0"
+                }`}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#FF6B4A]" />
+                <span>{cardBanner || "Verified session initialized"}</span>
+              </div>
+
+              {/* Card Header */}
+              <div key={`heading-${authMode}`} className="animate-fade-slide relative z-10 mb-6">
+                <h2 className="font-display-jakarta text-[24px] leading-tight font-bold tracking-[-0.02em] text-[#16181D] sm:text-[26px]">
+                  {authMode === "signin" ? "Welcome back." : "Create an account."}
                 </h2>
-                <p className="mt-1 text-xs font-medium text-slate-500">
-                  {mode === "signin"
+                <p className="mt-1 text-[13px] text-[#666D7A]">
+                  {authMode === "signin"
                     ? "Enter your credentials to access your Eduraksh workspace."
-                    : "Register a verified Student or College Eduraksh account."}
+                    : "Register a Student or College Admin Eduraksh account."}
                 </p>
               </div>
 
-              {/* 1-Click Quick Role Portal Access Pills */}
-              <div className="mt-5 grid grid-cols-3 gap-2">
-                {demoCredentialsList.map((cred) => {
-                  const RoleIcon = ROLE_ICON[cred.role] || ShieldCheck;
+              {/* 3 Role Selector Pills with Smooth Sliding Indicator */}
+              <div
+                className="relative z-10 mb-3 grid grid-cols-3 rounded-full border border-white/75 bg-white/45 p-1 shadow-[inset_0_1px_2px_rgba(22,24,29,0.04)]"
+                role="tablist"
+                aria-label="Select Workspace Role"
+              >
+                <div
+                  style={{ transform: `translateX(${activeRoleIndex * 100}%)` }}
+                  className="ease-[cubic-bezier(0.22,1,0.36,1)] absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.6px)] rounded-full border border-white bg-white shadow-[0_3px_10px_rgba(22,24,29,0.08)] transition-transform duration-300"
+                />
+
+                {ROLE_PILLS.map((pill, idx) => {
+                  const Icon = pill.icon;
+                  const active = activeRoleIndex === idx;
                   return (
                     <button
-                      key={cred.email}
+                      key={pill.id}
                       type="button"
-                      disabled={submitting}
-                      onClick={() => handleDemoQuickSignIn(cred)}
-                      title={`${cred.email} / ${cred.password}`}
-                      className="group flex items-center justify-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/85 px-2.5 py-2 text-[11px] font-semibold text-slate-800 shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#ff725e]/45 hover:bg-white hover:text-[#111318] disabled:opacity-50"
+                      onClick={() => handleSelectRole(idx, pill)}
+                      className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-[12px] transition-colors duration-200 ${
+                        active
+                          ? "font-semibold text-[#16181D]"
+                          : "font-medium text-[#555C68] hover:text-[#16181D]"
+                      }`}
                     >
-                      <RoleIcon className="h-3.5 w-3.5 text-slate-600 transition-colors group-hover:text-[#ff6b57]" />
-                      <span>{ROLE_SHORT_LABEL[cred.role] || cred.label}</span>
+                      <Icon
+                        className={`h-3.5 w-3.5 transition-colors ${
+                          active ? "text-[#FF6B4A]" : "text-[#666D7A]"
+                        }`}
+                      />
+                      <span>{pill.label}</span>
                     </button>
                   );
                 })}
               </div>
 
-              {/* Minimal Uppercase Divider */}
-              <div className="my-5 flex items-center gap-3">
-                <div className="h-px flex-1 bg-slate-900/10" />
-                <span className="shrink-0 text-[9px] font-bold tracking-[0.18em] text-slate-400 uppercase">
+              {/* 1-Click Quick Demo Entry for Selected Role */}
+              <div className="relative z-10 mb-4 flex justify-center">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleDemoQuickSignIn}
+                  title={`${activeDemoCred?.email} / ${activeDemoCred?.password}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/60 px-3.5 py-1 text-[11px] font-semibold text-[#16181D] shadow-xs transition hover:border-[#FF6B4A]/45 hover:bg-white disabled:opacity-50"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#FF6B4A]" />
+                  <span>Quick demo sign in as {currentRole.label} →</span>
+                </button>
+              </div>
+
+              {/* Divider */}
+              <div className="relative z-10 my-4 flex items-center justify-center">
+                <div className="w-full border-t border-[#16181D]/[0.07]" />
+                <span className="bg-transparent px-3 text-[9.5px] font-semibold tracking-[0.2em] whitespace-nowrap text-[#8A92A0] uppercase">
                   Or Continue With Email
                 </span>
-                <div className="h-px flex-1 bg-slate-900/10" />
+                <div className="w-full border-t border-[#16181D]/[0.07]" />
               </div>
 
               {error && (
-                <div className="animate-fade-slide mb-4 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50/90 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                <div className="animate-fade-slide relative z-10 mb-4 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50/90 px-3.5 py-2.5 text-xs font-medium text-red-700">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
                   <span>{error}</span>
                 </div>
               )}
 
+              {/* Auth Form */}
               <form
-                key={`form-${mode}`}
+                key={`form-${authMode}`}
                 onSubmit={handleSubmit}
-                className="animate-fade-slide space-y-3.5"
+                className="animate-fade-slide relative z-10 space-y-4"
               >
-                {mode === "signup" && (
+                {authMode === "signup" && (
                   <>
                     <div>
-                      <label className="mb-1 block text-[10px] font-bold tracking-[0.14em] text-slate-600 uppercase">
+                      <label
+                        htmlFor="fullNameInput"
+                        className="mb-1.5 block text-[10px] font-bold tracking-[0.14em] text-[#555C68] uppercase"
+                      >
                         Full Name
                       </label>
-                      <div className="relative">
-                        <User className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+                      <div className="relative flex items-center">
+                        <span className="pointer-events-none absolute left-3.5 text-[#8A92A0]">
+                          <User className="h-4 w-4" />
+                        </span>
                         <input
+                          id="fullNameInput"
                           type="text"
                           required
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Aarav Sharma"
-                          className="w-full rounded-xl border border-slate-200/90 bg-white/85 py-2.5 pr-3.5 pl-10 text-xs font-medium text-slate-900 placeholder:text-slate-400 transition-all focus:border-[#ff725e] focus:bg-white focus:ring-4 focus:ring-[#ff725e]/15 focus:outline-none"
+                          className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-4 pl-10 text-[13px] text-[#16181D] placeholder-[#9AA1AE] shadow-[0_2px_8px_rgba(0,0,0,0.02)] transition-all focus:bg-white focus:ring-2 focus:ring-[#FF6B4A]/35 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -338,8 +450,8 @@ export default function Login() {
                           onClick={() => setSignupRole(r.id)}
                           className={`rounded-xl border px-3 py-2 text-[11px] font-semibold transition-all ${
                             signupRole === r.id
-                              ? "border-[#ff725e]/55 bg-[#ff725e]/12 text-[#d24735]"
-                              : "border-slate-200/90 bg-white/75 text-slate-600 hover:border-slate-300 hover:bg-white"
+                              ? "border-[#FF6B4A]/50 bg-[#FF6B4A]/10 text-[#d8482a]"
+                              : "border-white bg-white/75 text-[#555C68] hover:bg-white hover:text-[#16181D]"
                           }`}
                         >
                           {r.label}
@@ -350,41 +462,53 @@ export default function Login() {
                 )}
 
                 <div>
-                  <label className="mb-1 block text-[10px] font-bold tracking-[0.14em] text-slate-600 uppercase">
+                  <label
+                    htmlFor="emailInput"
+                    className="mb-1.5 block text-[10px] font-bold tracking-[0.14em] text-[#555C68] uppercase"
+                  >
                     Email Address
                   </label>
-                  <div className="relative">
-                    <Mail className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+                  <div className="relative flex items-center">
+                    <span className="pointer-events-none absolute left-3.5 text-[#8A92A0]">
+                      <Mail className="h-4 w-4" />
+                    </span>
                     <input
+                      id="emailInput"
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@eduraksh.edu.in"
-                      className="w-full rounded-xl border border-slate-200/90 bg-white/85 py-2.5 pr-3.5 pl-10 text-xs font-medium text-slate-900 placeholder:text-slate-400 transition-all focus:border-[#ff725e] focus:bg-white focus:ring-4 focus:ring-[#ff725e]/15 focus:outline-none"
+                      placeholder={currentRole.placeholder}
+                      className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-4 pl-10 text-[13px] text-[#16181D] placeholder-[#9AA1AE] shadow-[0_2px_8px_rgba(0,0,0,0.02)] transition-all focus:bg-white focus:ring-2 focus:ring-[#FF6B4A]/35 focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[10px] font-bold tracking-[0.14em] text-slate-600 uppercase">
+                  <label
+                    htmlFor="passwordInput"
+                    className="mb-1.5 block text-[10px] font-bold tracking-[0.14em] text-[#555C68] uppercase"
+                  >
                     Password
                   </label>
-                  <div className="relative">
-                    <Lock className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+                  <div className="relative flex items-center">
+                    <span className="pointer-events-none absolute left-3.5 text-[#8A92A0]">
+                      <Lock className="h-4 w-4" />
+                    </span>
                     <input
+                      id="passwordInput"
                       type={showPassword ? "text" : "password"}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="w-full rounded-xl border border-slate-200/90 bg-white/85 py-2.5 pr-10 pl-10 text-xs font-medium text-slate-900 placeholder:text-slate-400 transition-all focus:border-[#ff725e] focus:bg-white focus:ring-4 focus:ring-[#ff725e]/15 focus:outline-none"
+                      className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-10 pl-10 text-[13px] text-[#16181D] placeholder-[#9AA1AE] shadow-[0_2px_8px_rgba(0,0,0,0.02)] transition-all focus:bg-white focus:ring-2 focus:ring-[#FF6B4A]/35 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute top-2.5 right-3 rounded p-0.5 text-slate-400 transition-colors hover:text-slate-700"
+                      className="absolute right-3.5 text-[#8A92A0] transition-colors hover:text-[#16181D]"
                     >
                       {showPassword ? (
                         <EyeOff className="h-4 w-4" />
@@ -395,19 +519,19 @@ export default function Login() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-0.5 text-[11px]">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-500">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#ff725e]" />
-                    Auto-logout when site closes
-                  </span>
+                <div className="flex items-center justify-between pt-0.5 text-[11.5px]">
+                  <div className="inline-flex items-center gap-2 text-[#5E6470]">
+                    <span className="login-pulse-dot h-1.5 w-1.5 rounded-full bg-[#FF6B4A]" />
+                    <span>Auto-logout when site closes</span>
+                  </div>
                   <button
                     type="button"
                     onClick={() =>
-                      toast("Use password 'demo123' or click College / Student / Admin above", {
+                      toast("Use password 'demo123' or click Quick Demo above", {
                         icon: "🔑",
                       })
                     }
-                    className="font-semibold text-slate-600 transition hover:text-[#e15643] hover:underline"
+                    className="font-medium text-[#5E6470] transition-colors hover:text-[#FF6B4A]"
                   >
                     Forgot password?
                   </button>
@@ -416,38 +540,62 @@ export default function Login() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="relative mt-2 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-[#ff8e70] via-[#ff725e] to-[#ff5d52] px-4 py-3 text-xs font-bold tracking-wide text-white shadow-[0_14px_28px_-8px_rgba(255,107,87,0.62)] transition-all hover:brightness-105 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="login-coral-cta mt-2 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-[13.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span>
                     {submitting
-                      ? mode === "signin"
-                        ? "Signing in..."
-                        : "Creating account..."
-                      : mode === "signin"
+                      ? "Verifying APAAR consent..."
+                      : authMode === "signin"
                         ? "Enter your space"
                         : "Create new account"}
                   </span>
-                  {!submitting && <ArrowRight className="h-3.5 w-3.5" />}
+                  <span aria-hidden="true" className="text-[15px] leading-none">
+                    {submitting ? "✦" : "→"}
+                  </span>
                 </button>
               </form>
 
-              <p className="mt-5 text-center text-xs font-medium text-slate-500">
-                {mode === "signin" ? "New here? " : "Already a member? "}
+              {/* Card Footer */}
+              <p className="relative z-10 mt-6 text-center text-[12px] text-[#666D7A]">
+                {authMode === "signin" ? "New here? " : "Already a member? "}
                 <button
                   type="button"
-                  onClick={() => switchMode(mode === "signin" ? "signup" : "signin")}
-                  className="inline-flex items-center gap-1 font-bold text-[#e65c49] transition hover:text-[#c94735]"
+                  onClick={() =>
+                    switchAuthMode(authMode === "signin" ? "signup" : "signin")
+                  }
+                  className="ml-0.5 font-semibold text-[#FF6B4A] hover:underline"
                 >
-                  <span>
-                    {mode === "signin" ? "Create an account" : "Sign in"}
-                  </span>
-                  <ArrowRight className="h-3 w-3" />
+                  {authMode === "signin" ? "Create an account →" : "Sign in →"}
                 </button>
               </p>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
+
+      {/* Bottom Floating Interactive Background Switcher Dock */}
+      <footer className="pointer-events-none relative z-20 flex w-full flex-col items-center justify-center px-4 pt-2 pb-5">
+        <div className="login-switcher-bar no-scrollbar pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1.5">
+          {BACKGROUND_MODES.map((m) => {
+            const active = bgMode === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => handleSelectBgMode(m.id)}
+                className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[11.5px] whitespace-nowrap transition-all duration-200 ${
+                  active
+                    ? "bg-[#16181D] font-semibold text-white shadow-sm"
+                    : "font-medium text-[#4E5562] hover:bg-white/60 hover:text-[#16181D]"
+                }`}
+              >
+                {active && <span className="h-1.5 w-1.5 rounded-full bg-[#FF6B4A]" />}
+                <span>{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </footer>
     </div>
   );
 }
