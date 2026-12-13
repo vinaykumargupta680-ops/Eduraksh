@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import StudentShell from "../../components/student/StudentShell";
-import StudentLoadingSkeleton from "../../components/student/StudentLoadingSkeleton";
+import V22LoadingScreen from "../../components/common/V22LoadingScreen";
 import DataTable from "../../components/common/DataTable";
 import QRCard from "../../components/common/QRCard";
 import SectionBar from "../../components/common/SectionBar";
@@ -224,7 +224,7 @@ export default function StudentDashboard() {
       student={student}
       unreadCount={unreadNotifCount}
     >
-      {loading && <StudentLoadingSkeleton />}
+      {loading && <V22LoadingScreen label="Student Workspace" />}
 
       {!loading && error && (
         <div className="rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">

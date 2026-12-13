@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Building2, Save } from "lucide-react";
+import { Building2, Save, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
@@ -7,7 +7,7 @@ import { useAuth } from "../../context/useAuth";
 /**
  * College Profile: inspect accreditation/AISHE details and edit campus & nodal officer metadata.
  */
-export default function CollegeProfileSection({ institute, onUpdated }) {
+export default function CollegeProfileSection({ institute, stats, onUpdated }) {
   const { user } = useAuth();
   const [form, setForm] = useState({
     name: institute?.name || "",
@@ -41,22 +41,57 @@ export default function CollegeProfileSection({ institute, onUpdated }) {
 
   return (
     <form onSubmit={handleSave} className="space-y-4">
-      <div className="animate-bento-in v22-hero flex flex-wrap items-center justify-between gap-4 rounded-[26px] p-6 text-white">
+      {/* V22 Crisp White Institution Header Card (Video 00:03) */}
+      <div className="animate-bento-in v22-card flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5 sm:p-6">
         <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#9ce5c4] text-[#102d24] shadow">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#e3f3eb] text-[#113127]">
             <Building2 className="h-7 w-7" />
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200">
-              Code: {institute?.code} · AISHE: {institute?.aisheCode}
-            </p>
-            <h2 className="mt-0.5 text-xl font-extrabold tracking-tight">
-              {institute?.name}
-            </h2>
-            <p className="text-xs text-emerald-100/85">
-              {institute?.university} · Status: {(institute?.status || "pending").toUpperCase()}
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-extrabold tracking-tight text-[#113127]">
+                {institute?.name}
+              </h2>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#e3f3eb] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#113127]">
+                <CheckCircle2 className="h-3 w-3 text-[#195e4a]" />
+                {institute?.status || "Approved"}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs font-medium text-[#5a7368]">
+              Code: {institute?.code} · AISHE: {institute?.aisheCode} · {institute?.university}
             </p>
           </div>
+        </div>
+      </div>
+
+      {/* 3 Minimal White KPI Cards (Video 00:03) */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="animate-bento-in stagger-1 v22-card rounded-3xl p-5">
+          <p className="text-xs font-semibold text-[#5a7368]">Enrolled Students</p>
+          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#113127]">
+            {stats?.totalStudents ?? 0}
+          </p>
+          <p className="mt-1 text-[11px] font-medium text-[#6e877c]">
+            Campus APAAR cohort
+          </p>
+        </div>
+        <div className="animate-bento-in stagger-2 v22-card rounded-3xl p-5">
+          <p className="text-xs font-semibold text-[#5a7368]">Academic Records</p>
+          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#113127]">
+            {stats?.totalRecords ?? 0}
+          </p>
+          <p className="mt-1 text-[11px] font-medium text-[#6e877c]">
+            Semester transcripts issued
+          </p>
+        </div>
+        <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-5">
+          <p className="text-xs font-semibold text-[#5a7368]">QR Verifications</p>
+          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#113127]">
+            {stats?.qrScans ?? 0}
+          </p>
+          <p className="mt-1 text-[11px] font-medium text-[#6e877c]">
+            Verified credential scans
+          </p>
         </div>
       </div>
 

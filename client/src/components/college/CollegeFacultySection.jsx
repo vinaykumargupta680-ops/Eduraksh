@@ -88,21 +88,24 @@ export default function CollegeFacultySection({
               s.branch.toLowerCase().includes(dept.name.split(" ")[0].toLowerCase())
             ).length;
             const staggers = ["stagger-1", "stagger-2", "stagger-3"];
+            const banners = ["bg-[#e5f3ec]", "bg-[#eef5f1]", "bg-[#f3efe4]"];
             return (
               <div
                 key={dept.id}
-                className={`animate-bento-in ${staggers[idx % staggers.length]} v22-card flex flex-col justify-between rounded-3xl p-5 hover:-translate-y-1`}
+                className={`animate-bento-in ${staggers[idx % staggers.length]} v22-card flex flex-col justify-between rounded-3xl p-4 hover:-translate-y-1`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-[#13352b] px-3 py-0.5 font-mono text-xs font-extrabold text-[#9ce5c4]">
+                  <div
+                    className={`relative flex h-24 items-center justify-center rounded-2xl ${banners[idx % banners.length]}`}
+                  >
+                    <span className="rounded-2xl bg-[#113127] px-4 py-2 font-mono text-sm font-extrabold tracking-wide text-[#9be2c2] shadow-xs">
                       {dept.code}
                     </span>
-                    <span className="rounded-full bg-[#e1f2e9] px-2.5 py-0.5 text-[11px] font-bold text-[#13352b]">
+                    <span className="absolute top-2.5 right-2.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#113127] shadow-xs">
                       {dept.facultyCount} Faculty
                     </span>
                   </div>
-                  <h3 className="mt-3 text-base font-extrabold text-[#0d261f]">
+                  <h3 className="mt-3.5 text-base font-extrabold text-[#113127]">
                     {dept.name}
                   </h3>
                   <p className="mt-1 text-xs font-semibold text-slate-700">

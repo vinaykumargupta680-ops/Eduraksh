@@ -241,37 +241,38 @@ export default function StudentDocumentVault({ student, onUpdated }) {
         </span>
       </div>
 
-      {/* Document Bento Grid */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* Document Bento Grid (Video 00:04-00:05 Pastel-Bannered Cards) */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {documents.map((doc, idx) => {
           const locked = doc.lockedByCollege || doc.status === "Verified";
           const staggers = ["stagger-1", "stagger-2", "stagger-3", "stagger-4"];
+          const banners = ["bg-[#e5f3ec]", "bg-[#eef5f1]", "bg-[#e9f2ee]", "bg-[#f3efe4]"];
           return (
             <div
               key={doc.id}
-              className={`animate-bento-in ${staggers[idx % staggers.length]} v22-card flex flex-col justify-between rounded-3xl p-5 hover:-translate-y-1`}
+              className={`animate-bento-in ${staggers[idx % staggers.length]} v22-card flex flex-col justify-between rounded-3xl p-4 hover:-translate-y-1`}
             >
               <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#e7f4ed] text-[#13352b]">
-                      <FileText className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">{doc.title}</h3>
-                      <p className="text-xs text-slate-500">
-                        {doc.type} · {doc.sizeLabel} · {formatDate(doc.uploadedAt)}
-                      </p>
-                    </div>
+                <div
+                  className={`relative flex h-24 items-center justify-center rounded-2xl ${banners[idx % banners.length]}`}
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#113127] shadow-xs">
+                    <FileText className="h-6 w-6" />
                   </div>
-
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    className={`absolute top-2.5 right-2.5 shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       statusBadge[doc.status] || statusBadge["Pending Review"]
                     }`}
                   >
                     {doc.status}
                   </span>
+                </div>
+
+                <div className="mt-3.5">
+                  <h3 className="text-sm font-extrabold text-[#113127]">{doc.title}</h3>
+                  <p className="mt-0.5 text-xs font-medium text-[#5a7368]">
+                    {doc.type} · {doc.sizeLabel} · {formatDate(doc.uploadedAt)}
+                  </p>
                 </div>
 
                 <p className="mt-2 truncate font-mono text-[11px] text-slate-500">

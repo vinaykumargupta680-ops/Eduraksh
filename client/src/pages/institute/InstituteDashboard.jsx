@@ -12,12 +12,12 @@ import {
   Building2,
   History,
   Settings,
-  Sparkles,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import CollegeShell from "../../components/college/CollegeShell";
+import V22LoadingScreen from "../../components/common/V22LoadingScreen";
 import CollegeOverviewSection from "../../components/college/CollegeOverviewSection";
 import CollegeStudentsSection from "../../components/college/CollegeStudentsSection";
 import CollegeVerificationSection from "../../components/college/CollegeVerificationSection";
@@ -84,50 +84,9 @@ const TAB_META = {
   },
 };
 
-function CollegeSkeleton() {
-  return (
-    <div className="animate-fade-slide space-y-4">
-      <div className="inline-flex items-center gap-2 rounded-full border border-[#c7e2d3]/80 bg-white/75 px-3.5 py-1.5 text-xs font-semibold text-[#13352b] shadow-2xs backdrop-blur-md">
-        <Sparkles className="h-3.5 w-3.5 animate-spin text-emerald-600" />
-        <span>Syncing APAAR Connect – College workspace...</span>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="space-y-4 xl:col-span-8">
-          <div className="v22-hero rounded-[26px] p-6">
-            <div className="v22-skeleton-dark h-4 w-44 rounded-full" />
-            <div className="v22-skeleton-dark mt-3 h-8 w-64 rounded-xl" />
-            <div className="v22-skeleton-dark mt-2 h-4 w-56 rounded-lg" />
-            <div className="mt-4 flex gap-2.5">
-              <div className="v22-skeleton-dark h-9 w-28 rounded-full" />
-              <div className="v22-skeleton-dark h-9 w-36 rounded-full" />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="v22-card rounded-3xl p-5">
-                <div className="v22-skeleton h-4 w-24 rounded-full" />
-                <div className="v22-skeleton mt-4 h-9 w-20 rounded-xl" />
-                <div className="v22-skeleton mt-4 h-3 w-full rounded-full" />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-4 xl:col-span-4">
-          <div className="v22-skeleton h-32 rounded-3xl" />
-          <div className="v22-skeleton h-40 rounded-3xl" />
-          <div className="v22-skeleton h-52 rounded-3xl" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /**
  * APAAR Connect – College (Institute Dashboard) matching the exact 12-module
- * sidebar structure in the prominent translucent V22 forest-emerald bento theme.
+ * sidebar structure and Dashboard V22 visual style.
  */
 export default function InstituteDashboard() {
   const { user } = useAuth();
@@ -208,7 +167,7 @@ export default function InstituteDashboard() {
   const meta = TAB_META[activeTab] || TAB_META.dashboard;
 
   const renderSection = () => {
-    if (loading || !data) return <CollegeSkeleton />;
+    if (loading || !data) return <V22LoadingScreen label="College Workspace" />;
 
     switch (activeTab) {
       case "dashboard":
@@ -283,6 +242,7 @@ export default function InstituteDashboard() {
         return (
           <CollegeProfileSection
             institute={data.institute}
+            stats={data.stats}
             onUpdated={loadDashboard}
           />
         );

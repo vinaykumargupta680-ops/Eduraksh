@@ -1,5 +1,5 @@
 /**
- * Consistent V22 frosted-emerald sub-heading bar placed above tables, lists, and inner panels.
+ * Clean Dashboard V22 sub-heading strip placed above tables, lists, and secondary panels.
  */
 export default function SectionBar({
   icon: Icon,
@@ -11,20 +11,20 @@ export default function SectionBar({
 }) {
   return (
     <div
-      className={`v22-card mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-4 py-3 ${className}`}
+      className={`mb-3 flex flex-wrap items-center justify-between gap-2.5 px-1 py-1 ${className}`}
     >
       <div className="flex items-center gap-2.5">
         {Icon && (
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4] shadow-2xs">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#113127] text-[#9be2c2] shadow-xs">
             <Icon className="h-4 w-4" />
           </span>
         )}
         <div>
-          <h3 className="text-sm font-extrabold text-[#0d261f] sm:text-base">
+          <h3 className="text-sm font-extrabold text-[#102d24] sm:text-base">
             {title}
           </h3>
           {subtitle && (
-            <p className="text-[11px] font-medium text-slate-600">{subtitle}</p>
+            <p className="text-[11px] font-medium text-slate-500">{subtitle}</p>
           )}
         </div>
       </div>
@@ -32,7 +32,7 @@ export default function SectionBar({
       {(badge !== undefined || action) && (
         <div className="flex items-center gap-2">
           {badge !== undefined && (
-            <span className="rounded-full bg-[#e1f2e9] px-3 py-1 text-xs font-extrabold text-[#13352b]">
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#113127] ring-1 ring-[#113127]/10">
               {badge}
             </span>
           )}
