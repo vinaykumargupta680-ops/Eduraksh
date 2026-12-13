@@ -1,0 +1,261 @@
+import { useState } from "react";
+import { ShieldCheck, LogOut, RotateCcw, Menu, X, Bell } from "lucide-react";
+import toast from "react-hot-toast";
+import { apaarApi } from "../../api/client";
+import { useAuth } from "../../context/useAuth";
+
+/**
+ * Dashboard V22 inspired Student shell: soft sage-mint canvas with a compact
+ * floating dark forest-emerald icon rail on desktop and responsive mobile drawer.
+ */
+export default function StudentShell({
+  title,
+  subtitle,
+  items,
+  activeId,
+  onSelect,
+  onResetComplete,
+  student,
+  unreadCount = 0,
+  children,
+}) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, logout } = useAuth();
+
+  const handleResetDemo = () => {
+    apaarApi.resetDemo();
+    toast.success("Demo data reset to initial state");
+    onResetComplete?.();
+  };
+
+  const initials = (student?.name || user?.name || "AS")
+    .split(" ")
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  return (
+    <div className="min-h-screen bg-[#ebf3ee] text-slate-900">
+      <div className="mx-auto flex max-w-[1440px] gap-4 p-3 sm:p-5">
+        {/* Mobile drawer backdrop */}
+        {mobileOpen && (
+          <div
+            className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-xs lg:hidden"
+            onClick={() => setMobileOpen(false)}
+          />
+        )}
+
+        {/* Compact Dark Forest-Emerald Floating Icon Rail (Desktop) */}
+        <aside className="sticky top-5 hidden h-[calc(100vh-2.5rem)] w-[72px] shrink-0 flex-col items-center justify-between rounded-[28px] bg-[#13352b] py-5 text-white shadow-xl lg:flex">
+          {/* Brand Emblem */}
+          <button
+            type="button"
+            onClick={() => onSelect("dashboard")}
+            title="VidyaSatya · APAAR Connect"
+            className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-emerald-300 transition hover:bg-white/15"
+          >
+            <ShieldCheck className="h-5 w-5" />
+          </button>
+
+          {/* 9 Navigation Icons */}
+          <nav className="flex flex-col items-center gap-1.5">
+            {items.map((item) => {
+              const Icon = item.icon;
+              const active = activeId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelect(item.id)}
+                  title={item.label}
+                  aria-label={item.label}
+                  className={`group relative flex h-10 w-10 items-center justify-center rounded-full transition-all duration-200 ${
+                    active
+                      ? "bg-[#9ce5c4] text-[#102d24] shadow-[0_0_20px_rgba(156,229,196,0.45)]"
+                      : "text-emerald-100/70 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-[18px] w-[18px]" />
+                  {item.badge > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">
+                      {item.badge}
+                    </span>
+                  )}
+
+                  {/* Floating Tooltip Label */}
+                  <span className="pointer-events-none absolute left-14 z-50 whitespace-nowrap rounded-lg bg-[#0f2921] px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Bottom Utility Actions */}
+          <div className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={handleResetDemo}
+              title="Reset Demo Data"
+              aria-label="Reset Demo Data"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-emerald-100/70 transition hover:bg-white/10 hover:text-white"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-emerald-100/70 transition hover:bg-red-500/20 hover:text-red-200"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </aside>
+
+        {/* Mobile Slide-Over Navigation Drawer */}
+        <aside
+          className={`fixed inset-y-3 left-3 z-50 flex w-60 flex-col justify-between rounded-[26px] bg-[#13352b] p-4 text-white shadow-2xl transition-transform duration-200 lg:hidden ${
+            mobileOpen ? "translate-x-0" : "-translate-x-[120%]"
+          }`}
+        >
+          <div>
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-emerald-300" />
+                <span className="text-sm font-bold">VidyaSatya</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-lg p-1 text-emerald-100/70 hover:bg-white/10"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <nav className="mt-3 space-y-1">
+              {items.map((item) => {
+                const Icon = item.icon;
+                const active = activeId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onSelect(item.id);
+                      setMobileOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                      active
+                        ? "bg-[#9ce5c4] text-[#102d24]"
+                        : "text-emerald-100/80 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                    </span>
+                    {item.badge > 0 && (
+                      <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="space-y-1.5 border-t border-white/10 pt-3">
+            <button
+              type="button"
+              onClick={handleResetDemo}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-emerald-100/80 hover:bg-white/10"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset Demo
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-red-200 hover:bg-red-500/20"
+            >
+              <LogOut className="h-4 w-4" />
+              Sign Out
+            </button>
+          </div>
+        </aside>
+
+        {/* Main Workspace Container */}
+        <div className="min-w-0 flex-1">
+          {/* Top Compact Glass Bar */}
+          <header className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-950/5 bg-white/80 px-4 py-3 shadow-xs backdrop-blur-md sm:px-6">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open menu"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 lg:hidden"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+              <div>
+                <h1 className="text-lg font-bold tracking-tight text-[#112e25] sm:text-xl">
+                  {title}
+                </h1>
+                {subtitle && (
+                  <p className="hidden text-xs text-slate-500 sm:block">{subtitle}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => onSelect("notifications")}
+                aria-label="Notifications"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-emerald-300 hover:text-[#13352b]"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold text-slate-950">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelect("profile")}
+                className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1 pr-3 pl-1 transition hover:border-emerald-300"
+              >
+                {student?.photoUrl ? (
+                  <img
+                    src={student.photoUrl}
+                    alt={student.name}
+                    className="h-7 w-7 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#13352b] text-[11px] font-bold text-[#9ce5c4]">
+                    {initials}
+                  </div>
+                )}
+                <div className="hidden text-left sm:block">
+                  <p className="text-xs font-bold text-slate-800">
+                    {student?.name || user?.name}
+                  </p>
+                </div>
+              </button>
+            </div>
+          </header>
+
+          {/* View Content */}
+          <main>{children}</main>
+        </div>
+      </div>
+    </div>
+  );
+}

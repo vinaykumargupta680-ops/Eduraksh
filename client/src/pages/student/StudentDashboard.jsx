@@ -14,7 +14,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import DashboardLayout from "../../components/layout/DashboardLayout";
+import StudentShell from "../../components/student/StudentShell";
 import DataTable from "../../components/common/DataTable";
 import QRCard from "../../components/common/QRCard";
 import StudentOverview from "../../components/student/StudentOverview";
@@ -208,22 +208,19 @@ export default function StudentDashboard() {
   const meta = SECTION_META[activeTab] || SECTION_META.dashboard;
 
   return (
-    <DashboardLayout
+    <StudentShell
       title={meta.title}
       subtitle={meta.subtitle}
+      items={sidebarItems}
+      activeId={activeTab}
+      onSelect={setActiveTab}
       onResetComplete={loadStudent}
-      sidebarItems={sidebarItems}
-      activeSidebarId={activeTab}
-      onSidebarSelect={setActiveTab}
-      compactSidebar
-      sidebarNote={{
-        title: "APAAR Connect (Demo)",
-        body: "Demo / Simulated portal with consent-first privacy.",
-      }}
+      student={student}
+      unreadCount={unreadNotifCount}
     >
       {loading && (
-        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-blue-700 border-t-transparent" />
+        <div className="rounded-3xl border border-emerald-950/5 bg-white p-12 text-center shadow-xs">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#13352b] border-t-transparent" />
           <p className="mt-3 text-sm text-slate-500">Loading your APAAR Connect portal...</p>
         </div>
       )}
@@ -372,6 +369,6 @@ export default function StudentDashboard() {
           )}
         </>
       )}
-    </DashboardLayout>
+    </StudentShell>
   );
 }
