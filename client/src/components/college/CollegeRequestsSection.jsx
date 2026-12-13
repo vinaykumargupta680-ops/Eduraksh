@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { ClipboardCheck, Plus, QrCode, X } from "lucide-react";
+import { ClipboardCheck, Plus, QrCode } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
+import EmeraldModal from "../common/EmeraldModal";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import { formatDateTime, maskApaarId } from "../../utils/apaar";
@@ -168,91 +169,81 @@ export default function CollegeRequestsSection({
         />
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-xs">
-          <form
-            onSubmit={handleCreateRequest}
-            className="animate-tab-enter w-full max-w-md space-y-3.5 rounded-3xl border border-emerald-950/10 bg-white p-6 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#0d261f]">
-                Request Student Consent
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-[#eef5f1]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <EmeraldModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        disabled={saving}
+        icon={ClipboardCheck}
+        maxWidth="max-w-md"
+        title="Request Student Consent"
+        subtitle="Send a limited-field academic access request"
+      >
+        <form onSubmit={handleCreateRequest} className="space-y-3.5">
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              Student
+            </label>
+            <select
+              value={form.studentId || students[0]?.id || ""}
+              onChange={(e) => setForm((f) => ({ ...f, studentId: e.target.value }))}
+              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25]"
+            >
+              {students.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.course})
+                </option>
+              ))}
+            </select>
+          </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Student
-              </label>
-              <select
-                value={form.studentId || students[0]?.id || ""}
-                onChange={(e) => setForm((f) => ({ ...f, studentId: e.target.value }))}
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25]"
-              >
-                {students.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.course})
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              Requester Label
+            </label>
+            <input
+              type="text"
+              required
+              value={form.requesterName}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, requesterName: e.target.value }))
+              }
+              placeholder="Campus Placement & Training Cell"
+              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+            />
+          </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Requester Label
-              </label>
-              <input
-                type="text"
-                required
-                value={form.requesterName}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, requesterName: e.target.value }))
-                }
-                placeholder="Campus Placement & Training Cell"
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a]"
-              />
-            </div>
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              Verification Purpose
+            </label>
+            <textarea
+              rows={3}
+              required
+              value={form.purpose}
+              onChange={(e) => setForm((f) => ({ ...f, purpose: e.target.value }))}
+              placeholder="Confirm final semester credits and masked APAAR ID for campus placement..."
+              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+            />
+          </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Verification Purpose
-              </label>
-              <textarea
-                rows={3}
-                required
-                value={form.purpose}
-                onChange={(e) => setForm((f) => ({ ...f, purpose: e.target.value }))}
-                placeholder="Confirm final semester credits and masked APAAR ID for campus placement..."
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a]"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-bold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-60"
-              >
-                {saving ? "Sending..." : "Send Request"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          <div className="flex justify-end gap-2 border-t border-emerald-950/10 pt-3">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="rounded-full border border-emerald-950/15 bg-[#f3f8f5] px-4 py-2 text-xs font-bold text-[#112e25]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-extrabold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-60"
+            >
+              {saving ? "Sending..." : "Send Request"}
+            </button>
+          </div>
+        </form>
+      </EmeraldModal>
     </div>
   );
 }

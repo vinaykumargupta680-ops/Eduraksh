@@ -6,11 +6,11 @@ import {
   Download,
   RefreshCw,
   Trash2,
-  X,
   ShieldAlert,
   Lock,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import EmeraldModal from "../common/EmeraldModal";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import { formatDate } from "../../utils/apaar";
@@ -346,47 +346,36 @@ export default function StudentDocumentVault({ student, onUpdated }) {
       </div>
 
       {/* Document Preview Modal */}
-      {previewDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-4">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-emerald-950/10 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-              <div>
-                <h3 className="text-base font-bold text-[#112e25]">{previewDoc.title}</h3>
-                <p className="text-xs text-slate-500">
-                  {previewDoc.fileName} · {previewDoc.status}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewDoc(null)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="h-5 w-5" />
-              </button>
+      <EmeraldModal
+        isOpen={Boolean(previewDoc)}
+        onClose={() => setPreviewDoc(null)}
+        icon={FileText}
+        maxWidth="max-w-xl"
+        title={previewDoc?.title || "Document Preview"}
+        subtitle={
+          previewDoc ? `${previewDoc.fileName} · ${previewDoc.status}` : ""
+        }
+      >
+        {previewDoc &&
+          (previewDoc.dataUrl && previewDoc.mimeType.startsWith("image/") ? (
+            <img
+              src={previewDoc.dataUrl}
+              alt={previewDoc.title}
+              className="mx-auto max-h-80 rounded-2xl border border-[#bee0cd] object-contain"
+            />
+          ) : previewDoc.dataUrl && previewDoc.mimeType === "application/pdf" ? (
+            <iframe
+              src={previewDoc.dataUrl}
+              title={previewDoc.title}
+              className="h-80 w-full rounded-2xl border border-[#bee0cd]"
+            />
+          ) : (
+            <div className="v22-subcard rounded-2xl p-5 font-mono text-xs whitespace-pre-wrap text-slate-700">
+              {previewDoc.previewText ||
+                `Demo Preview: ${previewDoc.title}\nFile: ${previewDoc.fileName}`}
             </div>
-            <div className="p-6">
-              {previewDoc.dataUrl && previewDoc.mimeType.startsWith("image/") ? (
-                <img
-                  src={previewDoc.dataUrl}
-                  alt={previewDoc.title}
-                  className="mx-auto max-h-80 rounded-2xl border border-slate-200 object-contain"
-                />
-              ) : previewDoc.dataUrl && previewDoc.mimeType === "application/pdf" ? (
-                <iframe
-                  src={previewDoc.dataUrl}
-                  title={previewDoc.title}
-                  className="h-80 w-full rounded-2xl border border-slate-200"
-                />
-              ) : (
-                <div className="rounded-2xl border border-emerald-950/10 bg-[#f5faf7] p-5 font-mono text-xs whitespace-pre-wrap text-slate-700">
-                  {previewDoc.previewText ||
-                    `Demo Preview: ${previewDoc.title}\nFile: ${previewDoc.fileName}`}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+          ))}
+      </EmeraldModal>
     </div>
   );
 }

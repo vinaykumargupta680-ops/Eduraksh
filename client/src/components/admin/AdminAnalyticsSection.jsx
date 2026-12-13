@@ -1,6 +1,7 @@
-import { Download, FileSpreadsheet, BarChart3, TrendingUp } from "lucide-react";
+import { Download, FileSpreadsheet, BarChart3, TrendingUp, Building2 } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
+import SectionBar from "../common/SectionBar";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 
@@ -266,9 +267,11 @@ export default function AdminAnalyticsSection({
 
       {/* Institution Comparison Table */}
       <div className="animate-bento-in stagger-3">
-        <h3 className="mb-3 text-sm font-bold text-[#112e25]">
-          Institution Comparison Metrics
-        </h3>
+        <SectionBar
+          icon={Building2}
+          title="Institution Comparison Metrics"
+          badge={`${institutes.length} Campuses`}
+        />
         <DataTable variant="emerald" columns={comparisonColumns} data={institutes} />
       </div>
     </div>

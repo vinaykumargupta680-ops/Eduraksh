@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Check, X, ShieldCheck, Building2, Clock } from "lucide-react";
+import { Check, X, ShieldCheck, Building2, Clock, ClipboardCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
+import SectionBar from "../common/SectionBar";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import { formatDateTime } from "../../utils/apaar";
@@ -80,9 +81,11 @@ export default function StudentRequestsSection({ student, onUpdated }) {
 
       {/* Incoming & Processed Requests */}
       <div className="space-y-3">
-        <h2 className="text-base font-extrabold text-[#0d261f]">
-          Authorized Verifier Requests ({requests.length})
-        </h2>
+        <SectionBar
+          icon={ClipboardCheck}
+          title="Authorized Verifier Requests"
+          badge={`${requests.length} Total`}
+        />
 
         {requests.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-emerald-950/15 bg-white/60 p-8 text-center text-sm text-slate-500 backdrop-blur-md">
@@ -175,12 +178,11 @@ export default function StudentRequestsSection({ student, onUpdated }) {
 
       {/* Past Consent Decisions */}
       <div className="animate-bento-in stagger-3">
-        <div className="mb-3 flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-[#13352b]" />
-          <h3 className="text-base font-bold text-[#112e25]">
-            Past Consent Decisions
-          </h3>
-        </div>
+        <SectionBar
+          icon={ShieldCheck}
+          title="Past Consent Decisions"
+          badge={`${consentHistory.length} Logged`}
+        />
         <DataTable
           variant="emerald"
           columns={consentColumns}

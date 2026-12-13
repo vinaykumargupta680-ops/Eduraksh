@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { FileCheck2, Check, AlertTriangle, Eye, X, Lock } from "lucide-react";
+import { FileCheck2, Check, AlertTriangle, Eye, Lock } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
+import EmeraldModal from "../common/EmeraldModal";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import { formatDate } from "../../utils/apaar";
@@ -176,33 +177,24 @@ export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
         />
       </div>
 
-      {previewDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
-          <div className="animate-tab-enter w-full max-w-lg rounded-3xl border border-emerald-950/10 bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-extrabold text-[#0d261f]">
-                  {previewDoc.title}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {previewDoc.studentName} · {previewDoc.fileName} ({previewDoc.sizeLabel})
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewDoc(null)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-[#eef5f1]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-4 rounded-2xl border border-emerald-950/5 bg-[#f7fbf9] p-4 text-xs leading-relaxed whitespace-pre-wrap text-slate-700">
-              {previewDoc.previewText ||
-                `Uploaded file: ${previewDoc.fileName}\nStatus: ${previewDoc.status}\nNote: ${previewDoc.note || "No review remarks yet."}`}
-            </div>
+      <EmeraldModal
+        isOpen={Boolean(previewDoc)}
+        onClose={() => setPreviewDoc(null)}
+        icon={FileCheck2}
+        title={previewDoc?.title || "Document Preview"}
+        subtitle={
+          previewDoc
+            ? `${previewDoc.studentName} · ${previewDoc.fileName} (${previewDoc.sizeLabel})`
+            : ""
+        }
+      >
+        {previewDoc && (
+          <div className="v22-subcard rounded-2xl p-4 text-xs leading-relaxed whitespace-pre-wrap text-slate-700">
+            {previewDoc.previewText ||
+              `Uploaded file: ${previewDoc.fileName}\nStatus: ${previewDoc.status}\nNote: ${previewDoc.note || "No review remarks yet."}`}
           </div>
-        </div>
-      )}
+        )}
+      </EmeraldModal>
     </div>
   );
 }

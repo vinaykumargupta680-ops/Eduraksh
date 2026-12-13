@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Users, Plus, Mail, BookMarked, X } from "lucide-react";
+import { Users, Plus, Mail, BookMarked } from "lucide-react";
 import toast from "react-hot-toast";
+import EmeraldModal from "../common/EmeraldModal";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 
@@ -130,132 +131,122 @@ export default function CollegeFacultySection({
         </div>
       )}
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-xs">
-          <form
-            onSubmit={handleAddDepartment}
-            className="animate-tab-enter w-full max-w-md space-y-3.5 rounded-3xl border border-emerald-950/10 bg-white p-6 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#0d261f]">
-                Add Academic Department
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-[#eef5f1]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Department Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  placeholder="Data Science & AI"
-                  className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3 py-2 text-xs outline-none focus:border-[#195e4a]"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Code
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.code}
-                  onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
-                  placeholder="DSAI"
-                  className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3 py-2 font-mono text-xs uppercase outline-none focus:border-[#195e4a]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                HOD / Nodal Coordinator
+      <EmeraldModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        disabled={saving}
+        icon={Users}
+        maxWidth="max-w-md"
+        title="Add Academic Department"
+        subtitle="Configure department HOD and cohort programs"
+      >
+        <form onSubmit={handleAddDepartment} className="space-y-3.5">
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="col-span-2">
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+                Department Name
               </label>
               <input
                 type="text"
                 required
-                value={form.hod}
-                onChange={(e) => setForm((f) => ({ ...f, hod: e.target.value }))}
-                placeholder="Dr. Ananya Tiwari"
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a]"
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                placeholder="Data Science & AI"
+                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
               />
             </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Faculty Count
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={form.facultyCount}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, facultyCount: e.target.value }))
-                  }
-                  className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a]"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Programs
-                </label>
-                <input
-                  type="text"
-                  value={form.programs}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, programs: e.target.value }))
-                  }
-                  className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a]"
-                />
-              </div>
-            </div>
-
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Coordinator Email
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+                Code
               </label>
               <input
-                type="email"
-                value={form.coordinatorEmail}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, coordinatorEmail: e.target.value }))
-                }
-                placeholder="hod.dsai@vidyasatya.edu.in"
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a]"
+                type="text"
+                required
+                value={form.code}
+                onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
+                placeholder="DSAI"
+                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3 py-2 font-mono text-xs uppercase outline-none focus:border-[#195e4a] focus:bg-white"
               />
             </div>
+          </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-bold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-60"
-              >
-                {saving ? "Adding..." : "Save Department"}
-              </button>
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              HOD / Nodal Coordinator
+            </label>
+            <input
+              type="text"
+              required
+              value={form.hod}
+              onChange={(e) => setForm((f) => ({ ...f, hod: e.target.value }))}
+              placeholder="Dr. Ananya Tiwari"
+              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+                Faculty Count
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={form.facultyCount}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, facultyCount: e.target.value }))
+                }
+                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+              />
             </div>
-          </form>
-        </div>
-      )}
+            <div>
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+                Programs
+              </label>
+              <input
+                type="text"
+                value={form.programs}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, programs: e.target.value }))
+                }
+                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              Coordinator Email
+            </label>
+            <input
+              type="email"
+              value={form.coordinatorEmail}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, coordinatorEmail: e.target.value }))
+              }
+              placeholder="hod.dsai@vidyasatya.edu.in"
+              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-emerald-950/10 pt-3">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="rounded-full border border-emerald-950/15 bg-[#f3f8f5] px-4 py-2 text-xs font-bold text-[#112e25]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-extrabold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-60"
+            >
+              {saving ? "Adding..." : "Save Department"}
+            </button>
+          </div>
+        </form>
+      </EmeraldModal>
     </div>
   );
 }

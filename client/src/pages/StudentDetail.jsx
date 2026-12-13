@@ -8,19 +8,19 @@ import {
   Calendar,
   ShieldCheck,
   AlertCircle,
+  BookOpen,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import DashboardLayout from "../components/layout/DashboardLayout";
 import DataTable from "../components/common/DataTable";
 import QRCard from "../components/common/QRCard";
+import SectionBar from "../components/common/SectionBar";
 import RecordForm from "../components/RecordForm";
 import { apaarApi } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import { formatDate, maskApaarId } from "../utils/apaar";
 
 /**
- * Institute/Admin Student Detail page showing student profile, semester records,
- * Add Record form, and Generate Verification QR flow.
+ * College/Admin Student Detail page styled in the prominent translucent V22 forest-emerald theme.
  */
 export default function StudentDetail() {
   const { id } = useParams();
@@ -49,7 +49,9 @@ export default function StudentDetail() {
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err.response?.data?.message || err.message || "Unable to load student");
+        setError(
+          err.response?.data?.message || err.message || "Unable to load student"
+        );
         setLoading(false);
       });
     return () => {
@@ -64,7 +66,9 @@ export default function StudentDetail() {
       setToken(res.token);
       toast.success("Verification QR generated");
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || "Failed to generate QR");
+      toast.error(
+        err.response?.data?.message || err.message || "Failed to generate QR"
+      );
     } finally {
       setGeneratingQr(false);
     }
@@ -74,25 +78,23 @@ export default function StudentDetail() {
     {
       header: "Semester",
       key: "semester",
-      render: (row) => <span className="font-semibold text-slate-900">{row.semester}</span>,
+      render: (row) => (
+        <span className="font-semibold text-slate-900">{row.semester}</span>
+      ),
     },
     {
       header: "SGPA",
       key: "sgpa",
       render: (row) => (
         <div>
-          <span className="font-bold text-blue-700">{row.sgpa}</span>
+          <span className="font-extrabold text-[#13352b]">{row.sgpa}</span>
           {row.marks !== undefined && (
             <span className="ml-2 text-xs text-slate-500">({row.marks}%)</span>
           )}
         </div>
       ),
     },
-    {
-      header: "Credits",
-      key: "credits",
-      accessor: "credits",
-    },
+    { header: "Credits", key: "credits", accessor: "credits" },
     {
       header: "Result",
       key: "result",
@@ -111,130 +113,142 @@ export default function StudentDetail() {
   ];
 
   return (
-    <DashboardLayout
-      title={student ? student.name : "Student Academic Profile"}
-      subtitle={
-        student
-          ? `${student.course} · ${student.branch}`
-          : "Inspect verified student records and issue APAAR QR"
-      }
-      onResetComplete={loadStudent}
-      actions={
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back
-        </button>
-      }
-    >
-      {loading && (
-        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-blue-700 border-t-transparent" />
-          <p className="mt-3 text-sm text-slate-500">Loading student dossier...</p>
-        </div>
-      )}
+    <div className="relative min-h-screen overflow-x-clip bg-gradient-to-br from-[#d9ebe1]/75 via-[#eef6f1]/55 to-[#d2e7dc]/75 p-3 text-slate-900 sm:p-6">
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute -top-24 -left-20 h-96 w-96 rounded-full bg-[#8cdbb6]/35 blur-3xl" />
+        <div className="absolute top-1/3 -right-24 h-80 w-80 rounded-full bg-[#f5c07a]/25 blur-3xl" />
+        <div className="absolute -bottom-24 left-1/3 h-96 w-96 rounded-full bg-[#5ec499]/25 blur-3xl" />
+      </div>
 
-      {!loading && error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
-          <AlertCircle className="mx-auto h-8 w-8 text-red-600" />
-          <p className="mt-2 text-sm font-semibold text-red-800">{error}</p>
-        </div>
-      )}
+      <div className="mx-auto max-w-6xl space-y-4">
+        <header className="v22-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-4 py-2 text-xs font-extrabold text-[#9ce5c4] shadow-xs transition hover:bg-[#1a473a]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Dashboard
+            </button>
+            <div>
+              <h1 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
+                {student ? student.name : "Student Academic Profile"}
+              </h1>
+              <p className="hidden text-xs font-medium text-slate-600 sm:block">
+                {student
+                  ? `${student.course} · ${student.branch}`
+                  : "Inspect verified student records and issue APAAR QR"}
+              </p>
+            </div>
+          </div>
+        </header>
 
-      {!loading && !error && student && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left column: Student Info Card + Records Table + Add Record Form */}
-          <div className="space-y-6 lg:col-span-8">
-            {/* Student Info Card */}
-            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-700 text-white">
-                    <User className="h-7 w-7" />
+        {loading && (
+          <div className="v22-card rounded-3xl p-12 text-center">
+            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#13352b] border-t-transparent" />
+            <p className="mt-3 text-sm font-semibold text-slate-600">
+              Loading student dossier...
+            </p>
+          </div>
+        )}
+
+        {!loading && error && (
+          <div className="rounded-3xl border border-rose-200 bg-rose-50/90 p-6 text-center">
+            <AlertCircle className="mx-auto h-8 w-8 text-rose-600" />
+            <p className="mt-2 text-sm font-bold text-rose-800">{error}</p>
+          </div>
+        )}
+
+        {!loading && !error && student && (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="space-y-4 lg:col-span-8">
+              {/* Hero Profile Summary */}
+              <div className="v22-hero rounded-[26px] p-6 text-white">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#9ce5c4] text-[#102d24] shadow">
+                      <User className="h-7 w-7" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-extrabold">{student.name}</h2>
+                      <p className="mt-0.5 font-mono text-sm font-bold text-[#f5c07a]">
+                        APAAR ID: {maskApaarId(student.apaarId)}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-xl font-bold text-slate-900">{student.name}</h2>
-                    <p className="mt-0.5 font-mono text-sm font-semibold text-blue-700">
-                      APAAR ID: {maskApaarId(student.apaarId)}
-                    </p>
-                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                      student.consentGiven
+                        ? "bg-[#9ce5c4] text-[#102d24]"
+                        : "bg-amber-400 text-slate-950"
+                    }`}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {student.consentGiven ? "Consent Enabled" : "Consent Off"}
+                  </span>
                 </div>
 
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                    student.consentGiven
-                      ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                      : "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
-                  }`}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  {student.consentGiven ? "Consent Enabled" : "Consent Off"}
-                </span>
-              </div>
-
-              <div className="mt-6 grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3">
-                <div className="flex items-start gap-2.5">
-                  <GraduationCap className="mt-0.5 h-4 w-4 text-slate-400" />
-                  <div>
-                    <p className="text-xs text-slate-500">Course &amp; Branch</p>
-                    <p className="text-sm font-semibold text-slate-900">
+                <div className="mt-6 grid grid-cols-1 gap-3 border-t border-white/15 pt-4 sm:grid-cols-3">
+                  <div className="rounded-2xl bg-white/10 px-3.5 py-2.5">
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-200">
+                      <GraduationCap className="h-3.5 w-3.5" /> Course &amp; Branch
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold text-white">
                       {student.course} · {student.branch}
                     </p>
                   </div>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <Building2 className="mt-0.5 h-4 w-4 text-slate-400" />
-                  <div>
-                    <p className="text-xs text-slate-500">Institute</p>
-                    <p className="text-sm font-semibold text-slate-900">
+                  <div className="rounded-2xl bg-white/10 px-3.5 py-2.5">
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-200">
+                      <Building2 className="h-3.5 w-3.5" /> Institute
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold text-white">
                       {student.instituteName}
                     </p>
                   </div>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <Calendar className="mt-0.5 h-4 w-4 text-slate-400" />
-                  <div>
-                    <p className="text-xs text-slate-500">Admission / DOB</p>
-                    <p className="text-sm font-semibold text-slate-900">
+                  <div className="rounded-2xl bg-white/10 px-3.5 py-2.5">
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-200">
+                      <Calendar className="h-3.5 w-3.5" /> Admission / DOB
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold text-white">
                       Batch {student.admissionYear} · {formatDate(student.dob)}
                     </p>
                   </div>
                 </div>
               </div>
+
+              <div>
+                <SectionBar
+                  icon={BookOpen}
+                  title="Academic Records"
+                  badge={`${student.records?.length || 0} Semesters`}
+                />
+                <DataTable
+                  variant="emerald"
+                  columns={recordColumns}
+                  data={student.records || []}
+                  emptyTitle="No academic records added yet"
+                  emptyMessage="Use the Add Record form below to attach semester grades and credits."
+                />
+              </div>
+
+              <RecordForm studentId={student.id} onSuccess={loadStudent} />
             </div>
 
-            {/* Academic Records Table */}
-            <div>
-              <h3 className="mb-3 text-base font-bold text-slate-900">
-                Academic Records ({student.records?.length || 0})
-              </h3>
-              <DataTable
-                columns={recordColumns}
-                data={student.records || []}
-                emptyTitle="No academic records added yet"
-                emptyMessage="Use the Add Record form below to attach semester grades and credits."
+            <div className="lg:col-span-4">
+              <QRCard
+                variant="emerald"
+                token={token}
+                studentName={student.name}
+                consentGiven={student.consentGiven}
+                onGenerate={handleGenerateQr}
+                generating={generatingQr}
               />
             </div>
-
-            {/* Add Record Form */}
-            <RecordForm studentId={student.id} onSuccess={loadStudent} />
           </div>
-
-          {/* Right column: Verification QR Flow */}
-          <div className="lg:col-span-4">
-            <QRCard
-              token={token}
-              studentName={student.name}
-              consentGiven={student.consentGiven}
-              onGenerate={handleGenerateQr}
-              generating={generatingQr}
-            />
-          </div>
-        </div>
-      )}
-    </DashboardLayout>
+        )}
+      </div>
+    </div>
   );
 }

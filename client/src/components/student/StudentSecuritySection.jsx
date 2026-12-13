@@ -2,6 +2,7 @@ import { useState } from "react";
 import { KeyRound, Shield, LogOut, Lock, Activity } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
+import SectionBar from "../common/SectionBar";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import { formatDateTime } from "../../utils/apaar";
@@ -240,12 +241,11 @@ export default function StudentSecuritySection({
 
       {/* Recent Login & Access Activity */}
       <div className="animate-bento-in stagger-3">
-        <div className="mb-3 flex items-center gap-2">
-          <Activity className="h-4 w-4 text-[#13352b]" />
-          <h3 className="text-base font-bold text-[#112e25]">
-            Recent Login &amp; Access Activity
-          </h3>
-        </div>
+        <SectionBar
+          icon={Activity}
+          title="Recent Login & Access Activity"
+          badge={`${accessActivity.length} Events`}
+        />
         <DataTable
           variant="emerald"
           columns={activityColumns}

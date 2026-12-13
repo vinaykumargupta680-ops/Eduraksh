@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { FileText, Check, AlertTriangle, GraduationCap } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
+import SectionBar from "../common/SectionBar";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import { formatDate } from "../../utils/apaar";
@@ -246,27 +247,21 @@ export default function AdminAcademicsSection({
 
       {/* Semester Submissions */}
       <div className="animate-bento-in stagger-1">
-        <div className="mb-3 flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
-            <GraduationCap className="h-4 w-4" />
-          </span>
-          <h3 className="text-base font-extrabold text-[#0d261f]">
-            Academic Record Submissions ({filteredStudents.length})
-          </h3>
-        </div>
+        <SectionBar
+          icon={GraduationCap}
+          title="Academic Record Submissions"
+          badge={`${filteredStudents.length} Students`}
+        />
         <DataTable variant="emerald" columns={recordColumns} data={filteredStudents} />
       </div>
 
       {/* Uploaded Document Review Queue */}
       <div className="animate-bento-in stagger-2">
-        <div className="mb-3 flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#13352b] text-[#9ce5c4]">
-            <FileText className="h-4 w-4" />
-          </span>
-          <h3 className="text-base font-extrabold text-[#0d261f]">
-            Document Review &amp; Quality Indicators ({filteredDocs.length})
-          </h3>
-        </div>
+        <SectionBar
+          icon={FileText}
+          title="Document Review & Quality Indicators"
+          badge={`${filteredDocs.length} Files`}
+        />
         <DataTable
           variant="emerald"
           columns={docColumns}

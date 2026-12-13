@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { Search, Flag, Eye, ShieldAlert, X } from "lucide-react";
+import { Search, Flag, Eye, ShieldAlert } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
+import EmeraldModal from "../common/EmeraldModal";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import { maskApaarId } from "../../utils/apaar";
@@ -212,71 +213,64 @@ export default function AdminStudentsSection({ students = [], institutes = [], o
       </div>
 
       {/* Permitted Academic Profile Modal (Data Minimization + Access Logged) */}
-      {selectedStudent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-xs sm:p-4">
-          <div className="animate-tab-enter max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-emerald-950/10 bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
-              <div>
-                <h3 className="text-base font-bold text-[#112e25]">
-                  Permitted Student Academic Profile
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Access logged to Audit Trail · Masked APAAR ID enforced
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedStudent(null)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-[#eef5f1]"
-              >
-                <X className="h-5 w-5" />
-              </button>
+      <EmeraldModal
+        isOpen={Boolean(selectedStudent)}
+        onClose={() => setSelectedStudent(null)}
+        icon={Eye}
+        title="Permitted Student Academic Profile"
+        subtitle="Access logged to Audit Trail · Masked APAAR ID enforced"
+      >
+        {selectedStudent && (
+          <div className="space-y-3 text-xs">
+            <div className="v22-subcard rounded-2xl p-4">
+              <p className="text-sm font-extrabold text-[#0d261f]">
+                {selectedStudent.name}
+              </p>
+              <p className="mt-1 font-mono font-bold text-[#195e4a]">
+                APAAR ID: {maskApaarId(selectedStudent.apaarId)} ·{" "}
+                {selectedStudent.enrollmentNo}
+              </p>
+              <p className="mt-1 text-slate-600">
+                {selectedStudent.course} · {selectedStudent.branch} ·{" "}
+                {selectedStudent.instituteName}
+              </p>
             </div>
 
-            <div className="mt-4 space-y-3 text-xs">
-              <div className="rounded-2xl bg-[#f3f8f5] p-4">
-                <p className="text-sm font-bold text-[#112e25]">{selectedStudent.name}</p>
-                <p className="mt-1 font-mono font-semibold text-[#195e4a]">
-                  APAAR ID: {maskApaarId(selectedStudent.apaarId)} · {selectedStudent.enrollmentNo}
-                </p>
-                <p className="mt-1 text-slate-600">
-                  {selectedStudent.course} · {selectedStudent.branch} · {selectedStudent.instituteName}
-                </p>
-              </div>
+            <div>
+              <p className="mb-2 font-extrabold text-[#0d261f]">
+                Published Semester Records ({selectedStudent.records?.length || 0})
+              </p>
+              {(selectedStudent.records || []).length === 0 ? (
+                <p className="text-slate-500">No semester records uploaded yet.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {selectedStudent.records.map((r) => (
+                    <div
+                      key={r.id}
+                      className="v22-subcard flex justify-between rounded-2xl px-3.5 py-2.5"
+                    >
+                      <span className="font-semibold text-slate-800">
+                        {r.semester}
+                      </span>
+                      <span className="text-slate-600">
+                        SGPA <strong className="text-[#13352b]">{r.sgpa}</strong> ·{" "}
+                        {r.credits} cr · {r.result}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
-              <div>
-                <p className="mb-2 font-bold text-[#112e25]">
-                  Published Semester Records ({selectedStudent.records?.length || 0})
-                </p>
-                {(selectedStudent.records || []).length === 0 ? (
-                  <p className="text-slate-500">No semester records uploaded yet.</p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {selectedStudent.records.map((r) => (
-                      <div
-                        key={r.id}
-                        className="flex justify-between rounded-2xl border border-emerald-950/5 bg-[#f9fcfa] px-3.5 py-2.5"
-                      >
-                        <span className="font-semibold text-slate-800">{r.semester}</span>
-                        <span className="text-slate-600">
-                          SGPA <strong className="text-[#13352b]">{r.sgpa}</strong> · {r.credits} cr · {r.result}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 rounded-2xl border border-[#c7e2d3] bg-[#e7f4ed] px-3.5 py-2.5 text-[11px] text-[#112e25]">
-                <ShieldAlert className="h-4 w-4 shrink-0 text-[#195e4a]" />
-                <span>
-                  Sensitive phone numbers, DOB, and private vault files are hidden by Admin data-minimization policy.
-                </span>
-              </div>
+            <div className="flex items-center gap-2 rounded-2xl border border-[#add7bf] bg-[#e3f3ea] px-3.5 py-2.5 text-[11px] font-medium text-[#0d261f]">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-[#195e4a]" />
+              <span>
+                Sensitive phone numbers, DOB, and private vault files are hidden by Admin data-minimization policy.
+              </span>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </EmeraldModal>
     </div>
   );
 }

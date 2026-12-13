@@ -1,6 +1,7 @@
 import { GraduationCap, Award, BookOpen, CheckCircle2, FileBadge } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
+import SectionBar from "../common/SectionBar";
 
 /**
  * Academic Records view styled in Dashboard V22 mint & forest-emerald bento cards.
@@ -165,31 +166,33 @@ export default function StudentAcademicSection({ student }) {
 
       {/* Semester-wise Marksheets */}
       <div className="animate-bento-in stagger-3">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold text-[#112e25]">
-            Semester-wise Marksheets &amp; Grades
-          </h3>
-          {records.length > 0 && (
-            <button
-              type="button"
-              onClick={() =>
-                handleDownloadStatement(`${student.name}-transcript-summary`, [
-                  "VidyaSatya APAAR Academic Statement (Demo / Simulated)",
-                  `Student: ${student.name} | Course: ${student.course} (${student.branch})`,
-                  `Enrollment: ${student.enrollmentNo || "—"} | Average SGPA: ${avgSgpa}`,
-                  "",
-                  ...records.map(
-                    (r) =>
-                      `${r.semester}: Marks ${r.marks}% | SGPA ${r.sgpa} | Credits ${r.credits} | ${r.result}`
-                  ),
-                ])
-              }
-              className="rounded-full bg-[#13352b] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1a473a]"
-            >
-              Download Transcript Summary
-            </button>
-          )}
-        </div>
+        <SectionBar
+          icon={GraduationCap}
+          title="Semester-wise Marksheets & Grades"
+          badge={`${records.length} Semesters`}
+          action={
+            records.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  handleDownloadStatement(`${student.name}-transcript-summary`, [
+                    "VidyaSatya APAAR Academic Statement (Demo / Simulated)",
+                    `Student: ${student.name} | Course: ${student.course} (${student.branch})`,
+                    `Enrollment: ${student.enrollmentNo || "—"} | Average SGPA: ${avgSgpa}`,
+                    "",
+                    ...records.map(
+                      (r) =>
+                        `${r.semester}: Marks ${r.marks}% | SGPA ${r.sgpa} | Credits ${r.credits} | ${r.result}`
+                    ),
+                  ])
+                }
+                className="rounded-full bg-[#13352b] px-4 py-1.5 text-xs font-extrabold text-[#9ce5c4] transition hover:bg-[#1a473a]"
+              >
+                Download Transcript Summary
+              </button>
+            )
+          }
+        />
         <DataTable
           variant="emerald"
           columns={recordColumns}

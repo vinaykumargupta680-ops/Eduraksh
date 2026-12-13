@@ -18,6 +18,7 @@ import StudentShell from "../../components/student/StudentShell";
 import StudentLoadingSkeleton from "../../components/student/StudentLoadingSkeleton";
 import DataTable from "../../components/common/DataTable";
 import QRCard from "../../components/common/QRCard";
+import SectionBar from "../../components/common/SectionBar";
 import StudentOverview from "../../components/student/StudentOverview";
 import StudentProfileSection from "../../components/student/StudentProfileSection";
 import StudentVerificationSection from "../../components/student/StudentVerificationSection";
@@ -339,9 +340,11 @@ export default function StudentDashboard() {
               </div>
 
               <div className="animate-bento-in stagger-3">
-                <h3 className="mb-3 text-base font-bold text-[#112e25]">
-                  QR Verification History
-                </h3>
+                <SectionBar
+                  icon={QrCode}
+                  title="QR Verification History"
+                  badge={`${(student.verificationHistory || []).length} Scans`}
+                />
                 <DataTable
                   variant="emerald"
                   columns={historyColumns}

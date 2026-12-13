@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { UserCog, Plus, Shield, Power, X, Lock } from "lucide-react";
+import { UserCog, Plus, Shield, Power, Lock } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
+import EmeraldModal from "../common/EmeraldModal";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import { formatDateTime } from "../../utils/apaar";
@@ -284,122 +285,112 @@ export default function AdminRolesSection({
       </div>
 
       {/* Assign Role Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-xs">
-          <form
-            onSubmit={handleAssignUser}
-            className="animate-tab-enter w-full max-w-md space-y-3.5 rounded-3xl border border-emerald-950/10 bg-white p-6 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#112e25]">
-                Assign Admin / Nodal Officer
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-[#eef5f1]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <EmeraldModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        disabled={submitting}
+        icon={UserCog}
+        maxWidth="max-w-md"
+        title="Assign Admin / Nodal Officer"
+        subtitle="Create a College or Platform Admin role account"
+      >
+        <form onSubmit={handleAssignUser} className="space-y-3.5">
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              Full Name
+            </label>
+            <input
+              type="text"
+              required
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              placeholder="e.g., Dr. Rituja Kulkarni"
+              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+            />
+          </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Full Name
-              </label>
-              <input
-                type="text"
-                required
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="e.g., Dr. Rituja Kulkarni"
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
-              />
-            </div>
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              Official Email
+            </label>
+            <input
+              type="email"
+              required
+              value={form.email}
+              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+              placeholder="nodal.officer@vidyasatya.edu.in"
+              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+            />
+          </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Official Email
-              </label>
-              <input
-                type="email"
-                required
-                value={form.email}
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                placeholder="nodal.officer@vidyasatya.edu.in"
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
-              />
-            </div>
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              Assign Role
+            </label>
+            <select
+              value={form.role}
+              onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
+              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
+            >
+              <option value="institute">College Admin (Institute Nodal)</option>
+              <option value="admin">Platform Admin</option>
+            </select>
+          </div>
 
+          {form.role === "institute" && (
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Assign Role
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+                Assigned Institution
               </label>
               <select
-                value={form.role}
-                onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-medium text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
+                value={form.instituteId}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, instituteId: e.target.value }))
+                }
+                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-semibold text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
               >
-                <option value="institute">College Admin (Institute Nodal)</option>
-                <option value="admin">Platform Admin</option>
+                {institutes.map((inst) => (
+                  <option key={inst.id} value={inst.id}>
+                    {inst.name} ({inst.code})
+                  </option>
+                ))}
               </select>
             </div>
+          )}
 
-            {form.role === "institute" && (
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Assigned Institution
-                </label>
-                <select
-                  value={form.instituteId}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, instituteId: e.target.value }))
-                  }
-                  className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-medium text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
-                >
-                  {institutes.map((inst) => (
-                    <option key={inst.id} value={inst.id}>
-                      {inst.name} ({inst.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#13352b]">
+              Temporary Demo Passcode (optional)
+            </label>
+            <input
+              type="password"
+              value={form.password}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, password: e.target.value }))
+              }
+              placeholder="Defaults to demo123"
+              className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
+            />
+          </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Temporary Demo Passcode (optional)
-              </label>
-              <input
-                type="password"
-                value={form.password}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, password: e.target.value }))
-                }
-                placeholder="Defaults to demo123"
-                className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-bold text-white hover:bg-[#1a473a] disabled:opacity-60"
-              >
-                {submitting ? "Assigning..." : "Create Account"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          <div className="flex justify-end gap-2 border-t border-emerald-950/10 pt-3">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="rounded-full border border-emerald-950/15 bg-[#f3f8f5] px-4 py-2 text-xs font-bold text-[#112e25]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-full bg-[#13352b] px-5 py-2 text-xs font-extrabold text-[#9ce5c4] hover:bg-[#1a473a] disabled:opacity-60"
+            >
+              {submitting ? "Assigning..." : "Create Account"}
+            </button>
+          </div>
+        </form>
+      </EmeraldModal>
     </div>
   );
 }
