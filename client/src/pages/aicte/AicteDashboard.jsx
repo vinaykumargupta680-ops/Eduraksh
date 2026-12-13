@@ -248,12 +248,12 @@ export default function AicteDashboard() {
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
                     <button
                       type="button"
                       disabled={processingId === inst.id}
                       onClick={() => handleDecision(inst.id, "approved")}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 sm:flex-initial"
                     >
                       <Check className="h-3.5 w-3.5" />
                       Approve
@@ -262,7 +262,7 @@ export default function AicteDashboard() {
                       type="button"
                       disabled={processingId === inst.id}
                       onClick={() => handleDecision(inst.id, "rejected")}
-                      className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 sm:flex-initial"
                     >
                       <X className="h-3.5 w-3.5" />
                       Reject

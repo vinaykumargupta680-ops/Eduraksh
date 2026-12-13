@@ -37,7 +37,7 @@ export default function StudentShell({
 
   return (
     <div className="min-h-screen bg-[#ebf3ee] text-slate-900">
-      <div className="mx-auto flex max-w-[1440px] gap-4 p-3 sm:p-5">
+      <div className="mx-auto flex max-w-[1440px] gap-3 p-2.5 sm:gap-4 sm:p-5">
         {/* Mobile drawer backdrop */}
         {mobileOpen && (
           <div
@@ -192,7 +192,7 @@ export default function StudentShell({
         {/* Main Workspace Container */}
         <div className="min-w-0 flex-1">
           {/* Top Compact Glass Bar */}
-          <header className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-950/5 bg-white/80 px-4 py-3 shadow-xs backdrop-blur-md sm:px-6">
+          <header className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-emerald-950/5 bg-white/80 px-3.5 py-2.5 shadow-xs backdrop-blur-md sm:mb-4 sm:px-6 sm:py-3">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -251,6 +251,43 @@ export default function StudentShell({
               </button>
             </div>
           </header>
+
+          {/* Mobile Quick One-Tap Pill Navigation Bar */}
+          <nav
+            aria-label="Student dashboard sections"
+            className="no-scrollbar mb-3.5 flex items-center gap-1.5 overflow-x-auto rounded-2xl bg-[#13352b] p-1.5 shadow-sm lg:hidden"
+          >
+            {items.map((item) => {
+              const Icon = item.icon;
+              const active = activeId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelect(item.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? "bg-[#9ce5c4] text-[#102d24] shadow-xs"
+                      : "text-emerald-100/80 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.label}</span>
+                  {item.badge > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0 text-[10px] font-bold ${
+                        active
+                          ? "bg-[#13352b] text-[#9ce5c4]"
+                          : "bg-amber-400 text-slate-950"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
           {/* View Content */}
           <main>{children}</main>

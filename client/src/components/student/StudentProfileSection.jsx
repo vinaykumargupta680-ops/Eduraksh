@@ -126,7 +126,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
       </div>
 
       {/* Bento Form Body */}
-      <div className="animate-bento-in stagger-1 space-y-6 rounded-3xl border border-emerald-950/5 bg-white p-6 shadow-xs">
+      <div className="animate-bento-in stagger-1 space-y-6 rounded-3xl border border-emerald-950/5 bg-white p-4 shadow-xs sm:p-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -230,7 +230,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
             <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
               Course &amp; Branch
             </label>
-            <div className="mt-1.5 grid grid-cols-3 gap-2">
+            <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <input
                 type="text"
                 name="course"
@@ -245,7 +245,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
                 value={form.branch}
                 onChange={handleChange}
                 placeholder="Branch"
-                className="col-span-2 rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#13352b] focus:bg-white focus:outline-none"
+                className="rounded-2xl border border-emerald-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#13352b] focus:bg-white focus:outline-none sm:col-span-2"
               />
             </div>
           </div>

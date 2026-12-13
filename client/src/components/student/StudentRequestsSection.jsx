@@ -144,12 +144,12 @@ export default function StudentRequestsSection({ student, onUpdated }) {
                   </div>
 
                   {req.status === "Pending" && (
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
                       <button
                         type="button"
                         disabled={processingId === req.id}
                         onClick={() => handleDecision(req.id, "Approved")}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#13352b] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1a473a] disabled:opacity-50"
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#13352b] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1a473a] disabled:opacity-50 sm:flex-initial"
                       >
                         <Check className="h-3.5 w-3.5" />
                         Approve
@@ -158,7 +158,7 @@ export default function StudentRequestsSection({ student, onUpdated }) {
                         type="button"
                         disabled={processingId === req.id}
                         onClick={() => handleDecision(req.id, "Rejected")}
-                        className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 sm:flex-initial"
                       >
                         <X className="h-3.5 w-3.5" />
                         Reject

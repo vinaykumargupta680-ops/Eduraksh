@@ -68,10 +68,10 @@ export default function AnimatedLamp({
   };
 
   return (
-    <div className="relative flex h-[320px] w-full flex-col items-center justify-end select-none sm:h-[410px]">
+    <div className="relative flex h-[230px] w-full flex-col items-center justify-end select-none sm:h-[330px] lg:h-[410px]">
       {/* Radial Room Spill behind lamp */}
       <div
-        className={`pointer-events-none absolute top-14 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full blur-3xl transition-all duration-700 ${
+        className={`pointer-events-none absolute top-8 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full blur-3xl transition-all duration-700 sm:top-14 sm:h-80 sm:w-80 ${
           isLit ? "opacity-100 scale-105" : "opacity-0 scale-75"
         }`}
         style={{ backgroundColor: isLit ? theme.spillRgba : "transparent" }}
@@ -82,7 +82,7 @@ export default function AnimatedLamp({
         <span
           key={tapCount}
           aria-hidden="true"
-          className="animate-lamp-ripple pointer-events-none absolute top-[115px] left-1/2 z-0 h-36 w-36 rounded-full border-2 sm:top-[130px]"
+          className="animate-lamp-ripple pointer-events-none absolute top-[62px] left-1/2 z-0 h-28 w-28 rounded-full border-2 sm:top-[115px] sm:h-36 sm:w-36 lg:top-[130px]"
           style={{
             borderColor: theme.accentHex,
             boxShadow: `0 0 24px ${theme.glowHex}`,
@@ -119,7 +119,7 @@ export default function AnimatedLamp({
         {/* Conical Light Beam */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute top-[62px] left-1/2 z-0 h-[230px] w-[310px] -translate-x-1/2 transition-all duration-500 sm:h-[305px] sm:w-[410px] ${
+          className={`pointer-events-none absolute top-[54px] left-1/2 z-0 h-[155px] w-[240px] -translate-x-1/2 transition-all duration-500 sm:top-[62px] sm:h-[245px] sm:w-[340px] lg:h-[305px] lg:w-[410px] ${
             isLit
               ? "animate-beam-breathe opacity-100 scale-y-100"
               : "opacity-0 scale-y-90"
@@ -133,7 +133,7 @@ export default function AnimatedLamp({
         {/* Floor Light Pool */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute -bottom-3 left-1/2 z-0 h-10 w-[260px] -translate-x-1/2 rounded-full blur-md transition-all duration-500 sm:w-[340px] ${
+          className={`pointer-events-none absolute -bottom-3 left-1/2 z-0 h-8 w-[200px] -translate-x-1/2 rounded-full blur-md transition-all duration-500 sm:h-10 sm:w-[290px] lg:w-[340px] ${
             isLit ? "opacity-100 scale-100" : "opacity-35 scale-90"
           }`}
           style={{
@@ -162,7 +162,7 @@ export default function AnimatedLamp({
             onClick={handleLampClick}
             aria-label={`Change lamp color (current: ${theme.label})`}
             title="Click lamp to change color"
-            className="relative z-20 h-[66px] w-[142px] cursor-pointer overflow-hidden rounded-t-[74px] rounded-b-xl border border-white/15 bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 shadow-2xl transition-transform hover:scale-[1.03] active:scale-[0.97] focus:outline-none sm:h-[74px] sm:w-[156px]"
+            className="relative z-20 h-[56px] w-[124px] cursor-pointer overflow-hidden rounded-t-[68px] rounded-b-xl border border-white/15 bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 shadow-2xl transition-transform hover:scale-[1.03] active:scale-[0.97] focus:outline-none sm:h-[68px] sm:w-[146px] lg:h-[74px] lg:w-[156px]"
           >
             {/* Specular Dome Sheen */}
             <div className="absolute top-2.5 left-5 h-3 w-16 -rotate-12 rounded-full bg-white/15 blur-[2px]" />
@@ -194,10 +194,10 @@ export default function AnimatedLamp({
           type="button"
           onClick={handlePull}
           aria-label={isLit ? "Pull cord to turn lamp off" : "Pull cord to turn lamp on"}
-          className="animate-cord-pull group absolute top-[66px] right-[24px] z-30 flex cursor-pointer flex-col items-center focus:outline-none sm:top-[74px] sm:right-[26px]"
+          className="animate-cord-pull group absolute top-[56px] right-[18px] z-30 flex cursor-pointer flex-col items-center focus:outline-none sm:top-[68px] sm:right-[24px] lg:top-[74px] lg:right-[26px]"
         >
           <span
-            className="h-12 w-[2px] transition-all group-hover:h-14"
+            className="h-9 w-[2px] transition-all group-hover:h-11 sm:h-12 sm:group-hover:h-14"
             style={{
               background: `linear-gradient(180deg, rgba(255,255,255,0.45), ${theme.accentHex})`,
             }}
@@ -221,7 +221,7 @@ export default function AnimatedLamp({
             className="h-2.5 w-4 rounded-sm transition-colors duration-500"
             style={{ backgroundColor: theme.dimHex }}
           />
-          <div className="h-[160px] w-2 bg-gradient-to-r from-slate-800 via-slate-600 to-slate-900 sm:h-[210px]" />
+          <div className="h-[95px] w-2 bg-gradient-to-r from-slate-800 via-slate-600 to-slate-900 sm:h-[160px] lg:h-[210px]" />
           <div
             className="h-2 w-5 rounded-t-sm transition-colors duration-500"
             style={{ backgroundColor: theme.dimHex }}
@@ -237,7 +237,7 @@ export default function AnimatedLamp({
       </div>
 
       {/* Subtle Transparent Interactive Hint */}
-      <p className="relative z-20 mt-4 rounded-full border border-white/10 bg-transparent px-3.5 py-1 text-[11px] font-medium text-slate-300/80 backdrop-blur-xs transition-colors">
+      <p className="relative z-20 mt-3 max-w-full rounded-full border border-white/10 bg-transparent px-3 py-1 text-center text-[10px] font-medium text-slate-300/80 backdrop-blur-xs transition-colors sm:mt-4 sm:px-3.5 sm:text-[11px]">
         {isLit
           ? `Click lamp for next color (${theme.label}) · Pull cord to dim`
           : "Click lamp or pull cord to turn ON"}

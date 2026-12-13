@@ -255,7 +255,7 @@ export default function StudentAcademicSection({ student }) {
                       `Code: ${cert.code} | Issued: ${cert.issuedAt}`,
                     ])
                   }
-                  className="self-start rounded-full bg-[#13352b] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1a473a]"
+                  className="w-full rounded-full bg-[#13352b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a473a] sm:w-auto sm:self-start"
                 >
                   Download Demo Certificate
                 </button>

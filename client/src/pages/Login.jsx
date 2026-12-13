@@ -231,7 +231,7 @@ export default function Login() {
       </header>
 
       {/* Main Two-Column Stage: Interactive Lamp (Left) & Transparent Glass Card (Right) */}
-      <main className="relative z-10 mx-auto grid max-w-5xl grid-cols-1 items-center gap-6 px-4 pt-2 pb-12 sm:px-6 lg:min-h-[calc(100vh-5rem)] lg:grid-cols-12 lg:gap-10">
+      <main className="relative z-10 mx-auto grid max-w-5xl grid-cols-1 items-center gap-4 px-3 pt-1 pb-10 sm:gap-6 sm:px-6 sm:pt-2 sm:pb-12 lg:min-h-[calc(100vh-5rem)] lg:grid-cols-12 lg:gap-10">
         {/* Left: Interactive Standing Lamp */}
         <div className="flex flex-col items-center lg:col-span-5">
           <AnimatedLamp
@@ -246,7 +246,7 @@ export default function Login() {
         {/* Right: Transparent Glassmorphic Auth Card */}
         <div className="lg:col-span-7">
           <div
-            className={`animate-card-enter mx-auto w-full max-w-md rounded-2xl border bg-white/[0.02] p-6 backdrop-blur-md transition-all duration-700 sm:p-8 ${
+            className={`animate-card-enter mx-auto w-full max-w-md rounded-2xl border bg-white/[0.02] p-4 backdrop-blur-md transition-all duration-700 sm:p-8 ${
               isLit ? "opacity-100" : "opacity-65 hover:opacity-95"
             }`}
             style={{
@@ -435,7 +435,7 @@ export default function Login() {
                 <div className="h-px flex-1 bg-white/15" />
               </div>
 
-              <div className="mt-3.5 grid grid-cols-2 gap-2">
+              <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {demoCredentialsList.map((cred) => (
                   <button
                     key={cred.email}

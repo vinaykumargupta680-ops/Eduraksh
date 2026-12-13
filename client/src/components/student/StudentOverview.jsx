@@ -124,7 +124,7 @@ export default function StudentOverview({ student, onNavigate }) {
       {/* LEFT / CENTER MAIN BENTO AREA */}
       <div className="space-y-4 xl:col-span-8">
         {/* Top Dark Forest-Emerald Hero Welcome Card */}
-        <div className="animate-bento-in relative overflow-hidden rounded-[26px] bg-gradient-to-r from-[#13352b] via-[#173f33] to-[#1d4c3e] p-6 text-white shadow-md">
+        <div className="animate-bento-in relative overflow-hidden rounded-[26px] bg-gradient-to-r from-[#13352b] via-[#173f33] to-[#1d4c3e] p-4 text-white shadow-md sm:p-6">
           <div className="pointer-events-none absolute -top-16 -right-10 h-48 w-48 rounded-full bg-emerald-300/10 blur-2xl" />
 
           <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
@@ -134,7 +134,7 @@ export default function StudentOverview({ student, onNavigate }) {
                 Demo / Simulated Student Portal
               </div>
 
-              <h2 className="mt-2.5 text-2xl font-bold tracking-tight sm:text-[28px]">
+              <h2 className="mt-2.5 text-xl font-bold tracking-tight sm:text-[28px]">
                 Welcome back,{" "}
                 <span className="font-serif font-normal italic text-[#f5c07a]">
                   {student.name}
@@ -350,7 +350,7 @@ export default function StudentOverview({ student, onNavigate }) {
             </div>
 
             {/* Segmented Vertical Pill Meter (matches V22 Statistics widget) */}
-            <div className="mt-3 flex items-center gap-1">
+            <div className="mt-3 flex items-center gap-0.5 sm:gap-1">
               {Array.from({ length: totalTicks }).map((_, idx) => (
                 <span
                   key={idx}
@@ -466,7 +466,7 @@ export default function StudentOverview({ student, onNavigate }) {
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-7 gap-1 text-center">
+          <div className="mt-4 grid grid-cols-7 gap-0.5 text-center sm:gap-1">
             {WEEK_DAYS.map((item) => {
               const displayDate = Math.max(1, Math.min(31, item.date + weekOffset));
               const active = selectedDay === displayDate;
@@ -475,7 +475,7 @@ export default function StudentOverview({ student, onNavigate }) {
                   key={item.day}
                   type="button"
                   onClick={() => setSelectedDay(displayDate)}
-                  className={`flex flex-col items-center rounded-2xl py-2 text-xs transition ${
+                  className={`flex flex-col items-center rounded-xl py-1.5 text-[11px] transition sm:rounded-2xl sm:py-2 sm:text-xs ${
                     active
                       ? "bg-[#13352b] text-white shadow-sm"
                       : "text-slate-600 hover:bg-[#eef5f1]"
@@ -502,7 +502,7 @@ export default function StudentOverview({ student, onNavigate }) {
             </button>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2.5">
+          <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
             {docs.slice(0, 3).map((doc, idx) => {
               const tints = [
                 "bg-emerald-50 text-emerald-700",
@@ -514,7 +514,7 @@ export default function StudentOverview({ student, onNavigate }) {
                   key={doc.id}
                   type="button"
                   onClick={() => onNavigate("documents")}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-100 bg-[#f8fbf9] p-2.5 text-left transition hover:border-emerald-200 hover:bg-[#eef6f1]"
+                  className="flex min-w-[132px] shrink-0 flex-col justify-between rounded-2xl border border-slate-100 bg-[#f8fbf9] p-2.5 text-left transition hover:border-emerald-200 hover:bg-[#eef6f1] sm:min-w-0 sm:shrink"
                 >
                   <div
                     className={`flex h-9 w-full items-center justify-center rounded-xl ${
