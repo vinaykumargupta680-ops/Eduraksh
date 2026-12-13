@@ -176,7 +176,7 @@ export default function StudentAcademicSection({ student }) {
                 type="button"
                 onClick={() =>
                   handleDownloadStatement(`${student.name}-transcript-summary`, [
-                    "VidyaSatya APAAR Academic Statement (Demo / Simulated)",
+                    "Eduraksh APAAR Academic Statement (Demo / Simulated)",
                     `Student: ${student.name} | Course: ${student.course} (${student.branch})`,
                     `Enrollment: ${student.enrollmentNo || "—"} | Average SGPA: ${avgSgpa}`,
                     "",
@@ -253,7 +253,7 @@ export default function StudentAcademicSection({ student }) {
                   type="button"
                   onClick={() =>
                     handleDownloadStatement(cert.title, [
-                      "VidyaSatya Demo Academic Certificate",
+                      "Eduraksh Demo Academic Certificate",
                       `Title: ${cert.title}`,
                       `Recipient: ${student.name}`,
                       `Issuer: ${cert.issuer}`,

@@ -37,7 +37,7 @@ export default function Navbar({ onToggleSidebar, onResetDemo }) {
           </div>
           <div className="leading-tight">
             <span className="block text-base font-bold tracking-tight text-slate-900">
-              VidyaSatya
+              Eduraksh
             </span>
             <span className="hidden text-[11px] font-medium text-slate-500 sm:block">
               APAAR Academic Verification Registry

@@ -318,7 +318,7 @@ export default function AdminRolesSection({
               required
               value={form.email}
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-              placeholder="nodal.officer@vidyasatya.edu.in"
+              placeholder="nodal.officer@eduraksh.edu.in"
               className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
             />
           </div>

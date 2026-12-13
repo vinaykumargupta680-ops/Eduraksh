@@ -64,7 +64,7 @@ export default function Verify() {
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-blue-700" />
             <span className="text-xs font-bold uppercase tracking-widest text-slate-700">
-              VidyaSatya · APAAR Public Verification
+              Eduraksh · APAAR Public Verification
             </span>
           </div>
           <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-700">

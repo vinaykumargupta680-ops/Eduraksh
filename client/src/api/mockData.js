@@ -1,13 +1,13 @@
 import { calculateSgpa, deriveResult, isValidApaar } from "../utils/apaar.js";
 
-const STORAGE_KEY = "vidyasatya_apaar_store_v4";
+const STORAGE_KEY = "eduraksh_apaar_store_v4";
 
 const initialSeedData = () => ({
   users: [
     {
       id: "usr-inst-1",
       name: "Dr. Rajeshwar Rao",
-      email: "institute@vidyasatya.edu.in",
+      email: "institute@eduraksh.edu.in",
       password: "demo123",
       role: "institute",
       instituteId: "inst-1",
@@ -17,7 +17,7 @@ const initialSeedData = () => ({
     {
       id: "usr-inst-3",
       name: "Prof. Meenakshi Deshmukh",
-      email: "pending@vidyasatya.edu.in",
+      email: "pending@eduraksh.edu.in",
       password: "demo123",
       role: "institute",
       instituteId: "inst-3",
@@ -27,7 +27,7 @@ const initialSeedData = () => ({
     {
       id: "usr-stu-1",
       name: "Aarav Sharma",
-      email: "aarav.sharma@vidyasatya.edu.in",
+      email: "aarav.sharma@eduraksh.edu.in",
       password: "demo123",
       role: "student",
       studentId: "stu-1",
@@ -38,7 +38,7 @@ const initialSeedData = () => ({
     {
       id: "usr-admin-1",
       name: "Vikramaditya Sen",
-      email: "admin@vidyasatya.edu.in",
+      email: "admin@eduraksh.edu.in",
       password: "demo123",
       role: "admin",
       status: "Active",
@@ -59,7 +59,7 @@ const initialSeedData = () => ({
       nodalOfficer: {
         name: "Dr. Rajeshwar Rao",
         designation: "Principal & APAAR Nodal Officer",
-        email: "institute@vidyasatya.edu.in",
+        email: "institute@eduraksh.edu.in",
         phone: "+91 11 2789 4410",
       },
       status: "approved",
@@ -79,7 +79,7 @@ const initialSeedData = () => ({
       nodalOfficer: {
         name: "Dr. Alok Tiwari",
         designation: "Dean Academics & Nodal Officer",
-        email: "nodal.nier@vidyasatya.edu.in",
+        email: "nodal.nier@eduraksh.edu.in",
         phone: "+91 755 280 9120",
       },
       status: "approved",
@@ -99,7 +99,7 @@ const initialSeedData = () => ({
       nodalOfficer: {
         name: "Prof. Meenakshi Deshmukh",
         designation: "Director & Nodal Coordinator",
-        email: "pending@vidyasatya.edu.in",
+        email: "pending@eduraksh.edu.in",
         phone: "+91 20 2729 8810",
       },
       status: "pending",
@@ -119,7 +119,7 @@ const initialSeedData = () => ({
       nodalOfficer: {
         name: "Dr. Karthik Hegde",
         designation: "Registrar & Nodal Officer",
-        email: "nodal.cias@vidyasatya.edu.in",
+        email: "nodal.cias@eduraksh.edu.in",
         phone: "+91 80 2839 6612",
       },
       status: "pending",
@@ -139,7 +139,7 @@ const initialSeedData = () => ({
       nodalOfficer: {
         name: "Prof. Subhashis Chatterjee",
         designation: "Principal In-Charge",
-        email: "nodal.egtc@vidyasatya.edu.in",
+        email: "nodal.egtc@eduraksh.edu.in",
         phone: "+91 33 2367 1104",
       },
       status: "rejected",
@@ -157,7 +157,7 @@ const initialSeedData = () => ({
       dob: "2004-08-15",
       gender: "Male",
       mobile: "+91 98100 44210",
-      email: "aarav.sharma@vidyasatya.edu.in",
+      email: "aarav.sharma@eduraksh.edu.in",
       university: "Delhi Technical University",
       enrollmentNo: "DTU/2023/CSE/0418",
       course: "B.Tech",
@@ -729,7 +729,7 @@ const initialSeedData = () => ({
       name: "Computer Science & Engineering",
       code: "CSE",
       hod: "Dr. Arvind Kulkarni",
-      coordinatorEmail: "hod.cse@vidyasatya.edu.in",
+      coordinatorEmail: "hod.cse@eduraksh.edu.in",
       facultyCount: 24,
       programs: ["B.Tech", "M.Tech"],
     },
@@ -739,7 +739,7 @@ const initialSeedData = () => ({
       name: "Information Technology",
       code: "IT",
       hod: "Prof. Sunita Menon",
-      coordinatorEmail: "hod.it@vidyasatya.edu.in",
+      coordinatorEmail: "hod.it@eduraksh.edu.in",
       facultyCount: 16,
       programs: ["B.Tech"],
     },
@@ -749,7 +749,7 @@ const initialSeedData = () => ({
       name: "Electronics & Communication",
       code: "ECE",
       hod: "Dr. Vivek Vardhan",
-      coordinatorEmail: "hod.ece@vidyasatya.edu.in",
+      coordinatorEmail: "hod.ece@eduraksh.edu.in",
       facultyCount: 18,
       programs: ["B.Tech", "M.Tech"],
     },
@@ -759,7 +759,7 @@ const initialSeedData = () => ({
       name: "Mechanical Engineering",
       code: "ME",
       hod: "Dr. Mahesh Deshpande",
-      coordinatorEmail: "hod.me@vidyasatya.edu.in",
+      coordinatorEmail: "hod.me@eduraksh.edu.in",
       facultyCount: 19,
       programs: ["B.E."],
     },
@@ -769,7 +769,7 @@ const initialSeedData = () => ({
       name: "Interaction Design & Computing",
       code: "IDC",
       hod: "Prof. Meenakshi Deshmukh",
-      coordinatorEmail: "hod.idc@vidyasatya.edu.in",
+      coordinatorEmail: "hod.idc@eduraksh.edu.in",
       facultyCount: 11,
       programs: ["B.Des"],
     },
@@ -823,11 +823,11 @@ const ensureStudentModules = (student, institute) => {
   if (!student.gender) student.gender = "";
   if (!student.mobile) student.mobile = "";
   if (!student.email) {
-    student.email = `${student.name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@vidyasatya.edu.in`;
+    student.email = `${student.name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@eduraksh.edu.in`;
   }
   if (!student.university) student.university = institute?.university || "Affiliated University";
   if (!student.enrollmentNo) {
-    student.enrollmentNo = `${institute?.code || "VS"}/${student.admissionYear || 2024}/${student.id.toUpperCase()}`;
+    student.enrollmentNo = `${institute?.code || "ER"}/${student.admissionYear || 2024}/${student.id.toUpperCase()}`;
   }
   if (student.photoUrl === undefined) student.photoUrl = "";
   if (!student.apaarVerification) {
@@ -898,21 +898,21 @@ export const demoCredentialsList = [
   {
     role: "institute",
     label: "College Dashboard",
-    email: "institute@vidyasatya.edu.in",
+    email: "institute@eduraksh.edu.in",
     password: "demo123",
     description: "Manage campus students, APAAR verification, records, docs & faculty",
   },
   {
     role: "student",
     label: "Student Dashboard",
-    email: "aarav.sharma@vidyasatya.edu.in",
+    email: "aarav.sharma@eduraksh.edu.in",
     password: "demo123",
     description: "View APAAR profile, marksheets, consent toggle & QR",
   },
   {
     role: "admin",
     label: "Admin Dashboard",
-    email: "admin@vidyasatya.edu.in",
+    email: "admin@eduraksh.edu.in",
     password: "demo123",
     description: "Manage institutions, students, verification monitoring, audit & roles",
   },
@@ -1084,7 +1084,7 @@ export const mockService = {
         nodalOfficer: institute.nodalOfficer || {
           name: "Campus Nodal Officer",
           designation: "Registrar / Dean",
-          email: "nodal@vidyasatya.edu.in",
+          email: "nodal@eduraksh.edu.in",
           phone: "—",
         },
       },
@@ -1293,7 +1293,7 @@ export const mockService = {
       throw new Error("Student not found");
     }
 
-    const token = `vs-${student.id.replace("stu-", "")}-${Math.random()
+    const token = `er-${student.id.replace("stu-", "")}-${Math.random()
       .toString(36)
       .slice(2, 8)}`;
 
@@ -2018,7 +2018,7 @@ export const mockService = {
         nodalOfficer: inst.nodalOfficer || {
           name: "Assigned Nodal Officer",
           designation: "Coordinator",
-          email: "nodal@vidyasatya.edu.in",
+          email: "nodal@eduraksh.edu.in",
           phone: "—",
         },
       };

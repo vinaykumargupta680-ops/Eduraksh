@@ -68,7 +68,7 @@ export default function AdminAnalyticsSection({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "vidyasatya-admin-summary-report.csv";
+    a.download = "eduraksh-admin-summary-report.csv";
     a.click();
     URL.revokeObjectURL(url);
 

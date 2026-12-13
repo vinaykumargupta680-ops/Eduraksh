@@ -153,7 +153,7 @@ export default function AdminComplianceSection({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "vidyasatya-compliance-summary.csv";
+    link.download = "eduraksh-compliance-summary.csv";
     link.click();
     URL.revokeObjectURL(url);
 

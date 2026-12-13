@@ -1,4 +1,4 @@
-# VidyaSatya — APAAR ID Academic Verification Platform
+# Eduraksh — APAAR ID Academic Verification Platform
 
 React + Vite + Tailwind CSS frontend for role-based APAAR ID student management, semester academic record issuance, consent governance, and mobile-first public QR verification.
 

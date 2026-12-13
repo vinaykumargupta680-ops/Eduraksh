@@ -35,7 +35,7 @@ export default function V22Shell({
     onResetComplete?.();
   };
 
-  const initials = (avatarLabel || user?.name || "VS")
+  const initials = (avatarLabel || user?.name || "ER")
     .split(" ")
     .map((p) => p[0])
     .slice(0, 2)

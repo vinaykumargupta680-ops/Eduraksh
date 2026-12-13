@@ -204,7 +204,7 @@ export default function Login() {
           </div>
           <div className="leading-tight">
             <span className="block text-sm font-bold tracking-tight text-white/90">
-              VidyaSatya
+              Eduraksh
             </span>
             <span className="hidden text-[10px] font-medium text-slate-300/70 sm:block">
               APAAR Academic Registry
@@ -294,8 +294,8 @@ export default function Login() {
               </h1>
               <p className="mt-1 text-xs text-slate-300/75">
                 {mode === "signin"
-                  ? "Access your VidyaSatya APAAR ID workspace"
-                  : "Join verified students and institutes on VidyaSatya"}
+                  ? "Access your Eduraksh APAAR ID workspace"
+                  : "Join verified students and institutes on Eduraksh"}
               </p>
             </div>
 

@@ -227,7 +227,7 @@ export default function CollegeFacultySection({
               onChange={(e) =>
                 setForm((f) => ({ ...f, coordinatorEmail: e.target.value }))
               }
-              placeholder="hod.dsai@vidyasatya.edu.in"
+              placeholder="hod.dsai@eduraksh.edu.in"
               className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs outline-none focus:border-[#195e4a] focus:bg-white"
             />
           </div>
