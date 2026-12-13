@@ -84,6 +84,102 @@ export const apaarApi = {
     return mockService.toggleStudentConsent(studentId, consentGiven, actor);
   },
 
+  async updateStudentProfile(studentId, patch, actor) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/students/${studentId}/profile`, patch);
+      return res.data;
+    }
+    return mockService.updateStudentProfile(studentId, patch, actor);
+  },
+
+  async submitApaarVerification(studentId, apaarId, actor) {
+    if (USE_REAL_API) {
+      const res = await api.post(`/students/${studentId}/apaar-verify`, { apaarId });
+      return res.data;
+    }
+    return mockService.submitApaarVerification(studentId, apaarId, actor);
+  },
+
+  async simulateApaarStatus(studentId, status, correctionNote, actor) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/students/${studentId}/apaar-verify`, {
+        status,
+        correctionNote,
+      });
+      return res.data;
+    }
+    return mockService.simulateApaarStatus(studentId, status, correctionNote, actor);
+  },
+
+  async uploadStudentDocument(studentId, payload, actor) {
+    if (USE_REAL_API) {
+      const res = await api.post(`/students/${studentId}/documents`, payload);
+      return res.data;
+    }
+    return mockService.uploadStudentDocument(studentId, payload, actor);
+  },
+
+  async replaceStudentDocument(studentId, docId, payload, actor) {
+    if (USE_REAL_API) {
+      const res = await api.put(`/students/${studentId}/documents/${docId}`, payload);
+      return res.data;
+    }
+    return mockService.replaceStudentDocument(studentId, docId, payload, actor);
+  },
+
+  async deleteStudentDocument(studentId, docId, actor) {
+    if (USE_REAL_API) {
+      const res = await api.delete(`/students/${studentId}/documents/${docId}`);
+      return res.data;
+    }
+    return mockService.deleteStudentDocument(studentId, docId, actor);
+  },
+
+  async respondVerificationRequest(studentId, requestId, decision, actor) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/students/${studentId}/requests/${requestId}`, {
+        decision,
+      });
+      return res.data;
+    }
+    return mockService.respondVerificationRequest(studentId, requestId, decision, actor);
+  },
+
+  async markNotificationRead(studentId, notificationId) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/students/${studentId}/notifications/${notificationId}`);
+      return res.data;
+    }
+    return mockService.markNotificationRead(studentId, notificationId);
+  },
+
+  async markAllNotificationsRead(studentId) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/students/${studentId}/notifications/read-all`);
+      return res.data;
+    }
+    return mockService.markAllNotificationsRead(studentId);
+  },
+
+  async changePassword(userId, currentPassword, newPassword, actor) {
+    if (USE_REAL_API) {
+      const res = await api.post("/auth/change-password", {
+        currentPassword,
+        newPassword,
+      });
+      return res.data;
+    }
+    return mockService.changePassword(userId, currentPassword, newPassword, actor);
+  },
+
+  async toggleTwoFactor(studentId, enabled, actor) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/students/${studentId}/2fa`, { enabled });
+      return res.data;
+    }
+    return mockService.toggleTwoFactor(studentId, enabled, actor);
+  },
+
   async getAicteDashboard() {
     if (USE_REAL_API) {
       const res = await api.get("/aicte/dashboard");

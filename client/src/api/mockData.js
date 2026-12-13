@@ -1,6 +1,6 @@
 import { calculateSgpa, deriveResult, isValidApaar } from "../utils/apaar.js";
 
-const STORAGE_KEY = "vidyasatya_apaar_store_v1";
+const STORAGE_KEY = "vidyasatya_apaar_store_v2";
 
 const initialSeedData = () => ({
   users: [
@@ -124,11 +124,249 @@ const initialSeedData = () => ({
       name: "Aarav Sharma",
       apaarId: "901234567890",
       dob: "2004-08-15",
+      gender: "Male",
+      mobile: "+91 98100 44210",
+      email: "aarav.sharma@vidyasatya.edu.in",
+      university: "Delhi Technical University",
+      enrollmentNo: "DTU/2023/CSE/0418",
       course: "B.Tech",
       branch: "Computer Science & Engineering",
       admissionYear: 2023,
+      photoUrl: "",
       status: "Verified",
       consentGiven: true,
+      apaarVerification: {
+        status: "Verified",
+        submittedAt: "2026-11-20T10:15:00.000Z",
+        reviewedAt: "2026-11-22T14:30:00.000Z",
+        correctionNote: "",
+        history: [
+          {
+            id: "avh-1",
+            timestamp: "2026-11-22T14:30:00.000Z",
+            status: "Verified",
+            note: "Demo / Simulated verification approved by institute reviewer",
+          },
+          {
+            id: "avh-2",
+            timestamp: "2026-11-20T10:15:00.000Z",
+            status: "Pending",
+            note: "Submitted 12-digit APAAR ID for format & institute verification",
+          },
+        ],
+      },
+      schooling: {
+        class10: {
+          board: "CBSE",
+          school: "Kendriya Vidyalaya Sector 8, New Delhi",
+          year: 2021,
+          score: "94.2%",
+          certificateNo: "CBSE-X-2021-88412",
+        },
+        class12: {
+          board: "CBSE",
+          school: "Kendriya Vidyalaya Sector 8, New Delhi",
+          year: 2023,
+          score: "92.8%",
+          certificateNo: "CBSE-XII-2023-55190",
+        },
+      },
+      backlogs: [],
+      certificates: [
+        {
+          id: "cert-1",
+          title: "Academic Merit Certificate (Semester 1–3)",
+          issuer: "Bharat Institute of Technology & Sciences",
+          issuedAt: "2025-02-01",
+          code: "BITS-MERIT-2025-09",
+        },
+        {
+          id: "cert-2",
+          title: "Bonafide Student Enrollment Certificate",
+          issuer: "Office of Academic Affairs, BITS Delhi",
+          issuedAt: "2026-08-12",
+          code: "BITS-BON-2026-412",
+        },
+      ],
+      documents: [
+        {
+          id: "doc-1",
+          title: "Class 10 Board Marksheet",
+          type: "Class 10 Marksheet",
+          fileName: "aarav_class10_cbse.pdf",
+          mimeType: "application/pdf",
+          sizeLabel: "420 KB",
+          uploadedAt: "2026-10-14T09:00:00.000Z",
+          status: "Verified",
+          note: "Verified against admission dossier",
+          lockedByCollege: true,
+          previewText:
+            "CBSE Senior Secondary Examination (Class X) — Fictional Demo Document\nCandidate: Aarav Sharma | Aggregate: 94.2% | Status: Verified",
+        },
+        {
+          id: "doc-2",
+          title: "Class 12 Board Marksheet",
+          type: "Class 12 Marksheet",
+          fileName: "aarav_class12_cbse.pdf",
+          mimeType: "application/pdf",
+          sizeLabel: "485 KB",
+          uploadedAt: "2026-10-14T09:05:00.000Z",
+          status: "Verified",
+          note: "Verified by Institute Admission Cell",
+          lockedByCollege: true,
+          previewText:
+            "CBSE Class XII PCM Marksheet — Fictional Demo Document\nCandidate: Aarav Sharma | Aggregate: 92.8% | Status: Verified",
+        },
+        {
+          id: "doc-3",
+          title: "Semester 3 Provisional Grade Card",
+          type: "Semester Transcript",
+          fileName: "sem3_provisional_transcript.png",
+          mimeType: "image/png",
+          sizeLabel: "310 KB",
+          uploadedAt: "2026-12-09T11:20:00.000Z",
+          status: "Pending Review",
+          note: "Awaiting faculty advisor counter-signature",
+          lockedByCollege: false,
+          previewText:
+            "Semester 3 Transcript — SGPA: 9.10 | Credits: 24 | Result: Pass",
+        },
+        {
+          id: "doc-4",
+          title: "College Student ID Scan",
+          type: "College ID Card",
+          fileName: "student_id_front_scan.jpg",
+          mimeType: "image/jpeg",
+          sizeLabel: "215 KB",
+          uploadedAt: "2026-12-10T15:10:00.000Z",
+          status: "Correction Needed",
+          note: "Barcode corner is cropped. Please re-upload a clear full-frame JPG/PNG or PDF.",
+          lockedByCollege: false,
+          previewText:
+            "Bharat Institute of Technology & Sciences — ID Card Scan (Correction Requested)",
+        },
+      ],
+      verificationRequests: [
+        {
+          id: "vr-101",
+          requesterName: "National Scholarship Portal (Demo)",
+          organizationType: "Scholarship Agency",
+          purpose: "Merit-cum-Means Scholarship Renewal 2026–27",
+          requestedFields: ["Name", "Masked APAAR ID", "Course & College", "Average SGPA"],
+          requestedAt: "2026-12-12T10:00:00.000Z",
+          status: "Pending",
+          decidedAt: null,
+        },
+        {
+          id: "vr-102",
+          requesterName: "TechNova Campus Recruitment Desk",
+          organizationType: "Verified Employer",
+          purpose: "Summer Internship Eligibility & Enrollment Verification",
+          requestedFields: ["Name", "Masked APAAR ID", "Enrollment Status", "Credits Earned"],
+          requestedAt: "2026-12-13T06:45:00.000Z",
+          status: "Pending",
+          decidedAt: null,
+        },
+        {
+          id: "vr-100",
+          requesterName: "AICTE Academic Bank Audit",
+          organizationType: "Regulatory Body",
+          purpose: "Annual Credit Accumulation Sync",
+          requestedFields: ["Masked APAAR ID", "Total Credits", "Institute Code"],
+          requestedAt: "2026-12-04T09:20:00.000Z",
+          status: "Approved",
+          decidedAt: "2026-12-04T11:05:00.000Z",
+        },
+      ],
+      consentHistory: [
+        {
+          id: "ch-1",
+          timestamp: "2026-12-04T11:05:00.000Z",
+          target: "AICTE Academic Bank Audit",
+          decision: "Approved",
+          fieldsShared: "Masked APAAR ID, Total Credits, Institute Code",
+          note: "Student approved single-purpose regulatory audit request",
+        },
+        {
+          id: "ch-2",
+          timestamp: "2026-11-23T09:00:00.000Z",
+          target: "Public QR Verification Pass",
+          decision: "Enabled",
+          fieldsShared: "Name, Masked APAAR ID, Course, Institute, CGPA",
+          note: "Global QR sharing consent enabled by student",
+        },
+      ],
+      notifications: [
+        {
+          id: "not-1",
+          category: "Document",
+          title: "Document correction requested",
+          message:
+            "College Student ID Scan needs a clearer upload (barcode corner cropped).",
+          timestamp: "2026-12-12T16:40:00.000Z",
+          read: false,
+        },
+        {
+          id: "not-2",
+          category: "APAAR",
+          title: "New verification consent request",
+          message:
+            "TechNova Campus Recruitment Desk requested access to verify your enrollment.",
+          timestamp: "2026-12-13T06:45:00.000Z",
+          read: false,
+        },
+        {
+          id: "not-3",
+          category: "College",
+          title: "Semester 4 Exam Registration Reminder",
+          message:
+            "Verify your APAAR profile details and enrollment number before Dec 28, 2026.",
+          timestamp: "2026-12-11T09:00:00.000Z",
+          read: true,
+        },
+      ],
+      security: {
+        twoFactorEnabled: false,
+        accessActivity: [
+          {
+            id: "act-1",
+            device: "Chrome on Windows",
+            location: "New Delhi, IN (Demo)",
+            timestamp: "2026-12-13T07:30:00.000Z",
+            status: "Success",
+          },
+          {
+            id: "act-2",
+            device: "Public QR Verify Scan",
+            location: "Employer Portal",
+            timestamp: "2026-12-13T08:30:00.000Z",
+            status: "Consent Verified",
+          },
+        ],
+      },
+      recentActivity: [
+        {
+          id: "ra-1",
+          timestamp: "2026-12-13T08:30:00.000Z",
+          title: "Public QR verification completed",
+          detail: "Employer Portal verified enrollment via demo-valid-token",
+          type: "verify",
+        },
+        {
+          id: "ra-2",
+          timestamp: "2026-12-10T15:10:00.000Z",
+          title: "Uploaded College Student ID Scan",
+          detail: "Status: Correction Needed",
+          type: "document",
+        },
+        {
+          id: "ra-3",
+          timestamp: "2026-11-22T14:30:00.000Z",
+          title: "APAAR ID Verified (Demo / Simulated)",
+          detail: "12-digit ID XXXX-XXXX-7890 approved",
+          type: "apaar",
+        },
+      ],
       records: [
         {
           id: "rec-101",
@@ -457,6 +695,68 @@ const appendAuditLog = (store, { actorName, actorRole, action, target, details }
   });
 };
 
+const ensureStudentModules = (student, institute) => {
+  if (!student.gender) student.gender = "";
+  if (!student.mobile) student.mobile = "";
+  if (!student.email) {
+    student.email = `${student.name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@vidyasatya.edu.in`;
+  }
+  if (!student.university) student.university = institute?.university || "Affiliated University";
+  if (!student.enrollmentNo) {
+    student.enrollmentNo = `${institute?.code || "VS"}/${student.admissionYear || 2024}/${student.id.toUpperCase()}`;
+  }
+  if (student.photoUrl === undefined) student.photoUrl = "";
+  if (!student.apaarVerification) {
+    student.apaarVerification = {
+      status: student.apaarId ? "Pending" : "Not Submitted",
+      submittedAt: student.apaarId ? new Date().toISOString() : null,
+      reviewedAt: null,
+      correctionNote: "",
+      history: [],
+    };
+  }
+  if (!student.schooling) {
+    student.schooling = {
+      class10: { board: "CBSE", school: "Demo Senior Secondary School", year: 2021, score: "—", certificateNo: "DEMO-X" },
+      class12: { board: "CBSE", school: "Demo Senior Secondary School", year: 2023, score: "—", certificateNo: "DEMO-XII" },
+    };
+  }
+  if (!student.backlogs) student.backlogs = [];
+  if (!student.certificates) student.certificates = [];
+  if (!student.documents) student.documents = [];
+  if (!student.verificationRequests) student.verificationRequests = [];
+  if (!student.consentHistory) student.consentHistory = [];
+  if (!student.notifications) student.notifications = [];
+  if (!student.security) {
+    student.security = { twoFactorEnabled: false, accessActivity: [] };
+  }
+  if (!student.recentActivity) student.recentActivity = [];
+  return student;
+};
+
+const pushStudentActivity = (student, { title, detail, type = "profile" }) => {
+  ensureStudentModules(student);
+  student.recentActivity.unshift({
+    id: `ra-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    timestamp: new Date().toISOString(),
+    title,
+    detail,
+    type,
+  });
+};
+
+const findStudentOrThrow = (store, studentId) => {
+  const student = store.students.find((s) => s.id === studentId);
+  if (!student) {
+    const err = new Error("Student not found");
+    err.status = 404;
+    throw err;
+  }
+  const institute = store.institutes.find((i) => i.id === student.instituteId);
+  ensureStudentModules(student, institute);
+  return { student, institute };
+};
+
 export const demoCredentialsList = [
   {
     role: "institute",
@@ -725,13 +1025,7 @@ export const mockService = {
   async getStudentById(studentId) {
     await delay(220);
     const store = readStore();
-    const student = store.students.find((s) => s.id === studentId);
-    if (!student) {
-      const err = new Error("Student not found");
-      err.status = 404;
-      throw err;
-    }
-    const institute = store.institutes.find((i) => i.id === student.instituteId);
+    const { student, institute } = findStudentOrThrow(store, studentId);
     const activeToken = store.verificationTokens.find(
       (t) => t.studentId === student.id && !t.revoked && new Date(t.expiresAt) > new Date()
     );
@@ -925,12 +1219,26 @@ export const mockService = {
   async toggleStudentConsent(studentId, consentGiven, actor) {
     await delay(250);
     const store = readStore();
-    const student = store.students.find((s) => s.id === studentId);
-    if (!student) throw new Error("Student not found");
+    const { student } = findStudentOrThrow(store, studentId);
 
     student.consentGiven = Boolean(consentGiven);
     student.status = student.consentGiven ? "Verified" : "Consent Off";
 
+    student.consentHistory.unshift({
+      id: `ch-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      target: "Public QR Verification Pass",
+      decision: student.consentGiven ? "Enabled" : "Revoked",
+      fieldsShared: student.consentGiven
+        ? "Name, Masked APAAR ID, Course, Institute, CGPA"
+        : "None (Blocked)",
+      note: `Student switched global QR sharing ${student.consentGiven ? "ON" : "OFF"}`,
+    });
+    pushStudentActivity(student, {
+      title: `QR sharing consent ${student.consentGiven ? "enabled" : "revoked"}`,
+      detail: "Updated data-sharing permission for public QR verification",
+      type: "consent",
+    });
     appendAuditLog(store, {
       actorName: actor?.name || student.name,
       actorRole: "Student",
@@ -940,6 +1248,396 @@ export const mockService = {
     });
     writeStore(store);
     return { consentGiven: student.consentGiven, status: student.status };
+  },
+
+  async updateStudentProfile(studentId, patch, actor) {
+    await delay(280);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+
+    const nextApaar = String(patch.apaarId ?? student.apaarId).trim();
+    if (nextApaar && !isValidApaar(nextApaar)) {
+      throw new Error("APAAR ID must be exactly 12 digits");
+    }
+
+    if (
+      nextApaar &&
+      store.students.some((s) => s.id !== student.id && s.apaarId === nextApaar)
+    ) {
+      throw new Error("Ye APAAR ID pehle se registered hai");
+    }
+
+    const allowedKeys = [
+      "name",
+      "dob",
+      "gender",
+      "mobile",
+      "email",
+      "university",
+      "course",
+      "branch",
+      "enrollmentNo",
+      "photoUrl",
+    ];
+    for (const key of allowedKeys) {
+      if (patch[key] !== undefined) {
+        student[key] = typeof patch[key] === "string" ? patch[key].trim() : patch[key];
+      }
+    }
+    if (patch.apaarId !== undefined) {
+      student.apaarId = nextApaar;
+    }
+
+    pushStudentActivity(student, {
+      title: "Profile details updated",
+      detail: `Updated contact & academic identity profile (${student.course})`,
+      type: "profile",
+    });
+    appendAuditLog(store, {
+      actorName: actor?.name || student.name,
+      actorRole: "Student",
+      action: "PROFILE_UPDATED",
+      target: student.name,
+      details: "Student updated profile information",
+    });
+    writeStore(store);
+    return student;
+  },
+
+  async submitApaarVerification(studentId, apaarId, actor) {
+    await delay(320);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    const cleaned = String(apaarId || "").trim();
+
+    if (!isValidApaar(cleaned)) {
+      throw new Error("APAAR ID must be exactly 12 numeric digits");
+    }
+
+    student.apaarId = cleaned;
+    const now = new Date().toISOString();
+    student.apaarVerification = {
+      status: "Pending",
+      submittedAt: now,
+      reviewedAt: null,
+      correctionNote: "",
+      history: [
+        {
+          id: `avh-${Date.now()}`,
+          timestamp: now,
+          status: "Pending",
+          note: `Demo / Simulated verification request submitted for XXXX-XXXX-${cleaned.slice(-4)}`,
+        },
+        ...(student.apaarVerification?.history || []),
+      ],
+    };
+
+    student.notifications.unshift({
+      id: `not-${Date.now()}`,
+      category: "APAAR",
+      title: "APAAR verification request submitted (Demo / Simulated)",
+      message: `Your 12-digit APAAR ID XXXX-XXXX-${cleaned.slice(-4)} is queued for institute review.`,
+      timestamp: now,
+      read: false,
+    });
+    pushStudentActivity(student, {
+      title: "Submitted APAAR verification request",
+      detail: "Status: Pending (Demo / Simulated)",
+      type: "apaar",
+    });
+    appendAuditLog(store, {
+      actorName: actor?.name || student.name,
+      actorRole: "Student",
+      action: "APAAR_VERIFY_SUBMITTED",
+      target: `${student.name} (XXXX-XXXX-${cleaned.slice(-4)})`,
+      details: "Submitted simulated APAAR verification request",
+    });
+    writeStore(store);
+    return student.apaarVerification;
+  },
+
+  async simulateApaarStatus(studentId, status, correctionNote = "", actor) {
+    await delay(250);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    const now = new Date().toISOString();
+
+    student.apaarVerification = {
+      ...student.apaarVerification,
+      status,
+      reviewedAt: now,
+      correctionNote:
+        status === "Action Required" || status === "Rejected"
+          ? correctionNote || "Verify name spelling matches Class 12 certificate & re-submit."
+          : "",
+      history: [
+        {
+          id: `avh-${Date.now()}`,
+          timestamp: now,
+          status,
+          note:
+            correctionNote ||
+            `Demo / Simulated review status updated to ${status}`,
+        },
+        ...(student.apaarVerification?.history || []),
+      ],
+    };
+
+    student.notifications.unshift({
+      id: `not-${Date.now()}`,
+      category: "APAAR",
+      title: `APAAR status updated: ${status} (Demo)`,
+      message:
+        student.apaarVerification.correctionNote ||
+        `Simulated verification status changed to ${status}.`,
+      timestamp: now,
+      read: false,
+    });
+    pushStudentActivity(student, {
+      title: `APAAR verification marked ${status}`,
+      detail: "Demo / Simulated status update",
+      type: "apaar",
+    });
+    appendAuditLog(store, {
+      actorName: actor?.name || student.name,
+      actorRole: "Student",
+      action: "APAAR_STATUS_SIMULATED",
+      target: student.name,
+      details: `Simulated APAAR status: ${status}`,
+    });
+    writeStore(store);
+    return student.apaarVerification;
+  },
+
+  async uploadStudentDocument(studentId, docPayload, actor) {
+    await delay(300);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    const now = new Date().toISOString();
+
+    const newDoc = {
+      id: `doc-${Date.now()}`,
+      title: docPayload.title.trim(),
+      type: docPayload.type,
+      fileName: docPayload.fileName,
+      mimeType: docPayload.mimeType,
+      sizeLabel: docPayload.sizeLabel,
+      uploadedAt: now,
+      status: "Pending Review",
+      note: "Uploaded by student; awaiting college review",
+      lockedByCollege: false,
+      previewText:
+        docPayload.previewText ||
+        `${docPayload.type} — ${docPayload.fileName} (Fictional Demo Upload)`,
+      dataUrl: docPayload.dataUrl || "",
+    };
+
+    student.documents.unshift(newDoc);
+    pushStudentActivity(student, {
+      title: `Uploaded ${newDoc.type}`,
+      detail: `${newDoc.fileName} (${newDoc.sizeLabel})`,
+      type: "document",
+    });
+    appendAuditLog(store, {
+      actorName: actor?.name || student.name,
+      actorRole: "Student",
+      action: "DOCUMENT_UPLOADED",
+      target: newDoc.title,
+      details: `${newDoc.fileName} (${newDoc.mimeType})`,
+    });
+    writeStore(store);
+    return newDoc;
+  },
+
+  async replaceStudentDocument(studentId, docId, docPayload, actor) {
+    await delay(280);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    const existing = student.documents.find((d) => d.id === docId);
+    if (!existing) throw new Error("Document not found");
+    if (existing.lockedByCollege) {
+      throw new Error("Verified college-locked records cannot be replaced directly.");
+    }
+
+    existing.fileName = docPayload.fileName;
+    existing.mimeType = docPayload.mimeType;
+    existing.sizeLabel = docPayload.sizeLabel;
+    existing.dataUrl = docPayload.dataUrl || "";
+    existing.uploadedAt = new Date().toISOString();
+    existing.status = "Pending Review";
+    existing.note = "Replacement uploaded; awaiting review";
+
+    pushStudentActivity(student, {
+      title: `Replaced ${existing.title}`,
+      detail: `New file: ${existing.fileName}`,
+      type: "document",
+    });
+    appendAuditLog(store, {
+      actorName: actor?.name || student.name,
+      actorRole: "Student",
+      action: "DOCUMENT_REPLACED",
+      target: existing.title,
+      details: `Replaced with ${existing.fileName}`,
+    });
+    writeStore(store);
+    return existing;
+  },
+
+  async deleteStudentDocument(studentId, docId, actor) {
+    await delay(220);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    const existing = student.documents.find((d) => d.id === docId);
+    if (!existing) throw new Error("Document not found");
+    if (existing.lockedByCollege || existing.status === "Verified") {
+      throw new Error("College rule: Verified documents cannot be deleted.");
+    }
+
+    student.documents = student.documents.filter((d) => d.id !== docId);
+    pushStudentActivity(student, {
+      title: `Deleted ${existing.title}`,
+      detail: existing.fileName,
+      type: "document",
+    });
+    appendAuditLog(store, {
+      actorName: actor?.name || student.name,
+      actorRole: "Student",
+      action: "DOCUMENT_DELETED",
+      target: existing.title,
+      details: `Deleted ${existing.fileName}`,
+    });
+    writeStore(store);
+    return { deletedId: docId };
+  },
+
+  async respondVerificationRequest(studentId, requestId, decision, actor) {
+    await delay(260);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    const req = student.verificationRequests.find((r) => r.id === requestId);
+    if (!req) throw new Error("Verification request not found");
+
+    const now = new Date().toISOString();
+    req.status = decision; // "Approved" | "Rejected"
+    req.decidedAt = now;
+
+    student.consentHistory.unshift({
+      id: `ch-${Date.now()}`,
+      timestamp: now,
+      target: req.requesterName,
+      decision,
+      fieldsShared:
+        decision === "Approved" ? req.requestedFields.join(", ") : "None (Denied)",
+      note: req.purpose,
+    });
+    student.notifications.unshift({
+      id: `not-${Date.now()}`,
+      category: "APAAR",
+      title: `Consent request ${decision.toLowerCase()}`,
+      message: `${req.requesterName} request was ${decision.toLowerCase()} by you.`,
+      timestamp: now,
+      read: false,
+    });
+    pushStudentActivity(student, {
+      title: `${decision} request from ${req.requesterName}`,
+      detail: req.purpose,
+      type: "consent",
+    });
+    appendAuditLog(store, {
+      actorName: actor?.name || student.name,
+      actorRole: "Student",
+      action: `REQUEST_${decision.toUpperCase()}`,
+      target: req.requesterName,
+      details: `Consent ${decision} for fields: ${req.requestedFields.join(", ")}`,
+    });
+    writeStore(store);
+    return req;
+  },
+
+  async markNotificationRead(studentId, notificationId) {
+    await delay(140);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    const item = student.notifications.find((n) => n.id === notificationId);
+    if (item) item.read = true;
+    writeStore(store);
+    return student.notifications;
+  },
+
+  async markAllNotificationsRead(studentId) {
+    await delay(140);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    student.notifications.forEach((n) => {
+      n.read = true;
+    });
+    writeStore(store);
+    return student.notifications;
+  },
+
+  async changePassword(userId, currentPassword, newPassword, actor) {
+    await delay(280);
+    const store = readStore();
+    const user = store.users.find((u) => u.id === userId);
+    if (!user) throw new Error("Account not found");
+    if (user.password !== currentPassword) {
+      throw new Error("Current password is incorrect");
+    }
+    if (!newPassword || newPassword.length < 4) {
+      throw new Error("New password must be at least 4 characters");
+    }
+
+    user.password = newPassword;
+    if (user.studentId) {
+      const student = store.students.find((s) => s.id === user.studentId);
+      if (student) {
+        ensureStudentModules(student);
+        student.security.accessActivity.unshift({
+          id: `act-${Date.now()}`,
+          device: "Account Settings",
+          location: "Password Updated",
+          timestamp: new Date().toISOString(),
+          status: "Success",
+        });
+        pushStudentActivity(student, {
+          title: "Account password updated",
+          detail: "Security credentials rotated via Student Settings",
+          type: "security",
+        });
+      }
+    }
+    appendAuditLog(store, {
+      actorName: actor?.name || user.name,
+      actorRole: user.role.toUpperCase(),
+      action: "PASSWORD_CHANGED",
+      target: user.email,
+      details: "User updated account password",
+    });
+    writeStore(store);
+    return { updated: true };
+  },
+
+  async toggleTwoFactor(studentId, enabled, actor) {
+    await delay(200);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    student.security.twoFactorEnabled = Boolean(enabled);
+    student.security.accessActivity.unshift({
+      id: `act-${Date.now()}`,
+      device: "Security Settings",
+      location: `2FA ${student.security.twoFactorEnabled ? "Enabled" : "Disabled"}`,
+      timestamp: new Date().toISOString(),
+      status: "Updated",
+    });
+    appendAuditLog(store, {
+      actorName: actor?.name || student.name,
+      actorRole: "Student",
+      action: "TWO_FACTOR_UPDATED",
+      target: student.name,
+      details: `Optional 2FA set to ${student.security.twoFactorEnabled ? "ON" : "OFF"}`,
+    });
+    writeStore(store);
+    return student.security;
   },
 
   async getAicteDashboardData() {

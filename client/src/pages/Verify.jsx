@@ -60,10 +60,15 @@ export default function Verify() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-100 px-4 py-8">
       <div className="w-full max-w-md">
         {/* Minimal trust header (no Navbar) */}
-        <div className="mb-4 flex items-center justify-center gap-2 text-slate-600">
-          <ShieldCheck className="h-5 w-5 text-blue-700" />
-          <span className="text-xs font-bold uppercase tracking-widest text-slate-700">
-            VidyaSatya · APAAR Public Verification
+        <div className="mb-4 flex flex-col items-center justify-center gap-1.5 text-slate-600">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-blue-700" />
+            <span className="text-xs font-bold uppercase tracking-widest text-slate-700">
+              VidyaSatya · APAAR Public Verification
+            </span>
+          </div>
+          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-700">
+            Demo / Simulated Verification View
           </span>
         </div>
 
@@ -113,7 +118,7 @@ export default function Verify() {
                 <CheckCircle2 className="h-14 w-14 text-white" strokeWidth={2.2} />
               </div>
               <span className="mt-4 inline-block rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-bold uppercase tracking-widest">
-                Authentic Credential
+                Demo / Simulated · Authentic Credential
               </span>
               <h1 className="mt-2 text-3xl font-extrabold tracking-tight">
                 Verified Student

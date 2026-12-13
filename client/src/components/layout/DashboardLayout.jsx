@@ -29,12 +29,22 @@ const navItemsByRole = {
 /**
  * Shared application shell (Sidebar + Topbar) for all authenticated role dashboards.
  */
-export default function DashboardLayout({ title, subtitle, actions, onResetComplete, children }) {
+export default function DashboardLayout({
+  title,
+  subtitle,
+  actions,
+  onResetComplete,
+  sidebarItems,
+  activeSidebarId,
+  onSidebarSelect,
+  sidebarNote,
+  children,
+}) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user } = useAuth();
   const location = useLocation();
 
-  const navItems = user ? navItemsByRole[user.role] || [] : [];
+  const navItems = sidebarItems || (user ? navItemsByRole[user.role] || [] : []);
 
   const handleResetDemo = () => {
     apaarApi.resetDemo();
@@ -86,6 +96,41 @@ export default function DashboardLayout({ title, subtitle, actions, onResetCompl
             <nav className="space-y-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
+                if (item.id && onSidebarSelect) {
+                  const active = activeSidebarId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        onSidebarSelect(item.id);
+                        setSidebarOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition ${
+                        active
+                          ? "bg-blue-50 text-blue-700"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <Icon className="h-4 w-4 shrink-0" />
+                        {item.label}
+                      </span>
+                      {item.badge > 0 && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                            active
+                              ? "bg-blue-700 text-white"
+                              : "bg-blue-100 text-blue-700"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                }
+
                 const active = location.pathname === item.to;
                 return (
                   <Link
@@ -107,10 +152,11 @@ export default function DashboardLayout({ title, subtitle, actions, onResetCompl
 
             <div className="mt-6 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5">
               <p className="text-xs font-semibold text-blue-900">
-                APAAR Hackathon Flow
+                {sidebarNote?.title || "APAAR Hackathon Flow"}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-blue-800/80">
-                AICTE approves Institute → Institute adds Student &amp; Records → Student grants Consent → Public Verifier scans QR.
+                {sidebarNote?.body ||
+                  "AICTE approves Institute → Institute adds Student & Records → Student grants Consent → Public Verifier scans QR."}
               </p>
               <Link
                 to={user ? homeByRole[user.role] : "/login"}
