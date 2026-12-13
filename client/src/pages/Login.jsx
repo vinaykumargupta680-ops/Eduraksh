@@ -42,16 +42,16 @@ const ROLE_PILLS = [
 ];
 
 const BACKGROUND_MODES = [
-  { id: "spheres", label: "1. Luminous Glass Orbs", actionLabel: "INTERACT WITH AMBIENT SPHERES" },
-  { id: "caustics", label: "2. Prismatic Light Caustics", actionLabel: "RIPPLE PRISMATIC LIGHT" },
-  { id: "nodes", label: "3. Consent Constellation", actionLabel: "TRIGGER CONSENT HANDSHAKE" },
-  { id: "aurora", label: "4. Liquid Silk & Aura", actionLabel: "PULSE LIQUID SILK AURA" },
+  { id: "spheres", label: "Luminous Glass Orbs", actionLabel: "INTERACT WITH AMBIENT SPHERES" },
+  { id: "caustics", label: "Prismatic Light Caustics", actionLabel: "RIPPLE PRISMATIC LIGHT" },
+  { id: "nodes", label: "Consent Constellation", actionLabel: "TRIGGER CONSENT HANDSHAKE" },
+  { id: "aurora", label: "Liquid Silk & Aura", actionLabel: "PULSE LIQUID SILK AURA" },
 ];
 
 /**
  * Editorial Frosted Glass & Interactive Optical Canvas Login page for Eduraksh:
- * 4 switchable interactive backgrounds, 3D specular card tilt, sliding role selector,
- * Sign In / Create Account flow, and 1-click demo portal login.
+ * Double-click the page background/center to cycle 4 interactive optical animations,
+ * 3D specular card tilt, sliding role selector, Sign In / Create Account flow, and 1-click demo login.
  */
 export default function Login() {
   const [authMode, setAuthMode] = useState("signin"); // "signin" | "signup"
@@ -70,9 +70,11 @@ export default function Login() {
   const [glintPos, setGlintPos] = useState({ x: "50%", y: "20%", visible: false });
   const [pulseTrigger, setPulseTrigger] = useState(null);
   const [cardBanner, setCardBanner] = useState("");
+  const [modeToast, setModeToast] = useState("");
 
   const cardRef = useRef(null);
   const triggerBtnRef = useRef(null);
+  const modeToastTimerRef = useRef(null);
   const { login, register, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
@@ -88,6 +90,10 @@ export default function Login() {
       navigate(homeByRole[user.role] || "/institute/dashboard", { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
+
+  useEffect(() => {
+    return () => clearTimeout(modeToastTimerRef.current);
+  }, []);
 
   const firePulse = (x, y, strength = 1, burstNodes = false) => {
     setPulseTrigger({
@@ -119,9 +125,24 @@ export default function Login() {
     }
   };
 
-  const handleSelectBgMode = (modeId) => {
-    setBgMode(modeId);
-    firePulse(window.innerWidth * 0.5, window.innerHeight * 0.5, 1.15, true);
+  const handlePageDoubleClick = (e) => {
+    if (
+      e.target.closest(
+        "form, button, a, input, label, [role='tablist'], .login-glass-card"
+      )
+    ) {
+      return;
+    }
+    const currentIndex = BACKGROUND_MODES.findIndex((m) => m.id === bgMode);
+    const nextMode = BACKGROUND_MODES[(currentIndex + 1) % BACKGROUND_MODES.length];
+    setBgMode(nextMode.id);
+    firePulse(e.clientX, e.clientY, 1.35, true);
+
+    setModeToast(nextMode.label);
+    clearTimeout(modeToastTimerRef.current);
+    modeToastTimerRef.current = setTimeout(() => {
+      setModeToast("");
+    }, 1700);
   };
 
   const handleHeroInteract = () => {
@@ -217,7 +238,10 @@ export default function Login() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between overflow-x-hidden bg-[#ECEEF1] text-[#16181D] selection:bg-[#FF6B4A]/20 selection:text-[#16181D]">
+    <div
+      onDoubleClick={handlePageDoubleClick}
+      className="relative flex min-h-screen flex-col justify-between overflow-x-hidden bg-[#ECEEF1] text-[#16181D] selection:bg-[#FF6B4A]/20 selection:text-[#16181D]"
+    >
       {/* Full-Viewport Interactive Optical Canvas */}
       <AmbientCanvas
         mode={bgMode}
@@ -280,7 +304,7 @@ export default function Login() {
               the surface.
             </h1>
 
-            <p className="mb-8 max-w-[405px] text-[14.5px] leading-[1.6] font-normal text-[#4E5562] sm:text-[15.5px]">
+            <p className="mb-8 max-w-[405px] text-[14.5px] leading-[1.6] font-normal text-[#4E5562] select-none sm:text-[15.5px]">
               Eduraksh identity, reimagined through clarity. Verified APAAR credentials
               built from consented records and transparent light.
             </p>
@@ -573,29 +597,21 @@ export default function Login() {
         </div>
       </main>
 
-      {/* Bottom Floating Interactive Background Switcher Dock */}
-      <footer className="pointer-events-none relative z-20 flex w-full flex-col items-center justify-center px-4 pt-2 pb-5">
-        <div className="login-switcher-bar no-scrollbar pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1.5">
-          {BACKGROUND_MODES.map((m) => {
-            const active = bgMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => handleSelectBgMode(m.id)}
-                className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[11.5px] whitespace-nowrap transition-all duration-200 ${
-                  active
-                    ? "bg-[#16181D] font-semibold text-white shadow-sm"
-                    : "font-medium text-[#4E5562] hover:bg-white/60 hover:text-[#16181D]"
-                }`}
-              >
-                {active && <span className="h-1.5 w-1.5 rounded-full bg-[#FF6B4A]" />}
-                <span>{m.label}</span>
-              </button>
-            );
-          })}
+      {/* Transient Brief Optical Mode Indicator on Double-Click (Hidden at Rest) */}
+      <div
+        aria-live="polite"
+        className={`pointer-events-none fixed bottom-6 left-1/2 z-20 -translate-x-1/2 transition-all duration-300 ${
+          modeToast ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
+        }`}
+      >
+        <div className="login-glass-pill flex items-center gap-2 rounded-full px-4 py-1.5 text-[11px] font-semibold tracking-wide text-[#16181D] shadow-md">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#FF6B4A]" />
+          <span>{modeToast}</span>
         </div>
-      </footer>
+      </div>
+
+      {/* Minimal Bottom Spacer */}
+      <div className="h-4 sm:h-6" aria-hidden="true" />
     </div>
   );
 }
