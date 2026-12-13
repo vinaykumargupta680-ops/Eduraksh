@@ -328,7 +328,7 @@ export default function Login() {
                   <div className="grid grid-cols-2 gap-2">
                     {[
                       { id: "student", label: "Student Account" },
-                      { id: "institute", label: "Institute Admin" },
+                      { id: "institute", label: "College Admin" },
                     ].map((r) => (
                       <button
                         key={r.id}

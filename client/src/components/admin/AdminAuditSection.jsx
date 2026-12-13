@@ -20,7 +20,11 @@ function actionTone(action = "") {
  * Activity & Audit Logs: filterable chronological log of institutional approvals,
  * verification updates, sensitive record views, exports, and admin role changes (V22 emerald theme).
  */
-export default function AdminAuditSection({ auditLogs = [] }) {
+export default function AdminAuditSection({
+  auditLogs = [],
+  title = "Platform Activity & Audit Trail",
+  subtitle = "Immutable operational history recording actor, action, target, details, and timestamp.",
+}) {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [actionFilter, setActionFilter] = useState("all");
@@ -110,11 +114,11 @@ export default function AdminAuditSection({ auditLogs = [] }) {
               <ScrollText className="h-4 w-4" />
             </span>
             <h2 className="text-base font-extrabold text-[#0d261f] sm:text-lg">
-              Platform Activity &amp; Audit Trail
+              {title}
             </h2>
           </div>
           <p className="mt-1 text-xs font-medium text-slate-600">
-            Immutable operational history recording actor, action, target, details, and timestamp.
+            {subtitle}
           </p>
         </div>
         <div className="inline-flex items-center gap-1.5 rounded-full bg-[#13352b] px-3.5 py-1.5 text-xs font-bold text-[#9ce5c4] shadow-xs">

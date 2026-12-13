@@ -180,31 +180,44 @@ export const apaarApi = {
     return mockService.toggleTwoFactor(studentId, enabled, actor);
   },
 
-  async getAicteDashboard() {
-    if (USE_REAL_API) {
-      const res = await api.get("/aicte/dashboard");
-      return res.data;
-    }
-    return mockService.getAicteDashboardData();
-  },
-
-  async updateInstituteApproval(instituteId, decision, actor, reason) {
-    if (USE_REAL_API) {
-      const res = await api.patch(`/aicte/institutes/${instituteId}`, {
-        status: decision,
-        reason,
-      });
-      return res.data;
-    }
-    return mockService.updateInstituteApproval(instituteId, decision, actor, reason);
-  },
-
   async getAdminDashboard() {
     if (USE_REAL_API) {
       const res = await api.get("/admin/dashboard");
       return res.data;
     }
     return mockService.getAdminDashboardData();
+  },
+
+  async addCollegeDepartment(instituteId, payload, actor) {
+    if (USE_REAL_API) {
+      const res = await api.post(`/institutes/${instituteId}/departments`, payload);
+      return res.data;
+    }
+    return mockService.addCollegeDepartment(instituteId, payload, actor);
+  },
+
+  async updateCollegeProfile(instituteId, payload, actor) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/institutes/${instituteId}/profile`, payload);
+      return res.data;
+    }
+    return mockService.updateCollegeProfile(instituteId, payload, actor);
+  },
+
+  async sendCollegeNotice(instituteId, payload, actor) {
+    if (USE_REAL_API) {
+      const res = await api.post(`/institutes/${instituteId}/notices`, payload);
+      return res.data;
+    }
+    return mockService.sendCollegeNotice(instituteId, payload, actor);
+  },
+
+  async createCollegeVerificationRequest(instituteId, payload, actor) {
+    if (USE_REAL_API) {
+      const res = await api.post(`/institutes/${instituteId}/verification-requests`, payload);
+      return res.data;
+    }
+    return mockService.createCollegeVerificationRequest(instituteId, payload, actor);
   },
 
   async toggleUserStatus(userId, actor) {

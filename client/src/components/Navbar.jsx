@@ -6,7 +6,6 @@ import { homeByRole } from "../utils/apaar";
 const roleBadgeStyles = {
   student: "bg-blue-50 text-blue-700 border-blue-200",
   institute: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  aicte: "bg-sky-50 text-sky-700 border-sky-200",
   admin: "bg-slate-100 text-slate-700 border-slate-300",
 };
 

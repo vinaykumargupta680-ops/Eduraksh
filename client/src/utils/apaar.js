@@ -2,7 +2,6 @@ export const homeByRole = {
   student: "/student/dashboard",
   institute: "/institute/dashboard",
   admin: "/admin/dashboard",
-  aicte: "/aicte/dashboard",
 };
 
 export const isValidApaar = (id) => /^\d{12}$/.test(String(id || "").trim());

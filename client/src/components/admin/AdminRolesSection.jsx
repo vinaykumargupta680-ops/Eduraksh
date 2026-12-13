@@ -8,24 +8,17 @@ import { formatDateTime } from "../../utils/apaar";
 
 const ROLE_HIERARCHY = [
   {
-    role: "Super Admin (Platform Governance)",
+    role: "Platform Admin (Super Admin)",
     scope: "System-wide Oversight",
     permissions:
-      "Institution onboarding, role assignment, audit trail, compliance export, system settings",
+      "Institution onboarding, role assignment, APAAR verification review, audit trail, compliance export, system settings",
     cls: "bg-[#13352b] text-[#9ce5c4]",
   },
   {
-    role: "Authorized Officer / AICTE Reviewer",
-    scope: "Cross-Institution Monitoring",
+    role: "College Admin / Nodal Officer",
+    scope: "Campus & Department Scope",
     permissions:
-      "Review APAAR verifications, academic dossiers, analytics, announcements (APAAR IDs masked)",
-    cls: "bg-[#195e4a] text-white",
-  },
-  {
-    role: "Institute Admin / Nodal Officer",
-    scope: "Single College Scope",
-    permissions:
-      "Submit student enrollment records, verify institutional documents, issue credentials",
+      "Student registry, CSV import, semester marksheets, document verification, faculty/departments, QR requests",
     cls: "bg-[#f4b975] text-[#102d24]",
   },
   {
@@ -218,7 +211,7 @@ export default function AdminRolesSection({
       </div>
 
       {/* Role Hierarchy Matrix */}
-      <div className="animate-bento-in stagger-1 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div className="animate-bento-in stagger-1 grid grid-cols-1 gap-3 md:grid-cols-3">
         {ROLE_HIERARCHY.map((item) => (
           <div
             key={item.role}
@@ -347,8 +340,7 @@ export default function AdminRolesSection({
                 onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
                 className="w-full rounded-2xl border border-emerald-950/15 bg-[#f7fbf9] px-3.5 py-2 text-xs font-medium text-[#112e25] outline-none focus:border-[#195e4a] focus:bg-white"
               >
-                <option value="institute">Institute Admin (College Nodal)</option>
-                <option value="aicte">Authorized AICTE Officer</option>
+                <option value="institute">College Admin (Institute Nodal)</option>
                 <option value="admin">Platform Admin</option>
               </select>
             </div>
