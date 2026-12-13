@@ -165,7 +165,7 @@ export default function Login() {
         {/* Ambient Window Silhouette */}
         <div
           aria-hidden="true"
-          className={`absolute top-12 left-6 hidden h-44 w-32 grid-cols-2 grid-rows-2 gap-1.5 rounded-sm border p-1.5 transition-all duration-700 lg:grid ${
+          className={`absolute top-20 left-6 hidden h-44 w-32 grid-cols-2 grid-rows-2 gap-1.5 rounded-sm border p-1.5 transition-all duration-700 lg:grid ${
             isLit
               ? "border-white/10 bg-sky-900/10 opacity-35"
               : "border-sky-200/10 bg-sky-950/30 opacity-75 shadow-[0_0_40px_rgba(56,189,248,0.08)]"
@@ -179,16 +179,19 @@ export default function Login() {
       </div>
 
       {/* Top Controls Bar */}
-      <header className="relative z-20 mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
-        <Link to="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-            <ShieldCheck className="h-4 w-4" />
+      <header className="relative z-20 flex w-full items-center justify-between px-4 py-4 sm:px-8">
+        <Link
+          to="/"
+          className="flex items-center gap-2.5 opacity-70 transition-opacity hover:opacity-100"
+        >
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-transparent backdrop-blur-xs">
+            <ShieldCheck className={`h-4 w-4 ${activeTheme.accentTextClass}`} />
           </div>
           <div className="leading-tight">
-            <span className="block text-sm font-bold tracking-tight text-white">
+            <span className="block text-sm font-bold tracking-tight text-white/90">
               VidyaSatya
             </span>
-            <span className="hidden text-[10px] font-medium text-slate-400 sm:block">
+            <span className="hidden text-[10px] font-medium text-slate-300/70 sm:block">
               APAAR Academic Registry
             </span>
           </div>
