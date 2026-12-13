@@ -12,9 +12,12 @@ import {
   Volume2,
   VolumeX,
   Sparkles,
+  Palette,
+  RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import AnimatedLamp from "../components/auth/AnimatedLamp";
+import { LAMP_THEMES } from "../components/auth/lampThemes";
 import { demoCredentialsList } from "../api/mockData";
 import { useAuth } from "../context/useAuth";
 import { homeByRole } from "../utils/apaar";
@@ -28,13 +31,15 @@ const ROOM_STARS = [
 ];
 
 /**
- * Animated Lamp Login page (/login) with Sign In / Create Account tabs,
- * pull-chain lamp illumination, ambient window, sound toggle, and 1-click APAAR demo access.
+ * Animated Lamp Login page with multi-color lamp switcher, Auto-Cycle mode,
+ * Sign In / Create Account tabs, sound toggle, and 1-click APAAR demo access.
  */
 export default function Login() {
   const [mode, setMode] = useState("signin"); // "signin" | "signup"
   const [isLit, setIsLit] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [themeIndex, setThemeIndex] = useState(0);
+  const [autoCycle, setAutoCycle] = useState(false);
 
   const [fullName, setFullName] = useState("");
   const [signupRole, setSignupRole] = useState("student");
@@ -48,11 +53,35 @@ export default function Login() {
   const { login, register, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
+  const activeTheme = LAMP_THEMES[themeIndex] || LAMP_THEMES[0];
+
   useEffect(() => {
     if (isAuthenticated && user) {
       navigate(homeByRole[user.role] || "/institute/dashboard", { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
+
+  useEffect(() => {
+    if (!autoCycle || !isLit) return undefined;
+    const timer = setInterval(() => {
+      setThemeIndex((prev) => (prev + 1) % LAMP_THEMES.length);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [autoCycle, isLit]);
+
+  const handleSelectTheme = (idx) => {
+    setAutoCycle(false);
+    setThemeIndex(idx);
+    if (!isLit) setIsLit(true);
+  };
+
+  const handleToggleAutoCycle = () => {
+    setAutoCycle((prev) => {
+      const next = !prev;
+      if (next && !isLit) setIsLit(true);
+      return next;
+    });
+  };
 
   const switchMode = (nextMode) => {
     setMode(nextMode);
@@ -122,11 +151,18 @@ export default function Login() {
   return (
     <div
       className={`relative min-h-screen overflow-hidden text-slate-100 transition-colors duration-700 ${
-        isLit
-          ? "bg-gradient-to-br from-[#0e121a] via-[#1c1a12] to-[#0d1118]"
-          : "bg-gradient-to-br from-[#06080d] via-[#090d16] to-[#05070c]"
+        isLit ? "bg-[#0c1018]" : "bg-[#06080e]"
       }`}
     >
+      {/* Dynamic Ambient Color Wash */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ${
+          isLit ? "opacity-100" : "opacity-0"
+        }`}
+        style={{ backgroundImage: activeTheme.roomGradient }}
+      />
+
       {/* Night Sky Stars & Ambient Window */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {ROOM_STARS.map((star) => (
@@ -151,7 +187,7 @@ export default function Login() {
           aria-hidden="true"
           className={`absolute top-12 left-6 hidden h-44 w-32 grid-cols-2 grid-rows-2 gap-1.5 rounded-sm border p-1.5 transition-all duration-700 lg:grid ${
             isLit
-              ? "border-amber-100/5 bg-sky-900/10 opacity-35"
+              ? "border-white/10 bg-sky-900/10 opacity-35"
               : "border-sky-200/10 bg-sky-950/30 opacity-75 shadow-[0_0_40px_rgba(56,189,248,0.08)]"
           }`}
         >
@@ -181,9 +217,9 @@ export default function Login() {
         <div className="flex items-center gap-2.5">
           <Link
             to="/verify/demo-valid-token"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur transition hover:border-amber-300/30 hover:text-amber-200"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur transition hover:border-white/25 hover:text-white"
           >
-            <QrCode className="h-3.5 w-3.5 text-amber-300" />
+            <QrCode className={`h-3.5 w-3.5 ${activeTheme.accentTextClass}`} />
             <span>Verify Demo</span>
           </Link>
           <button
@@ -191,10 +227,10 @@ export default function Login() {
             onClick={() => setSoundEnabled((prev) => !prev)}
             aria-label={soundEnabled ? "Mute sound effects" : "Enable sound effects"}
             title="Sound Effects (ON/OFF)"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur transition hover:border-amber-300/30 hover:text-amber-200"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur transition hover:border-white/25 hover:text-white"
           >
             {soundEnabled ? (
-              <Volume2 className="h-4 w-4 text-amber-300" />
+              <Volume2 className={`h-4 w-4 ${activeTheme.accentTextClass}`} />
             ) : (
               <VolumeX className="h-4 w-4 text-slate-400" />
             )}
@@ -205,25 +241,74 @@ export default function Login() {
         </div>
       </header>
 
-      {/* Main Two-Column Stage: Lamp (Left) + Glass Auth Card (Right) */}
+      {/* Main Two-Column Stage: Lamp + Color Switcher (Left) & Glass Auth Card (Right) */}
       <main className="relative z-10 mx-auto grid max-w-5xl grid-cols-1 items-center gap-6 px-4 pt-2 pb-12 sm:px-6 lg:min-h-[calc(100vh-5rem)] lg:grid-cols-12 lg:gap-10">
-        {/* Left: Interactive Standing Lamp */}
-        <div className="lg:col-span-5">
+        {/* Left: Interactive Standing Lamp + Multi-Color Switcher */}
+        <div className="flex flex-col items-center lg:col-span-5">
           <AnimatedLamp
             isLit={isLit}
             onToggle={() => setIsLit((prev) => !prev)}
             soundEnabled={soundEnabled}
+            theme={activeTheme}
           />
+
+          {/* Lamp Color Theme Palette Bar */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#141821]/85 px-3.5 py-2.5 backdrop-blur-md">
+            <span className="inline-flex items-center gap-1.5 pr-1 text-[11px] font-semibold text-slate-300">
+              <Palette className="h-3.5 w-3.5 text-slate-400" />
+              Lamp Color
+            </span>
+            <div className="flex items-center gap-1.5">
+              {LAMP_THEMES.map((item, idx) => {
+                const selected = idx === themeIndex;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectTheme(idx)}
+                    aria-label={`Set lamp color to ${item.label}`}
+                    title={item.label}
+                    className={`h-6 w-6 rounded-full border-2 transition-transform hover:scale-110 focus:outline-none ${
+                      selected
+                        ? "scale-110 border-white ring-2 ring-white/30"
+                        : "border-white/20 opacity-80 hover:opacity-100"
+                    }`}
+                    style={{
+                      backgroundColor: item.swatch,
+                      boxShadow: selected ? `0 0 12px ${item.glowHex}` : "none",
+                    }}
+                  />
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={handleToggleAutoCycle}
+              title="Automatically cycle through lamp colors"
+              className={`ml-1 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                autoCycle
+                  ? "border-white/30 bg-white/15 text-white"
+                  : "border-white/10 bg-white/5 text-slate-400 hover:text-white"
+              }`}
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${autoCycle ? "animate-spin" : ""}`}
+              />
+              Auto
+            </button>
+          </div>
         </div>
 
         {/* Right: Dark Glass Auth Card */}
         <div className="lg:col-span-7">
           <div
             className={`mx-auto w-full max-w-md rounded-2xl border bg-[#141821]/90 p-6 backdrop-blur-xl transition-all duration-700 sm:p-8 ${
-              isLit
-                ? "border-amber-200/20 shadow-[0_0_70px_rgba(250,204,21,0.12)] opacity-100"
-                : "border-white/10 shadow-2xl opacity-65 hover:opacity-95"
+              isLit ? "opacity-100" : "opacity-65 hover:opacity-95"
             }`}
+            style={{
+              borderColor: isLit ? activeTheme.cardBorder : "rgba(255,255,255,0.1)",
+              boxShadow: isLit ? activeTheme.cardShadow : "0 20px 50px rgba(0,0,0,0.5)",
+            }}
           >
             {/* Segmented Tab Switcher */}
             <div className="grid grid-cols-2 rounded-xl border border-white/10 bg-[#0d1017] p-1">
@@ -280,7 +365,7 @@ export default function Login() {
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Full Name"
-                      className="w-full rounded-xl border border-white/10 bg-[#0e1219] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder-slate-500 focus:border-amber-400/70 focus:ring-2 focus:ring-amber-400/20 focus:outline-none"
+                      className="w-full rounded-xl border border-white/10 bg-[#0e1219] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder-slate-500 focus:border-white/30 focus:ring-2 focus:ring-white/15 focus:outline-none"
                     />
                   </div>
 
@@ -295,7 +380,7 @@ export default function Login() {
                         onClick={() => setSignupRole(r.id)}
                         className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                           signupRole === r.id
-                            ? "border-amber-400/60 bg-amber-400/15 text-amber-200"
+                            ? activeTheme.rolePillActiveClass
                             : "border-white/10 bg-[#0e1219] text-slate-400 hover:text-slate-200"
                         }`}
                       >
@@ -314,7 +399,7 @@ export default function Login() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email Address"
-                  className="w-full rounded-xl border border-white/10 bg-[#0e1219] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder-slate-500 focus:border-amber-400/70 focus:ring-2 focus:ring-amber-400/20 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-[#0e1219] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder-slate-500 focus:border-white/30 focus:ring-2 focus:ring-white/15 focus:outline-none"
                 />
               </div>
 
@@ -326,7 +411,7 @@ export default function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
-                  className="w-full rounded-xl border border-white/10 bg-[#0e1219] py-2.5 pr-10 pl-10 text-sm text-white placeholder-slate-500 focus:border-amber-400/70 focus:ring-2 focus:ring-amber-400/20 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-[#0e1219] py-2.5 pr-10 pl-10 text-sm text-white placeholder-slate-500 focus:border-white/30 focus:ring-2 focus:ring-white/15 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -348,7 +433,8 @@ export default function Login() {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-white/20 bg-[#0e1219] accent-amber-400"
+                    className="h-3.5 w-3.5 rounded border-white/20 bg-[#0e1219]"
+                    style={{ accentColor: activeTheme.swatch }}
                   />
                   Remember me
                 </label>
@@ -359,7 +445,7 @@ export default function Login() {
                       icon: "🔑",
                     })
                   }
-                  className="font-medium text-amber-300/90 hover:text-amber-200 hover:underline"
+                  className={`font-medium transition hover:underline ${activeTheme.accentTextClass}`}
                 >
                   Forgot password?
                 </button>
@@ -368,7 +454,7 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-1 flex w-full items-center justify-center rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-[0_6px_24px_rgba(250,204,21,0.28)] transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                className={`mt-1 flex w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${activeTheme.buttonClass}`}
               >
                 {submitting
                   ? mode === "signin"
@@ -380,7 +466,7 @@ export default function Login() {
               </button>
             </form>
 
-            {/* Quick Demo Credentials Section (Matching Bottom Social Bar Style) */}
+            {/* Quick Demo Credentials Section */}
             <div className="mt-6">
               <div className="relative flex items-center justify-center">
                 <div className="h-px w-full bg-white/10" />
@@ -398,17 +484,21 @@ export default function Login() {
                     disabled={submitting}
                     onClick={() => handleDemoQuickSignIn(cred)}
                     title={`${cred.email} / ${cred.password}`}
-                    className="flex items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-[#0e1219]/90 px-3 py-2 text-left transition hover:border-amber-300/40 hover:bg-white/5 disabled:opacity-50"
+                    className="flex items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-[#0e1219]/90 px-3 py-2 text-left transition hover:border-white/25 hover:bg-white/5 disabled:opacity-50"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-[11px] font-semibold text-slate-100">
                         {cred.label}
                       </p>
-                      <p className="truncate text-[10px] uppercase tracking-wider text-amber-300/80">
+                      <p
+                        className={`truncate text-[10px] font-medium uppercase tracking-wider ${activeTheme.accentTextClass}`}
+                      >
                         {cred.role}
                       </p>
                     </div>
-                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300/70" />
+                    <Sparkles
+                      className={`h-3.5 w-3.5 shrink-0 opacity-80 ${activeTheme.accentTextClass}`}
+                    />
                   </button>
                 ))}
               </div>
