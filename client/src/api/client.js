@@ -215,6 +215,86 @@ export const apaarApi = {
     return mockService.toggleUserStatus(userId, actor);
   },
 
+  async registerInstitution(payload, actor) {
+    if (USE_REAL_API) {
+      const res = await api.post("/admin/institutions", payload);
+      return res.data;
+    }
+    return mockService.registerInstitution(payload, actor);
+  },
+
+  async updateAdminInstitutionStatus(instituteId, status, note, actor) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/admin/institutions/${instituteId}`, { status, note });
+      return res.data;
+    }
+    return mockService.updateAdminInstitutionStatus(instituteId, status, note, actor);
+  },
+
+  async logAdminStudentAccess(studentId, actor) {
+    if (USE_REAL_API) {
+      await api.post(`/admin/students/${studentId}/access-log`);
+      return;
+    }
+    return mockService.logAdminStudentAccess(studentId, actor);
+  },
+
+  async flagStudentDuplicate(studentId, flagged, actor) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/admin/students/${studentId}/duplicate`, { flagged });
+      return res.data;
+    }
+    return mockService.flagStudentDuplicate(studentId, flagged, actor);
+  },
+
+  async updateStudentRecordStatus(studentId, nextStatus, note, actor) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/admin/students/${studentId}/status`, { status: nextStatus, note });
+      return res.data;
+    }
+    return mockService.updateStudentRecordStatus(studentId, nextStatus, note, actor);
+  },
+
+  async adminUpdateVerificationStatus(studentId, status, note, actor) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/admin/verification/${studentId}`, { status, note });
+      return res.data;
+    }
+    return mockService.adminUpdateVerificationStatus(studentId, status, note, actor);
+  },
+
+  async adminReviewDocument(studentId, docId, status, note, actor) {
+    if (USE_REAL_API) {
+      const res = await api.patch(`/admin/documents/${studentId}/${docId}`, { status, note });
+      return res.data;
+    }
+    return mockService.adminReviewDocument(studentId, docId, status, note, actor);
+  },
+
+  async sendAdminAnnouncement(payload, actor) {
+    if (USE_REAL_API) {
+      const res = await api.post("/admin/announcements", payload);
+      return res.data;
+    }
+    return mockService.sendAdminAnnouncement(payload, actor);
+  },
+
+  async assignAdminRoleUser(payload, actor) {
+    if (USE_REAL_API) {
+      const res = await api.post("/admin/roles/assign", payload);
+      return res.data;
+    }
+    return mockService.assignAdminRoleUser(payload, actor);
+  },
+
+  async logAdminExport(format, reportTitle, actor) {
+    if (USE_REAL_API) {
+      await api.post("/admin/exports/log", { format, reportTitle });
+      return;
+    }
+    return mockService.logAdminExport(format, reportTitle, actor);
+  },
+
   resetDemo() {
     return mockService.resetDemo();
   },

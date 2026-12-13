@@ -1,0 +1,377 @@
+import { useMemo } from "react";
+import {
+  ShieldCheck,
+  AlertTriangle,
+  Eye,
+  FileDown,
+  Lock,
+  CheckCircle2,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import DataTable from "../common/DataTable";
+import { apaarApi } from "../../api/client";
+import { useAuth } from "../../context/useAuth";
+import { formatDateTime } from "../../utils/apaar";
+
+const SENSITIVE_ACTIONS = new Set([
+  "STUDENT_RECORD_ACCESSED",
+  "STUDENT_STATUS_UPDATED",
+  "DUPLICATE_FLAGGED",
+  "REPORT_EXPORTED",
+  "USER_STATUS_CHANGED",
+  "ROLE_USER_ASSIGNED",
+  "INSTITUTION_STATUS_UPDATED",
+  "ADMIN_VERIFICATION_UPDATED",
+  "DOCUMENT_REVIEWED",
+]);
+
+function getComplianceBadge(inst) {
+  if (inst.status === "rejected" || inst.pendingActionsCount > 1) {
+    return {
+      label: "Action Required",
+      cls: "bg-rose-50 text-rose-700 border-rose-200",
+    };
+  }
+  if (inst.status === "pending" || inst.pendingActionsCount > 0) {
+    return {
+      label: "Pending Review",
+      cls: "bg-amber-50 text-amber-700 border-amber-200",
+    };
+  }
+  return {
+    label: "Compliant",
+    cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  };
+}
+
+/**
+ * Compliance & Governance Monitoring: institutional submission status,
+ * incomplete records / pending actions, sensitive record access log, consent history, and audit-logged export.
+ */
+export default function AdminComplianceSection({
+  institutes = [],
+  students = [],
+  documents = [],
+  auditLogs = [],
+  consentEvents = [],
+  onUpdated,
+}) {
+  const { user } = useAuth();
+
+  const complianceRows = useMemo(() => {
+    return institutes.map((inst) => {
+      const instStudents = students.filter((s) => s.instituteId === inst.id);
+      const instDocs = documents.filter((d) => d.instituteId === inst.id);
+      const unverified = instStudents.filter(
+        (s) => s.apaarVerification?.status !== "Verified"
+      ).length;
+      const flaggedDocs = instDocs.filter(
+        (d) => d.status === "Pending Review" || d.status === "Correction Needed"
+      ).length;
+      const verifiedPct =
+        instStudents.length > 0
+          ? Math.round(
+              ((instStudents.length - unverified) / instStudents.length) * 100
+            )
+          : 0;
+      const missingDocsStudents = instStudents.filter(
+        (s) => !s.documents || s.documents.length < 3
+      ).length;
+      return {
+        ...inst,
+        verifiedPct,
+        docsSubmitted: instDocs.length,
+        missingDocsStudents,
+        pendingActionsCount: unverified + flaggedDocs + (inst.status !== "approved" ? 1 : 0),
+      };
+    });
+  }, [institutes, students, documents]);
+
+  const incompleteSummary = useMemo(() => {
+    const unverifiedStudents = students.filter(
+      (s) => s.apaarVerification?.status !== "Verified"
+    ).length;
+    const duplicateFlagged = students.filter((s) => s.potentialDuplicate).length;
+    const docsCorrection = documents.filter(
+      (d) => d.status === "Correction Needed"
+    ).length;
+    const docsPending = documents.filter(
+      (d) => d.status === "Pending Review"
+    ).length;
+    return [
+      {
+        label: "Unverified / Pending APAAR IDs",
+        count: unverifiedStudents,
+        tone: "text-amber-700 bg-amber-50 border-amber-200",
+      },
+      {
+        label: "Potential Duplicate Identifiers",
+        count: duplicateFlagged,
+        tone: "text-rose-700 bg-rose-50 border-rose-200",
+      },
+      {
+        label: "Documents Needing Correction",
+        count: docsCorrection,
+        tone: "text-rose-700 bg-rose-50 border-rose-200",
+      },
+      {
+        label: "Documents Awaiting Review",
+        count: docsPending,
+        tone: "text-blue-700 bg-blue-50 border-blue-200",
+      },
+    ];
+  }, [students, documents]);
+
+  const sensitiveEvents = useMemo(
+    () => auditLogs.filter((l) => SENSITIVE_ACTIONS.has(l.action)).slice(0, 8),
+    [auditLogs]
+  );
+
+  const handleExportCompliance = async () => {
+    const headers = [
+      "Institution",
+      "Code",
+      "PortalStatus",
+      "Students",
+      "VerificationCompletionPct",
+      "DocumentsSubmitted",
+      "PendingActions",
+      "ComplianceStatus",
+    ];
+    const rows = complianceRows.map((r) => [
+      `"${r.name}"`,
+      r.code,
+      r.status,
+      r.studentsCount,
+      `${r.verifiedPct}%`,
+      r.docsSubmitted,
+      r.pendingActionsCount,
+      `"${getComplianceBadge(r).label}"`,
+    ]);
+    const csv = [headers.join(","), ...rows.map((row) => row.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "vidyasatya-compliance-summary.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+
+    await apaarApi.logAdminExport("CSV", "Institutional Compliance Summary", user);
+    toast.success("Compliance summary exported (logged to Audit Trail)");
+    onUpdated?.();
+  };
+
+  const columns = [
+    {
+      header: "Institution",
+      key: "name",
+      render: (row) => (
+        <div>
+          <p className="font-semibold text-slate-900">{row.name}</p>
+          <p className="text-[11px] text-slate-500">
+            {row.code} · {row.state}
+          </p>
+        </div>
+      ),
+    },
+    {
+      header: "Verification Rate",
+      key: "verifiedPct",
+      render: (row) => (
+        <div className="min-w-[110px]">
+          <div className="mb-1 flex justify-between text-xs">
+            <span className="font-bold text-[#0f2454]">{row.verifiedPct}%</span>
+            <span className="text-slate-500">{row.studentsCount} students</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-blue-600"
+              style={{ width: `${row.verifiedPct}%` }}
+            />
+          </div>
+        </div>
+      ),
+    },
+    {
+      header: "Docs & Gaps",
+      key: "docsSubmitted",
+      render: (row) => (
+        <div className="text-xs">
+          <p className="font-semibold text-slate-800">{row.docsSubmitted} uploaded</p>
+          <p className="text-[11px] text-slate-500">
+            {row.missingDocsStudents} student(s) &lt;3 docs
+          </p>
+        </div>
+      ),
+    },
+    {
+      header: "Pending Actions",
+      key: "pendingActionsCount",
+      render: (row) => (
+        <span className="font-bold text-slate-800">{row.pendingActionsCount}</span>
+      ),
+    },
+    {
+      header: "Compliance",
+      key: "compliance",
+      render: (row) => {
+        const badge = getComplianceBadge(row);
+        return (
+          <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}
+          >
+            {badge.label}
+          </span>
+        );
+      },
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="animate-bento-in flex flex-col gap-3 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-[#0f2454]" />
+            <h2 className="text-base font-extrabold text-[#0f2454] sm:text-lg">
+              Compliance & Data Governance
+            </h2>
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Track institution submission completeness, sensitive data access, and student consent history.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleExportCompliance}
+          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0f2454] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-blue-900"
+        >
+          <FileDown className="h-3.5 w-3.5" />
+          Export Compliance Summary
+        </button>
+      </div>
+
+      {/* Incomplete records & pending actions summary */}
+      <div className="animate-bento-in stagger-1 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {incompleteSummary.map((item) => (
+          <div
+            key={item.label}
+            className="rounded-3xl border border-blue-950/5 bg-white p-4 shadow-xs"
+          >
+            <div className="flex items-center justify-between">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${item.tone}`}
+              >
+                <AlertTriangle className="h-3 w-3" /> Attention
+              </span>
+              <span className="text-2xl font-extrabold text-[#0f2454]">
+                {item.count}
+              </span>
+            </div>
+            <p className="mt-2.5 text-xs font-semibold text-slate-700">
+              {item.label}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Institutional Submission Status Table */}
+      <div className="animate-bento-in stagger-2 rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[#0f2454]">
+            Institutional Submission Status
+          </h3>
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+            <Lock className="h-3 w-3" /> Permitted Metadata Only
+          </span>
+        </div>
+        <DataTable
+          variant="v22"
+          columns={columns}
+          data={complianceRows}
+          emptyTitle="No institutions enrolled"
+          emptyMessage="Compliance metrics appear when institutions register."
+        />
+      </div>
+
+      {/* Sensitive Access & Student Consent Events */}
+      <div className="animate-bento-in stagger-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
+          <div className="flex items-center gap-2">
+            <Eye className="h-4 w-4 text-blue-700" />
+            <h3 className="text-sm font-bold text-[#0f2454]">
+              Sensitive Record Access & Governance Log
+            </h3>
+          </div>
+          <div className="mt-3 space-y-2.5">
+            {sensitiveEvents.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                No sensitive profile accesses or report exports recorded yet.
+              </p>
+            ) : (
+              sensitiveEvents.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="rounded-2xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-lg bg-blue-100 px-2 py-0.5 font-mono text-[10px] font-bold text-blue-900">
+                      {ev.action}
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      {formatDateTime(ev.timestamp)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs font-semibold text-slate-800">
+                    {ev.actorName} · {ev.target}
+                  </p>
+                  <p className="text-[11px] text-slate-500">{ev.details}</p>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-blue-950/5 bg-white p-5 shadow-xs">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <h3 className="text-sm font-bold text-[#0f2454]">
+              Verification & Student Consent History
+            </h3>
+          </div>
+          <div className="mt-3 space-y-2.5">
+            {consentEvents.length === 0 ? (
+              <p className="text-xs text-slate-500">No consent events logged yet.</p>
+            ) : (
+              consentEvents.slice(0, 8).map((ce) => (
+                <div
+                  key={ce.id}
+                  className="rounded-2xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#0f2454]">
+                      {ce.studentName}
+                    </span>
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                      {ce.decision}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] font-medium text-slate-700">
+                    Target: {ce.target}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Permitted Fields: {ce.fieldsShared}
+                  </p>
+                  <p className="mt-0.5 text-[10px] text-slate-400">
+                    {ce.instituteName} · {formatDateTime(ce.timestamp)}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

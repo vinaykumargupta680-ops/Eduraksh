@@ -1,6 +1,6 @@
 import { calculateSgpa, deriveResult, isValidApaar } from "../utils/apaar.js";
 
-const STORAGE_KEY = "vidyasatya_apaar_store_v2";
+const STORAGE_KEY = "vidyasatya_apaar_store_v3";
 
 const initialSeedData = () => ({
   users: [
@@ -60,9 +60,17 @@ const initialSeedData = () => ({
       name: "Bharat Institute of Technology & Sciences",
       code: "BITS-DEL",
       aisheCode: "C-90124",
+      address: "Plot 14, Knowledge Corridor, Rohini Sector 18",
       city: "New Delhi",
       state: "Delhi",
       university: "Delhi Technical University",
+      affiliation: "AICTE Demo Registry · Autonomous",
+      nodalOfficer: {
+        name: "Dr. Rajeshwar Rao",
+        designation: "Principal & APAAR Nodal Officer",
+        email: "institute@vidyasatya.edu.in",
+        phone: "+91 11 2789 4410",
+      },
       status: "approved",
       submittedAt: "2026-10-12",
       approvedAt: "2026-10-15",
@@ -72,9 +80,17 @@ const initialSeedData = () => ({
       name: "Narmada Institute of Engineering & Research",
       code: "NIER-MP",
       aisheCode: "C-90451",
+      address: "NH-12 Hoshangabad Road, Misrod",
       city: "Bhopal",
       state: "Madhya Pradesh",
       university: "RGPV Bhopal",
+      affiliation: "AICTE Demo Registry · Affiliated",
+      nodalOfficer: {
+        name: "Dr. Alok Tiwari",
+        designation: "Dean Academics & Nodal Officer",
+        email: "nodal.nier@vidyasatya.edu.in",
+        phone: "+91 755 280 9120",
+      },
       status: "approved",
       submittedAt: "2026-10-18",
       approvedAt: "2026-10-22",
@@ -84,9 +100,17 @@ const initialSeedData = () => ({
       name: "Deccan College of Computing & Design",
       code: "DCCD-MH",
       aisheCode: "C-90882",
+      address: "Survey 42, Baner Academic Park",
       city: "Pune",
       state: "Maharashtra",
       university: "Savitribai Phule Pune University",
+      affiliation: "Pending Verification Review",
+      nodalOfficer: {
+        name: "Prof. Meenakshi Deshmukh",
+        designation: "Director & Nodal Coordinator",
+        email: "pending@vidyasatya.edu.in",
+        phone: "+91 20 2729 8810",
+      },
       status: "pending",
       submittedAt: "2026-12-10",
       approvedAt: null,
@@ -96,9 +120,17 @@ const initialSeedData = () => ({
       name: "Cauvery Institute of Applied Sciences",
       code: "CIAS-KA",
       aisheCode: "C-91003",
+      address: "8th Mile, Tumkur Main Road, Peenya",
       city: "Bengaluru",
       state: "Karnataka",
       university: "VTU Belagavi",
+      affiliation: "Pending Verification Review",
+      nodalOfficer: {
+        name: "Dr. Karthik Hegde",
+        designation: "Registrar & Nodal Officer",
+        email: "nodal.cias@vidyasatya.edu.in",
+        phone: "+91 80 2839 6612",
+      },
       status: "pending",
       submittedAt: "2026-12-11",
       approvedAt: null,
@@ -108,9 +140,17 @@ const initialSeedData = () => ({
       name: "Eastern Gateway Technical Campus",
       code: "EGTC-WB",
       aisheCode: "C-90319",
+      address: "Sector V, Salt Lake Electronic Complex",
       city: "Kolkata",
       state: "West Bengal",
       university: "MAKAUT",
+      affiliation: "Action Required · Annexure Incomplete",
+      nodalOfficer: {
+        name: "Prof. Subhashis Chatterjee",
+        designation: "Principal In-Charge",
+        email: "nodal.egtc@vidyasatya.edu.in",
+        phone: "+91 33 2367 1104",
+      },
       status: "rejected",
       submittedAt: "2026-11-04",
       approvedAt: null,
@@ -650,6 +690,47 @@ const initialSeedData = () => ({
       details: "Added Semester 2 academic record (SGPA 8.80)",
     },
   ],
+  announcements: [
+    {
+      id: "ann-1",
+      title: "Semester 4 APAAR Submission Deadline",
+      category: "Submission Deadline",
+      targetInstituteId: "all",
+      targetLabel: "All Participating Institutions",
+      message:
+        "Participating colleges are requested to complete student APAAR format checks and semester marksheet uploads before December 28, 2026.",
+      sentAt: "2026-12-12T10:00:00.000Z",
+      sentBy: "Vikramaditya Sen",
+      readCount: 4,
+      totalRecipients: 5,
+    },
+    {
+      id: "ann-2",
+      title: "Pending Institutional Verification Action Required",
+      category: "Pending Verification Reminder",
+      targetInstituteId: "inst-3",
+      targetLabel: "Deccan College of Computing & Design",
+      message:
+        "Please verify your nodal officer contact details and complete student batch onboarding.",
+      sentAt: "2026-12-11T14:30:00.000Z",
+      sentBy: "Vikramaditya Sen",
+      readCount: 1,
+      totalRecipients: 1,
+    },
+    {
+      id: "ann-3",
+      title: "Data Minimization & Consent First Guidelines",
+      category: "Guideline",
+      targetInstituteId: "all",
+      targetLabel: "All Participating Institutions",
+      message:
+        "Always mask 12-digit APAAR IDs in student rosters and ensure explicit consent records before sharing credentials.",
+      sentAt: "2026-12-08T09:15:00.000Z",
+      sentBy: "Vikramaditya Sen",
+      readCount: 5,
+      totalRecipients: 5,
+    },
+  ],
 });
 
 const delay = (ms = 260) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -707,14 +788,27 @@ const ensureStudentModules = (student, institute) => {
   }
   if (student.photoUrl === undefined) student.photoUrl = "";
   if (!student.apaarVerification) {
+    const derivedStatus =
+      student.status === "Verified"
+        ? "Verified"
+        : student.status === "Consent Off"
+          ? "Action Required"
+          : student.apaarId
+            ? "Pending"
+            : "Not Submitted";
     student.apaarVerification = {
-      status: student.apaarId ? "Pending" : "Not Submitted",
-      submittedAt: student.apaarId ? new Date().toISOString() : null,
-      reviewedAt: null,
-      correctionNote: "",
+      status: derivedStatus,
+      submittedAt: student.apaarId ? "2026-12-05T10:00:00.000Z" : null,
+      reviewedAt: derivedStatus === "Verified" ? "2026-12-06T12:00:00.000Z" : null,
+      correctionNote:
+        derivedStatus === "Action Required"
+          ? "Student consent paused or review action pending"
+          : "",
       history: [],
     };
   }
+  if (student.duplicateFlag === undefined) student.duplicateFlag = false;
+  if (!student.recordStatus) student.recordStatus = "Active";
   if (!student.schooling) {
     student.schooling = {
       class10: { board: "CBSE", school: "Demo Senior Secondary School", year: 2021, score: "—", certificateNo: "DEMO-X" },
@@ -1710,20 +1804,424 @@ export const mockService = {
   async getAdminDashboardData() {
     await delay(250);
     const store = readStore();
+
+    const institutes = store.institutes.map((inst) => {
+      const instStudents = store.students.filter((s) => s.instituteId === inst.id);
+      const studentIds = new Set(instStudents.map((s) => s.id));
+      const verificationsCount = store.verificationHistory.filter((v) =>
+        studentIds.has(v.studentId)
+      ).length;
+      const docsCount = instStudents.reduce(
+        (sum, s) => sum + (s.documents?.length || 0),
+        0
+      );
+      const verifiedStudentsCount = instStudents.filter((s) => {
+        ensureStudentModules(s, inst);
+        return s.apaarVerification?.status === "Verified";
+      }).length;
+      return {
+        ...inst,
+        studentsCount: instStudents.length,
+        verifiedStudentsCount,
+        verificationsCount,
+        docsCount,
+        nodalOfficer: inst.nodalOfficer || {
+          name: "Assigned Nodal Officer",
+          designation: "Coordinator",
+          email: "nodal@vidyasatya.edu.in",
+          phone: "—",
+        },
+      };
+    });
+
+    const apaarCounts = new Map();
+    for (const s of store.students) {
+      apaarCounts.set(s.apaarId, (apaarCounts.get(s.apaarId) || 0) + 1);
+    }
+
+    const students = store.students.map((s) => {
+      const inst = store.institutes.find((i) => i.id === s.instituteId);
+      ensureStudentModules(s, inst);
+      return {
+        ...s,
+        instituteName: inst?.name || "Unknown Institute",
+        instituteCode: inst?.code || "—",
+        potentialDuplicate: Boolean(s.duplicateFlag) || (apaarCounts.get(s.apaarId) || 0) > 1,
+      };
+    });
+
+    const allDocuments = [];
+    for (const s of students) {
+      for (const doc of s.documents || []) {
+        allDocuments.push({
+          ...doc,
+          studentId: s.id,
+          studentName: s.name,
+          enrollmentNo: s.enrollmentNo,
+          course: s.course,
+          branch: s.branch,
+          instituteId: s.instituteId,
+          instituteName: s.instituteName,
+        });
+      }
+    }
+
+    const verificationItems = students.map((s) => ({
+      id: `av-${s.id}`,
+      studentId: s.id,
+      studentName: s.name,
+      apaarId: s.apaarId,
+      enrollmentNo: s.enrollmentNo,
+      course: s.course,
+      branch: s.branch,
+      instituteId: s.instituteId,
+      instituteName: s.instituteName,
+      status: s.apaarVerification?.status || "Not Submitted",
+      sourceType: isValidApaar(s.apaarId)
+        ? s.apaarVerification?.status === "Verified"
+          ? "Demo / Simulated"
+          : "Format Validation"
+        : "Format Validation",
+      submittedAt: s.apaarVerification?.submittedAt || "2026-12-01T10:00:00.000Z",
+      reviewedAt: s.apaarVerification?.reviewedAt || null,
+      correctionNote: s.apaarVerification?.correctionNote || "",
+      potentialDuplicate: s.potentialDuplicate,
+      history: s.apaarVerification?.history || [],
+    }));
+
+    const verifiedStudents = students.filter(
+      (s) => s.apaarVerification?.status === "Verified"
+    ).length;
+    const pendingStudentRequests = students.filter(
+      (s) => s.apaarVerification?.status === "Pending"
+    ).length;
+    const pendingConsentReqs = students.reduce(
+      (sum, s) =>
+        sum +
+        (s.verificationRequests || []).filter((r) => r.status === "Pending").length,
+      0
+    );
+    const rejectedOrAction = students.filter((s) =>
+      ["Rejected", "Action Required"].includes(s.apaarVerification?.status)
+    ).length;
+    const activeInstitutions = institutes.filter((i) => i.status === "approved").length;
+
+    const docsVerified = allDocuments.filter((d) => d.status === "Verified").length;
+    const docsPending = allDocuments.filter((d) => d.status === "Pending Review").length;
+    const docsCorrection = allDocuments.filter(
+      (d) => d.status === "Correction Needed"
+    ).length;
+
+    const consentEvents = students.flatMap((s) =>
+      (s.consentHistory || []).map((c) => ({
+        ...c,
+        studentName: s.name,
+        instituteName: s.instituteName,
+      }))
+    );
+
     return {
       users: store.users.map(stripPassword),
-      institutes: store.institutes.map((inst) => ({
-        ...inst,
-        studentsCount: store.students.filter((s) => s.instituteId === inst.id).length,
-      })),
+      institutes,
+      students,
+      documents: allDocuments,
+      verificationItems,
+      announcements: store.announcements || [],
       auditLogs: store.auditLogs,
+      consentEvents,
       stats: {
+        totalInstitutions: institutes.length,
+        activeInstitutions,
+        totalStudents: students.length,
+        verifiedStudents,
+        pendingRequests: pendingStudentRequests + pendingConsentReqs,
+        rejectedOrActionRequired: rejectedOrAction,
+        academicDocuments: allDocuments.length,
+        docsVerified,
+        docsPending,
+        docsCorrection,
         totalUsers: store.users.length,
-        totalInstitutes: store.institutes.length,
-        totalStudents: store.students.length,
+        totalInstitutes: institutes.length,
         totalVerifications: store.verificationHistory.length,
       },
     };
+  },
+
+  async registerInstitution(payload, actor) {
+    await delay(300);
+    const store = readStore();
+    const code = String(payload.code || "").trim().toUpperCase();
+    if (!payload.name || !code) {
+      throw new Error("Institution name and code are required");
+    }
+    if (store.institutes.some((i) => i.code.toUpperCase() === code)) {
+      throw new Error(`Institution code ${code} already exists`);
+    }
+
+    const newInst = {
+      id: `inst-${Date.now()}`,
+      name: payload.name.trim(),
+      code,
+      aisheCode: (payload.aisheCode || `C-${Math.floor(91000 + Math.random() * 8000)}`).trim(),
+      address: (payload.address || "").trim(),
+      city: (payload.city || "").trim(),
+      state: (payload.state || "").trim(),
+      university: (payload.university || "").trim(),
+      affiliation: (payload.affiliation || "AICTE Demo Onboarding").trim(),
+      nodalOfficer: {
+        name: (payload.nodalName || "").trim(),
+        designation: (payload.nodalDesignation || "Nodal Officer").trim(),
+        email: (payload.nodalEmail || "").trim(),
+        phone: (payload.nodalPhone || "").trim(),
+      },
+      status: payload.status || "pending",
+      submittedAt: new Date().toISOString().slice(0, 10),
+      approvedAt: payload.status === "approved" ? new Date().toISOString().slice(0, 10) : null,
+    };
+
+    store.institutes.unshift(newInst);
+    appendAuditLog(store, {
+      actorName: actor?.name || "Platform Admin",
+      actorRole: "Admin",
+      action: "INSTITUTION_ONBOARDED",
+      target: `${newInst.name} (${newInst.code})`,
+      details: `Registered institution in ${newInst.city}, ${newInst.state} (${newInst.status})`,
+    });
+    writeStore(store);
+    return newInst;
+  },
+
+  async updateAdminInstitutionStatus(instituteId, status, note, actor) {
+    await delay(250);
+    const store = readStore();
+    const inst = store.institutes.find((i) => i.id === instituteId);
+    if (!inst) throw new Error("Institution not found");
+
+    inst.status = status; // "approved" | "pending" | "rejected" | "inactive"
+    inst.approvedAt = status === "approved" ? new Date().toISOString().slice(0, 10) : null;
+    if (note) inst.rejectionReason = note;
+    else if (status === "approved") delete inst.rejectionReason;
+
+    appendAuditLog(store, {
+      actorName: actor?.name || "Platform Admin",
+      actorRole: "Admin",
+      action: "INSTITUTION_STATUS_UPDATED",
+      target: `${inst.name} (${inst.code})`,
+      details: `Updated institution status to ${status}${note ? ` — ${note}` : ""}`,
+    });
+    writeStore(store);
+    return inst;
+  },
+
+  async logAdminStudentAccess(studentId, actor) {
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    appendAuditLog(store, {
+      actorName: actor?.name || "Platform Admin",
+      actorRole: "Admin",
+      action: "STUDENT_RECORD_ACCESSED",
+      target: `${student.name} (XXXX-XXXX-${student.apaarId.slice(-4)})`,
+      details: "Admin viewed permitted academic profile details",
+    });
+    writeStore(store);
+  },
+
+  async flagStudentDuplicate(studentId, flagged, actor) {
+    await delay(200);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    student.duplicateFlag = Boolean(flagged);
+
+    appendAuditLog(store, {
+      actorName: actor?.name || "Platform Admin",
+      actorRole: "Admin",
+      action: flagged ? "DUPLICATE_FLAGGED" : "DUPLICATE_CLEARED",
+      target: `${student.name} (XXXX-XXXX-${student.apaarId.slice(-4)})`,
+      details: flagged
+        ? "Flagged potential duplicate identifier for authorized review"
+        : "Cleared duplicate flag after review",
+    });
+    writeStore(store);
+    return student;
+  },
+
+  async updateStudentRecordStatus(studentId, nextStatus, note, actor) {
+    await delay(240);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    student.recordStatus = nextStatus; // "Active" | "Restricted" | "Inactive"
+
+    appendAuditLog(store, {
+      actorName: actor?.name || "Platform Admin",
+      actorRole: "Admin",
+      action: "STUDENT_STATUS_UPDATED",
+      target: `${student.name} (XXXX-XXXX-${student.apaarId.slice(-4)})`,
+      details: `Record status set to ${nextStatus}${note ? `: ${note}` : ""}`,
+    });
+    writeStore(store);
+    return student;
+  },
+
+  async adminUpdateVerificationStatus(studentId, status, note, actor) {
+    await delay(250);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    const now = new Date().toISOString();
+
+    student.apaarVerification = {
+      ...student.apaarVerification,
+      status,
+      reviewedAt: now,
+      correctionNote:
+        status === "Action Required" || status === "Rejected"
+          ? note || "Please verify submitted documents and APAAR details."
+          : "",
+      history: [
+        {
+          id: `avh-${Date.now()}`,
+          timestamp: now,
+          status,
+          note:
+            note ||
+            `Demo / Simulated review completed by ${actor?.name || "Authorized Reviewer"}`,
+        },
+        ...(student.apaarVerification?.history || []),
+      ],
+    };
+    if (status === "Verified") {
+      student.status = student.consentGiven ? "Verified" : "Consent Off";
+    }
+
+    student.notifications.unshift({
+      id: `not-${Date.now()}`,
+      category: "APAAR",
+      title: `APAAR Verification: ${status} (Demo / Simulated)`,
+      message:
+        student.apaarVerification.correctionNote ||
+        `Your verification status was updated to ${status} by an authorized reviewer.`,
+      timestamp: now,
+      read: false,
+    });
+    appendAuditLog(store, {
+      actorName: actor?.name || "Platform Admin",
+      actorRole: "Admin",
+      action: "VERIFICATION_REVIEWED",
+      target: `${student.name} (XXXX-XXXX-${student.apaarId.slice(-4)})`,
+      details: `Marked Demo / Simulated APAAR status as ${status}`,
+    });
+    writeStore(store);
+    return student.apaarVerification;
+  },
+
+  async adminReviewDocument(studentId, docId, status, note, actor) {
+    await delay(240);
+    const store = readStore();
+    const { student } = findStudentOrThrow(store, studentId);
+    const doc = (student.documents || []).find((d) => d.id === docId);
+    if (!doc) throw new Error("Document not found");
+
+    doc.status = status; // "Verified" | "Correction Needed"
+    doc.note = note || (status === "Verified" ? "Verified by authorized reviewer" : "Document unreadable or incomplete; please re-upload.");
+    doc.lockedByCollege = status === "Verified";
+
+    student.notifications.unshift({
+      id: `not-${Date.now()}`,
+      category: "Document",
+      title: `Document ${status}: ${doc.title}`,
+      message: doc.note,
+      timestamp: new Date().toISOString(),
+      read: false,
+    });
+    appendAuditLog(store, {
+      actorName: actor?.name || "Platform Admin",
+      actorRole: "Admin",
+      action: "DOCUMENT_REVIEWED",
+      target: `${student.name} — ${doc.title}`,
+      details: `Document status set to ${status}`,
+    });
+    writeStore(store);
+    return doc;
+  },
+
+  async sendAdminAnnouncement(payload, actor) {
+    await delay(260);
+    const store = readStore();
+    if (!store.announcements) store.announcements = [];
+
+    const targetInst =
+      payload.targetInstituteId && payload.targetInstituteId !== "all"
+        ? store.institutes.find((i) => i.id === payload.targetInstituteId)
+        : null;
+
+    const totalRecipients = targetInst ? 1 : store.institutes.length;
+    const item = {
+      id: `ann-${Date.now()}`,
+      title: payload.title.trim(),
+      category: payload.category || "Guideline",
+      targetInstituteId: targetInst ? targetInst.id : "all",
+      targetLabel: targetInst ? targetInst.name : "All Participating Institutions",
+      message: payload.message.trim(),
+      sentAt: new Date().toISOString(),
+      sentBy: actor?.name || "Platform Admin",
+      readCount: 0,
+      totalRecipients,
+    };
+
+    store.announcements.unshift(item);
+    appendAuditLog(store, {
+      actorName: actor?.name || "Platform Admin",
+      actorRole: "Admin",
+      action: "ANNOUNCEMENT_SENT",
+      target: item.targetLabel,
+      details: `[${item.category}] ${item.title}`,
+    });
+    writeStore(store);
+    return item;
+  },
+
+  async assignAdminRoleUser(payload, actor) {
+    await delay(260);
+    const store = readStore();
+    const email = String(payload.email || "").trim().toLowerCase();
+    if (!payload.name || !email) {
+      throw new Error("Administrator name and email are required");
+    }
+    if (store.users.some((u) => u.email.toLowerCase() === email)) {
+      throw new Error("A user account with this email already exists");
+    }
+
+    const newUser = {
+      id: `usr-${Date.now()}`,
+      name: payload.name.trim(),
+      email,
+      password: payload.password || "demo123",
+      role: payload.role || "institute",
+      instituteId: payload.role === "institute" ? payload.instituteId || "inst-1" : null,
+      status: "Active",
+      lastLogin: null,
+    };
+    store.users.unshift(newUser);
+    appendAuditLog(store, {
+      actorName: actor?.name || "Platform Admin",
+      actorRole: "Admin",
+      action: "ROLE_USER_ASSIGNED",
+      target: `${newUser.name} (${newUser.role})`,
+      details: `Assigned ${newUser.role} account ${newUser.email}`,
+    });
+    writeStore(store);
+    return stripPassword(newUser);
+  },
+
+  async logAdminExport(format, reportTitle, actor) {
+    const store = readStore();
+    appendAuditLog(store, {
+      actorName: actor?.name || "Platform Admin",
+      actorRole: "Admin",
+      action: "REPORT_EXPORTED",
+      target: reportTitle,
+      details: `Exported permitted summary report (${format})`,
+    });
+    writeStore(store);
   },
 
   async toggleUserStatus(userId, actor) {
