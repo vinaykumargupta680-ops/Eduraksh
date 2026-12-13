@@ -2,13 +2,16 @@ import { useState } from "react";
 import { LAMP_THEMES } from "./lampThemes";
 
 const FIREFLIES = [
-  { id: 1, left: "26%", top: "48%", size: 4, duration: "5.2s", delay: "0s" },
-  { id: 2, left: "64%", top: "44%", size: 3, duration: "6.4s", delay: "1.1s" },
-  { id: 3, left: "41%", top: "62%", size: 5, duration: "7.1s", delay: "0.5s" },
-  { id: 4, left: "72%", top: "68%", size: 3, duration: "5.8s", delay: "2.0s" },
+  { id: 1, left: "18%", top: "46%", size: 4, duration: "5.2s", delay: "0s" },
+  { id: 2, left: "68%", top: "42%", size: 3, duration: "6.4s", delay: "1.1s" },
+  { id: 3, left: "41%", top: "60%", size: 5, duration: "7.1s", delay: "0.5s" },
+  { id: 4, left: "76%", top: "68%", size: 3, duration: "5.8s", delay: "2.0s" },
   { id: 5, left: "21%", top: "74%", size: 4, duration: "6.7s", delay: "1.4s" },
-  { id: 6, left: "56%", top: "36%", size: 3, duration: "4.9s", delay: "0.8s" },
-  { id: 7, left: "82%", top: "55%", size: 4, duration: "6.2s", delay: "1.7s" },
+  { id: 6, left: "56%", top: "34%", size: 3, duration: "4.9s", delay: "0.8s" },
+  { id: 7, left: "84%", top: "54%", size: 4, duration: "6.2s", delay: "1.7s" },
+  { id: 8, left: "34%", top: "38%", size: 2.5, duration: "5.6s", delay: "2.3s" },
+  { id: 9, left: "61%", top: "76%", size: 3.5, duration: "6.9s", delay: "0.3s" },
+  { id: 10, left: "14%", top: "62%", size: 3, duration: "5.4s", delay: "1.9s" },
 ];
 
 function playPullClick(isTurningOn, soundEnabled) {
@@ -38,7 +41,8 @@ function playPullClick(isTurningOn, soundEnabled) {
 }
 
 /**
- * Interactive standing lamp with pull-chain cord, multi-color light cone, and ambient particles.
+ * Interactive standing lamp with tap spring animation, color-ripple wave,
+ * pull-chain cord toggle, conical shimmer beam, and drifting fireflies.
  */
 export default function AnimatedLamp({
   isLit,
@@ -48,6 +52,7 @@ export default function AnimatedLamp({
   theme = LAMP_THEMES[0],
 }) {
   const [pullCount, setPullCount] = useState(0);
+  const [tapCount, setTapCount] = useState(0);
 
   const handlePull = (e) => {
     e?.stopPropagation();
@@ -57,6 +62,7 @@ export default function AnimatedLamp({
   };
 
   const handleLampClick = () => {
+    setTapCount((c) => c + 1);
     playPullClick(true, soundEnabled);
     onChangeColor?.();
   };
@@ -66,10 +72,23 @@ export default function AnimatedLamp({
       {/* Radial Room Spill behind lamp */}
       <div
         className={`pointer-events-none absolute top-14 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full blur-3xl transition-all duration-700 ${
-          isLit ? "opacity-100 scale-100" : "opacity-0 scale-75"
+          isLit ? "opacity-100 scale-105" : "opacity-0 scale-75"
         }`}
         style={{ backgroundColor: isLit ? theme.spillRgba : "transparent" }}
       />
+
+      {/* Expanding Color-Ripple Pulse on Lamp Click */}
+      {tapCount > 0 && isLit && (
+        <span
+          key={tapCount}
+          aria-hidden="true"
+          className="animate-lamp-ripple pointer-events-none absolute top-[115px] left-1/2 z-0 h-36 w-36 rounded-full border-2 sm:top-[130px]"
+          style={{
+            borderColor: theme.accentHex,
+            boxShadow: `0 0 24px ${theme.glowHex}`,
+          }}
+        />
+      )}
 
       {/* Ambient Floating Fireflies inside light cone */}
       <div
@@ -87,7 +106,7 @@ export default function AnimatedLamp({
               width: `${f.size}px`,
               height: `${f.size}px`,
               backgroundColor: theme.particleHex,
-              boxShadow: `0 0 8px ${theme.glowHex}`,
+              boxShadow: `0 0 10px ${theme.glowHex}`,
               "--duration": f.duration,
               "--delay": f.delay,
             }}
@@ -101,7 +120,9 @@ export default function AnimatedLamp({
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute top-[62px] left-1/2 z-0 h-[230px] w-[310px] -translate-x-1/2 transition-all duration-500 sm:h-[305px] sm:w-[410px] ${
-            isLit ? "opacity-100 scale-y-100" : "opacity-0 scale-y-90"
+            isLit
+              ? "animate-beam-breathe opacity-100 scale-y-100"
+              : "opacity-0 scale-y-90"
           }`}
           style={{
             clipPath: "polygon(36% 0%, 64% 0%, 100% 100%, 0% 100%)",
@@ -113,51 +134,57 @@ export default function AnimatedLamp({
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute -bottom-3 left-1/2 z-0 h-10 w-[260px] -translate-x-1/2 rounded-full blur-md transition-all duration-500 sm:w-[340px] ${
-            isLit ? "opacity-100" : "opacity-40"
+            isLit ? "opacity-100 scale-100" : "opacity-35 scale-90"
           }`}
           style={{
             backgroundColor: isLit ? theme.floorRgba : "rgba(15, 23, 42, 0.6)",
           }}
         />
 
-        {/* Finial Top Knob */}
+        {/* Animated Lamp Head Group (Finial + Dome Shade) */}
         <div
-          onClick={handleLampClick}
-          className="relative z-20 h-2.5 w-3.5 cursor-pointer rounded-t-full transition-all duration-500"
-          style={{
-            backgroundColor: isLit ? theme.accentHex : theme.dimHex,
-            boxShadow: isLit ? `0 0 12px ${theme.glowHex}` : "none",
-          }}
-        />
-
-        {/* Curved Dome Shade (Click to change lamp color) */}
-        <button
-          type="button"
-          onClick={handleLampClick}
-          aria-label={`Change lamp color (current: ${theme.label})`}
-          title="Click lamp to change color"
-          className="relative z-20 h-[66px] w-[142px] cursor-pointer overflow-hidden rounded-t-[74px] rounded-b-xl border border-white/15 bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 shadow-2xl transition-transform hover:scale-[1.02] active:scale-[0.98] focus:outline-none sm:h-[74px] sm:w-[156px]"
+          key={`head-${tapCount}`}
+          className={tapCount > 0 ? "animate-lamp-tap flex flex-col items-center" : "flex flex-col items-center"}
         >
-          {/* Specular Dome Sheen */}
-          <div className="absolute top-2.5 left-5 h-3 w-16 -rotate-12 rounded-full bg-white/15 blur-[2px]" />
-
-          {/* Glowing Inner Diffuser Rim */}
+          {/* Finial Top Knob */}
           <div
-            className={`absolute inset-x-2 bottom-0 h-3 rounded-t-full blur-[2px] transition-all duration-500 ${
-              isLit ? "opacity-95" : "opacity-20"
-            }`}
+            onClick={handleLampClick}
+            className="relative z-20 h-2.5 w-3.5 cursor-pointer rounded-t-full transition-all duration-500"
             style={{
-              backgroundColor: isLit ? theme.particleHex : "#475569",
+              backgroundColor: isLit ? theme.accentHex : theme.dimHex,
+              boxShadow: isLit ? `0 0 12px ${theme.glowHex}` : "none",
             }}
           />
-        </button>
+
+          {/* Curved Dome Shade (Click to change lamp color) */}
+          <button
+            type="button"
+            onClick={handleLampClick}
+            aria-label={`Change lamp color (current: ${theme.label})`}
+            title="Click lamp to change color"
+            className="relative z-20 h-[66px] w-[142px] cursor-pointer overflow-hidden rounded-t-[74px] rounded-b-xl border border-white/15 bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 shadow-2xl transition-transform hover:scale-[1.03] active:scale-[0.97] focus:outline-none sm:h-[74px] sm:w-[156px]"
+          >
+            {/* Specular Dome Sheen */}
+            <div className="absolute top-2.5 left-5 h-3 w-16 -rotate-12 rounded-full bg-white/15 blur-[2px]" />
+
+            {/* Glowing Inner Diffuser Rim */}
+            <div
+              className={`absolute inset-x-2 bottom-0 h-3 rounded-t-full blur-[2px] transition-all duration-500 ${
+                isLit ? "opacity-95" : "opacity-20"
+              }`}
+              style={{
+                backgroundColor: isLit ? theme.particleHex : "#475569",
+              }}
+            />
+          </button>
+        </div>
 
         {/* Glowing Bulb Underneath Shade */}
         <div
           className="relative z-10 -mt-1.5 h-3 w-10 rounded-b-full transition-all duration-500"
           style={{
             backgroundColor: isLit ? theme.particleHex : "#334155",
-            boxShadow: isLit ? `0 6px 24px ${theme.glowHex}` : "none",
+            boxShadow: isLit ? `0 6px 26px ${theme.glowHex}` : "none",
           }}
         />
 
@@ -185,7 +212,7 @@ export default function AnimatedLamp({
           />
         </button>
 
-        {/* Brass Collar + Slender Lamp Stand Pole (Click to change lamp color) */}
+        {/* Brass Collar + Slender Lamp Stand Pole */}
         <div
           onClick={handleLampClick}
           className="relative z-10 flex cursor-pointer flex-col items-center"
@@ -209,8 +236,8 @@ export default function AnimatedLamp({
         />
       </div>
 
-      {/* Subtle Interactive Hint */}
-      <p className="relative z-20 mt-4 rounded-full border border-white/10 bg-white/5 px-3.5 py-1 text-[11px] font-medium text-slate-300/85 backdrop-blur">
+      {/* Subtle Transparent Interactive Hint */}
+      <p className="relative z-20 mt-4 rounded-full border border-white/10 bg-transparent px-3.5 py-1 text-[11px] font-medium text-slate-300/80 backdrop-blur-xs transition-colors">
         {isLit
           ? `Click lamp for next color (${theme.label}) · Pull cord to dim`
           : "Click lamp or pull cord to turn ON"}
