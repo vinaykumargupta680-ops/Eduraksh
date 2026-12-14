@@ -76,7 +76,7 @@ export default function AdminNotificationsSection({
               Institutional Notifications &amp; Announcements
             </h2>
             <p className="mt-0.5 text-xs font-medium text-slate-600">
-              Broadcast official circular guidelines, pending APAAR reminders, or submission deadlines to colleges.
+              Broadcast circular guidelines, pending APAAR reminders, or submission deadlines to colleges (Demo / Simulated).
             </p>
           </div>
         </div>

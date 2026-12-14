@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FileCheck2, Check, AlertTriangle, Eye, Lock } from "lucide-react";
+import { FileCheck2, Check, AlertTriangle, Eye, Lock, X } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
 import EmeraldModal from "../common/EmeraldModal";
@@ -11,6 +11,7 @@ const docBadge = {
   Verified: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
   "Pending Review": "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
   "Correction Needed": "bg-red-50 text-red-700 ring-1 ring-red-200",
+  Rejected: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
 };
 
 /**
@@ -40,8 +41,10 @@ export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
         doc.id,
         status,
         status === "Verified"
-          ? "Verified & locked by College Admission Cell."
-          : "Document unclear or incomplete; please upload a clear scan.",
+          ? "Verified & locked by College Admission Cell (Demo / Simulated)."
+          : status === "Rejected"
+            ? "Document rejected during campus verification; please upload a valid record."
+            : "Document unclear or incomplete; please upload a clear scan.",
         user
       );
       toast.success(`${doc.title} marked ${status}`);
@@ -133,6 +136,17 @@ export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
                 Correction
               </button>
             )}
+            {row.status !== "Rejected" && (
+              <button
+                type="button"
+                disabled={busyKey === key}
+                onClick={() => handleReview(row, "Rejected")}
+                className="inline-flex items-center gap-1 rounded-full border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+              >
+                <X className="h-3 w-3" />
+                Reject
+              </button>
+            )}
           </div>
         );
       },
@@ -165,6 +179,7 @@ export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
           <option value="Pending Review">Pending Review</option>
           <option value="Verified">Verified</option>
           <option value="Correction Needed">Correction Needed</option>
+          <option value="Rejected">Rejected</option>
         </select>
       </div>
 

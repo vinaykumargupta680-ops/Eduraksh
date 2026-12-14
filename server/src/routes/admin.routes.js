@@ -64,6 +64,8 @@ router.get(
         const inst = instMap.get(s.instituteId);
         return {
           ...s,
+          sourceType: buildSourceType(s),
+          apaarId: s.apaarId ? maskApaarId(s.apaarId) : "",
           instituteName: inst?.name || "Unknown Institute",
           instituteCode: inst?.code || "—",
           potentialDuplicate:
@@ -129,7 +131,7 @@ router.get(
         instituteId: s.instituteId,
         instituteName: s.instituteName,
         status: s.apaarVerification?.status || "Not Submitted",
-        sourceType: buildSourceType(s),
+        sourceType: s.sourceType || "Format Validation",
         submittedAt:
           s.apaarVerification?.submittedAt || "2026-12-01T10:00:00.000Z",
         reviewedAt: s.apaarVerification?.reviewedAt || null,
@@ -563,7 +565,9 @@ router.patch(
       const status = String(req.body?.status || "").trim();
       const note = String(req.body?.note || "").trim();
       if (
-        !["Verified", "Correction Needed", "Pending Review"].includes(status)
+        !["Verified", "Correction Needed", "Pending Review", "Rejected"].includes(
+          status
+        )
       ) {
         throw new HttpError(400, "Invalid document review status");
       }
@@ -572,7 +576,9 @@ router.patch(
         note ||
         (status === "Verified"
           ? "Verified by authorized reviewer"
-          : "Document unreadable or incomplete; please re-upload.");
+          : status === "Rejected"
+            ? "Document rejected during verification review; please upload a valid record."
+            : "Document unreadable or incomplete; please re-upload.");
       const lockedByCollege = status === "Verified";
 
       const updatedDoc = await Document.findOneAndUpdate(

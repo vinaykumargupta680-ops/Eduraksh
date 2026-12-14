@@ -37,6 +37,7 @@ const statusBadge = {
   Verified: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
   "Pending Review": "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
   "Correction Needed": "bg-red-50 text-red-700 ring-1 ring-red-200",
+  Rejected: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
 };
 
 const readFileValidated = (file) =>
@@ -237,7 +238,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
       <div className="animate-bento-in stagger-1 flex items-start gap-2.5 rounded-2xl border border-[#C7D8F4]/80 bg-[#E8F0FC]/70 px-4 py-3 text-xs text-[#0B1D3A] backdrop-blur-md">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#0F254A]" />
         <span>
-          <strong>College Rule:</strong> Official college-verified documents are locked and cannot be deleted or overwritten directly. Pending or correction-needed documents can be replaced or deleted anytime.
+          <strong>College Rule:</strong> College-verified documents (demo workflow) are locked and cannot be deleted or overwritten directly. Pending, correction-needed, or rejected documents can be replaced or deleted anytime.
         </span>
       </div>
 

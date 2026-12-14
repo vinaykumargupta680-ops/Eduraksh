@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import AmbientCanvas from "../components/auth/AmbientCanvas";
-import { demoCredentialsList } from "../api/mockData";
+import { demoCredentialsList } from "../utils/demoCredentials";
 import { useAuth } from "../context/useAuth";
 import { homeByRole } from "../utils/apaar";
 

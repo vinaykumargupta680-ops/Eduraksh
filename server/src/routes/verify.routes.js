@@ -193,18 +193,20 @@ router.get("/:token", async (req, res, next) => {
 
     res.json({
       valid: true,
+      verificationMode: "DEMO_SIMULATED",
       name: student.name,
       apaarId: maskApaarId(student.apaarId),
       course: student.course,
       branch: student.branch,
       admissionYear: Number(student.admissionYear),
-      institute: institute?.name || "Verified Institute",
-      instituteCode: institute?.code || "AICTE-VERIFIED",
+      institute: institute?.name || "Demo Participating Institute",
+      instituteCode: institute?.code || "DEMO-INST",
       verifiedAt,
       semestersCompleted: records.length,
       totalCredits,
       cgpa: avgSgpa,
-      consentNote: "Data shared with student's consent",
+      consentNote:
+        "Data shared with student's consent · Demo / Simulated Verification",
     });
   } catch (err) {
     next(err);

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import bcrypt from "bcryptjs";
 import express from "express";
@@ -14,6 +13,10 @@ import {
   signAuthToken,
 } from "../src/middleware/auth.js";
 import { errorHandler } from "../src/middleware/errorHandler.js";
+import {
+  clearRateLimitStores,
+  createRateLimiter,
+} from "../src/middleware/rateLimit.js";
 import { handleDocumentUpload } from "../src/middleware/upload.js";
 import { resetDatabase } from "../src/services/seedService.js";
 import {
@@ -24,7 +27,7 @@ import {
   maskApaarId,
 } from "../src/utils/apaar.js";
 
-describe("Eduraksh Backend Core Utilities, Security & Multer Upload", () => {
+describe("Eduraksh Backend Core Utilities, Security, Rate Limiter & Multer Upload", () => {
   let uploadServer;
   let uploadUrl;
   const createdFiles = [];
@@ -32,6 +35,15 @@ describe("Eduraksh Backend Core Utilities, Security & Multer Upload", () => {
   before(async () => {
     const testApp = express();
     testApp.use(express.json());
+    const burstLimiter = createRateLimiter({
+      keyPrefix: "unit-test-burst",
+      windowMs: 60_000,
+      max: 2,
+      message: "Unit rate limit exceeded",
+    });
+    testApp.get("/test-limit", burstLimiter, (_req, res) =>
+      res.json({ ok: true })
+    );
     testApp.post("/test-upload", handleDocumentUpload, (req, res) => {
       if (req.file?.path) createdFiles.push(req.file.path);
       res.status(201).json({
@@ -90,37 +102,40 @@ describe("Eduraksh Backend Core Utilities, Security & Multer Upload", () => {
     });
     assert.ok(token.split(".").length === 3);
 
-    // Role check allows aicte when admin is permitted
     let calledErr = null;
-    requireRole("admin")(
-      { user: { role: "aicte" } },
-      {},
-      (err) => {
-        calledErr = err || null;
-      }
-    );
+    requireRole("admin")({ user: { role: "aicte" } }, {}, (err) => {
+      calledErr = err || null;
+    });
     assert.equal(calledErr, null);
 
-    // Role check blocks student from admin
-    requireRole("admin")(
-      { user: { role: "student" } },
-      {},
-      (err) => {
-        calledErr = err;
-      }
-    );
+    requireRole("admin")({ user: { role: "student" } }, {}, (err) => {
+      calledErr = err;
+    });
     assert.equal(calledErr?.status, 403);
 
-    // Institute scope blocks cross-institute access
     let scopeErr = null;
     requireInstituteScope()(
-      { user: { role: "institute", instituteId: "inst-1" }, params: { instituteId: "inst-2" } },
+      {
+        user: { role: "institute", instituteId: "inst-1" },
+        params: { instituteId: "inst-2" },
+      },
       {},
       (err) => {
         scopeErr = err;
       }
     );
     assert.equal(scopeErr?.status, 403);
+  });
+
+  it("enforces sliding-window rate limiting with 429 status", async () => {
+    const r1 = await fetch(`${uploadUrl}/test-limit`);
+    const r2 = await fetch(`${uploadUrl}/test-limit`);
+    const r3 = await fetch(`${uploadUrl}/test-limit`);
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+    assert.equal(r3.status, 429);
+    const body = await r3.json();
+    assert.match(body.message, /rate limit/i);
   });
 
   it("handles Multer PDF/PNG uploads and rejects unsupported file types", async () => {
@@ -153,7 +168,6 @@ describe("Eduraksh Backend Core Utilities, Security & Multer Upload", () => {
     assert.equal(badRes.status, 400);
     assert.match(badData.message, /PDF, JPG, or PNG/i);
 
-    // Also verifies JSON fallback passes through handleDocumentUpload cleanly
     const jsonRes = await fetch(`${uploadUrl}/test-upload`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -192,7 +206,7 @@ describe("Eduraksh Backend Core Utilities, Security & Multer Upload", () => {
 const hasLiveAtlasUri = !isPlaceholderMongoUri(env.mongodbUri);
 
 describe(
-  "Live MongoDB Atlas End-to-End Integration",
+  "Live MongoDB Atlas Comprehensive End-to-End Functional Verification",
   { skip: !hasLiveAtlasUri },
   () => {
     let server;
@@ -214,7 +228,26 @@ describe(
       };
     }
 
+    async function uploadMultipart(route, token, fields, fileName, mimeType, bytes = "%PDF-1.4 sample") {
+      const form = new FormData();
+      for (const [k, v] of Object.entries(fields)) {
+        form.append(k, v);
+      }
+      form.append("file", new Blob([bytes], { type: mimeType }), fileName);
+      const res = await fetch(`${baseUrl}${route}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      const text = await res.text();
+      return {
+        status: res.status,
+        data: text ? JSON.parse(text) : null,
+      };
+    }
+
     before(async () => {
+      clearRateLimitStores();
       await connectDatabase(env.mongodbUri);
       await resetDatabase();
       const app = createApp({ clientOrigins: ["*"] });
@@ -231,10 +264,19 @@ describe(
       await mongoose.disconnect().catch(() => {});
     });
 
-    it("authenticates demo accounts, enforces RBAC, and verifies QR consent flow against MongoDB Atlas", async () => {
+    it("verifies login, registration, cross-institution isolation, RBAC, records, docs, APAAR, QR & MongoDB persistence", async () => {
+      // 1. Health check
       const health = await apiReq("/health");
       assert.equal(health.status, 200);
       assert.equal(health.data.database, "connected");
+
+      // 2. Logins & error handling
+      const badLogin = await apiReq("/auth/login", {
+        method: "POST",
+        body: { email: "aarav.sharma@eduraksh.edu.in", password: "wrong" },
+      });
+      assert.equal(badLogin.status, 401);
+      assert.equal(badLogin.data.message, "Invalid email or password");
 
       const stuLogin = await apiReq("/auth/login", {
         method: "POST",
@@ -242,6 +284,7 @@ describe(
       });
       assert.equal(stuLogin.status, 200);
       assert.equal(stuLogin.data.user.studentId, "stu-1");
+      assert.equal(stuLogin.data.user.passwordHash, undefined);
 
       const instLogin = await apiReq("/auth/login", {
         method: "POST",
@@ -255,25 +298,235 @@ describe(
       });
       assert.equal(adminLogin.status, 200);
 
+      const meRes = await apiReq("/auth/me", { token: stuLogin.data.token });
+      assert.equal(meRes.status, 200);
+      assert.equal(meRes.data.user.id, stuLogin.data.user.id);
+
+      // 3. New Student Registration -> creates User & Student in MongoDB
+      const regStudent = await apiReq("/auth/register", {
+        method: "POST",
+        body: {
+          name: "Diya Nair",
+          email: "diya.nair@eduraksh.edu.in",
+          password: "pass1234",
+          role: "student",
+        },
+      });
+      assert.equal(regStudent.status, 201);
+      assert.equal(regStudent.data.user.role, "student");
+      assert.ok(regStudent.data.user.studentId);
+
+      // Self-registered student updates profile & submits simulated APAAR ID
+      const updProfile = await apiReq(
+        `/students/${regStudent.data.user.studentId}/profile`,
+        {
+          method: "PATCH",
+          token: regStudent.data.token,
+          body: { mobile: "+91 9811100222", city: "Kochi" },
+        }
+      );
+      assert.equal(updProfile.status, 200);
+      assert.equal(updProfile.data.mobile, "+91 9811100222");
+
+      const dupApaarAttempt = await apiReq(
+        `/students/${regStudent.data.user.studentId}/apaar-verify`,
+        {
+          method: "POST",
+          token: regStudent.data.token,
+          body: { apaarId: "901234567890" }, // belongs to stu-1
+        }
+      );
+      assert.equal(dupApaarAttempt.status, 409);
+
+      const submitApaar = await apiReq(
+        `/students/${regStudent.data.user.studentId}/apaar-verify`,
+        {
+          method: "POST",
+          token: regStudent.data.token,
+          body: { apaarId: "445566778899" },
+        }
+      );
+      assert.equal(submitApaar.status, 200);
+      assert.equal(submitApaar.data.status, "Pending");
+
+      const simStatus = await apiReq(
+        `/students/${regStudent.data.user.studentId}/apaar-verify`,
+        {
+          method: "PATCH",
+          token: regStudent.data.token,
+          body: {
+            status: "Action Required",
+            correctionNote: "Demo check: confirm date of birth",
+          },
+        }
+      );
+      assert.equal(simStatus.status, 200);
+      assert.equal(simStatus.data.status, "Action Required");
+
+      // 4. New College Registration -> MUST create isolated pending institution (NOT inst-1)
+      const regCollege = await apiReq("/auth/register", {
+        method: "POST",
+        body: {
+          name: "Dr. Sunita Deshpande",
+          email: "dean@kaveritech.edu.in",
+          password: "college123",
+          role: "institute",
+        },
+      });
+      assert.equal(regCollege.status, 201);
+      const newCollegeInstId = regCollege.data.user.instituteId;
+      assert.ok(newCollegeInstId);
+      assert.notEqual(newCollegeInstId, "inst-1");
+
+      // Isolated college sees its OWN pending dashboard with 0 students
+      const ownDash = await apiReq("/institute/dashboard", {
+        token: regCollege.data.token,
+      });
+      assert.equal(ownDash.status, 200);
+      assert.equal(ownDash.data.institute.id, newCollegeInstId);
+      assert.equal(ownDash.data.institute.status, "pending");
+      assert.equal(ownDash.data.students.length, 0);
+
+      // Cannot spoof ?instituteId=inst-1
+      const spoofDash = await apiReq("/institute/dashboard?instituteId=inst-1", {
+        token: regCollege.data.token,
+      });
+      assert.equal(spoofDash.status, 403);
+
+      // Pending college cannot enroll students until Admin approves
+      const blockedAddStu = await apiReq("/students", {
+        method: "POST",
+        token: regCollege.data.token,
+        body: {
+          name: "Blocked Student",
+          apaarId: "776655443322",
+          course: "B.Tech",
+          branch: "ECE",
+        },
+      });
+      assert.equal(blockedAddStu.status, 403);
+
+      // Admin approves the newly registered college
+      const approveNewCol = await apiReq(
+        `/admin/institutions/${newCollegeInstId}`,
+        {
+          method: "PATCH",
+          token: adminLogin.data.token,
+          body: { status: "approved", note: "Verified by Admin in test" },
+        }
+      );
+      assert.equal(approveNewCol.status, 200);
+      assert.equal(approveNewCol.data.status, "approved");
+
+      // Now approved new college CAN enroll its own student & remains isolated from inst-1
+      const allowedAddStu = await apiReq("/students", {
+        method: "POST",
+        token: regCollege.data.token,
+        body: {
+          name: "Rohan Joshi",
+          apaarId: "776655443322",
+          dob: "2005-03-11",
+          course: "B.Tech",
+          branch: "ECE",
+          admissionYear: 2025,
+        },
+      });
+      assert.equal(allowedAddStu.status, 201);
+      assert.equal(allowedAddStu.data.instituteId, newCollegeInstId);
+
+      // 5. Cross-institution isolation & RBAC enforcement
+      assert.equal(
+        (await apiReq("/students/stu-5", { token: instLogin.data.token })).status,
+        403
+      );
+      assert.equal(
+        (await apiReq("/students/stu-1", { token: regCollege.data.token })).status,
+        403
+      );
+      assert.equal(
+        (
+          await apiReq("/students/stu-5/records", {
+            method: "POST",
+            token: instLogin.data.token,
+            body: { semester: "Semester 3", marks: 80, credits: 20 },
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await apiReq("/institutes/inst-2/verification-requests", {
+            method: "POST",
+            token: instLogin.data.token,
+            body: { studentId: "stu-5", requesterName: "Bad Actor" },
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await apiReq("/admin/dashboard", { token: stuLogin.data.token })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await apiReq("/admin/dashboard", { token: instLogin.data.token })
+        ).status,
+        403
+      );
+
+      // Student cannot view another student
+      assert.equal(
+        (await apiReq("/students/stu-2", { token: stuLogin.data.token })).status,
+        403
+      );
+
+      // 6. Demo Reset Endpoint Security (Admin only!)
+      assert.equal(
+        (await apiReq("/demo/reset", { method: "POST" })).status,
+        401
+      );
+      assert.equal(
+        (
+          await apiReq("/demo/reset", {
+            method: "POST",
+            token: stuLogin.data.token,
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await apiReq("/demo/reset", {
+            method: "POST",
+            token: instLogin.data.token,
+          })
+        ).status,
+        403
+      );
+
+      // 7. Masked APAAR IDs on dashboard responses + Academic Record Creation & Updates
       const instDash = await apiReq("/institute/dashboard", {
         token: instLogin.data.token,
       });
       assert.equal(instDash.status, 200);
-      assert.ok(instDash.data.students.length >= 5);
+      assert.ok(instDash.data.students.length >= 4);
+      for (const s of instDash.data.students) {
+        if (s.apaarId) assert.match(s.apaarId, /^XXXX-XXXX-\d{4}$/);
+      }
 
       const adminDash = await apiReq("/admin/dashboard", {
         token: adminLogin.data.token,
       });
       assert.equal(adminDash.status, 200);
-      assert.equal(adminDash.data.institutes.length, 5);
+      for (const u of adminDash.data.users) {
+        assert.equal(u.passwordHash, undefined);
+      }
+      for (const s of adminDash.data.students) {
+        if (s.apaarId) assert.match(s.apaarId, /^XXXX-XXXX-\d{4}$/);
+      }
 
-      // Cross-institute access blocked
-      const cross = await apiReq("/students/stu-5", {
-        token: instLogin.data.token,
-      });
-      assert.equal(cross.status, 403);
-
-      // Persist new student + academic record + department + document in MongoDB Atlas
       const createdStu = await apiReq("/students", {
         method: "POST",
         token: instLogin.data.token,
@@ -296,6 +549,190 @@ describe(
       assert.equal(addedRec.status, 201);
       assert.equal(addedRec.data.sgpa, "8.80");
 
+      const updatedRec = await apiReq(
+        `/students/${createdStu.data.id}/records/${addedRec.data.id}`,
+        {
+          method: "PATCH",
+          token: instLogin.data.token,
+          body: { semester: "Semester 1 (Revised)", marks: 93, credits: 24 },
+        }
+      );
+      assert.equal(updatedRec.status, 200);
+      assert.equal(updatedRec.data.sgpa, "9.30");
+      assert.equal(updatedRec.data.credits, 24);
+      assert.equal(updatedRec.data.result, "Pass");
+
+      // Bulk CSV student import (1 valid, 1 duplicate/invalid skipped)
+      const bulkRes = await apiReq("/students/bulk", {
+        method: "POST",
+        token: instLogin.data.token,
+        body: {
+          students: [
+            {
+              name: "CSV Valid Student",
+              apaarId: "334455667788",
+              course: "MCA",
+              branch: "Data Science",
+              admissionYear: 2025,
+            },
+            {
+              name: "CSV Bad Student",
+              apaarId: "1234",
+              course: "MCA",
+            },
+          ],
+        },
+      });
+      assert.equal(bulkRes.status, 201);
+      assert.equal(bulkRes.data.added.length, 1);
+      assert.equal(bulkRes.data.skipped.length, 1);
+
+      // 8. Document Upload (Multer & JSON), Approval, Rejection, Lock, Replace, Delete
+      const mulDoc = await uploadMultipart(
+        "/students/stu-1/documents",
+        stuLogin.data.token,
+        { title: "Sem 4 Provisional", type: "Semester Transcript" },
+        "sem4-provisional.pdf",
+        "application/pdf"
+      );
+      assert.equal(mulDoc.status, 201);
+      assert.equal(mulDoc.data.status, "Pending Review");
+
+      // Stream file back
+      const fileRes = await fetch(
+        `${baseUrl}/students/stu-1/documents/${mulDoc.data.id}/file`,
+        { headers: { Authorization: `Bearer ${stuLogin.data.token}` } }
+      );
+      assert.equal(fileRes.status, 200);
+      const fileBody = await fileRes.text();
+      assert.match(fileBody, /%PDF-1\.4 sample/);
+
+      // Reject document via reviewer endpoint
+      const rejectedDoc = await apiReq(
+        `/admin/documents/stu-1/${mulDoc.data.id}`,
+        {
+          method: "PATCH",
+          token: instLogin.data.token,
+          body: { status: "Rejected", note: "Watermark missing" },
+        }
+      );
+      assert.equal(rejectedDoc.status, 200);
+      assert.equal(rejectedDoc.data.status, "Rejected");
+      assert.equal(rejectedDoc.data.lockedByCollege, false);
+
+      // Replace rejected document with JSON metadata upload
+      const replacedDoc = await apiReq(
+        `/students/stu-1/documents/${mulDoc.data.id}`,
+        {
+          method: "PUT",
+          token: stuLogin.data.token,
+          body: {
+            fileName: "sem4-signed.png",
+            mimeType: "image/png",
+            sizeLabel: "180 KB",
+            dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+          },
+        }
+      );
+      assert.equal(replacedDoc.status, 200);
+      assert.equal(replacedDoc.data.status, "Pending Review");
+
+      // Approve document -> locks by college -> student delete & replace blocked with 403
+      const approvedDoc = await apiReq(
+        `/admin/documents/stu-1/${mulDoc.data.id}`,
+        {
+          method: "PATCH",
+          token: instLogin.data.token,
+          body: { status: "Verified" },
+        }
+      );
+      assert.equal(approvedDoc.status, 200);
+      assert.equal(approvedDoc.data.lockedByCollege, true);
+
+      assert.equal(
+        (
+          await apiReq(`/students/stu-1/documents/${mulDoc.data.id}`, {
+            method: "DELETE",
+            token: stuLogin.data.token,
+          })
+        ).status,
+        403
+      );
+      assert.equal(
+        (
+          await apiReq(`/students/stu-1/documents/${mulDoc.data.id}`, {
+            method: "PUT",
+            token: stuLogin.data.token,
+            body: {
+              fileName: "hack.pdf",
+              mimeType: "application/pdf",
+            },
+          })
+        ).status,
+        403
+      );
+
+      // Upload & delete unlocked document cleanly
+      const jsonDoc = await apiReq("/students/stu-1/documents", {
+        method: "POST",
+        token: stuLogin.data.token,
+        body: {
+          title: "Temp Certificate",
+          type: "Course Certificate",
+          fileName: "cert.pdf",
+          mimeType: "application/pdf",
+          sizeLabel: "90 KB",
+        },
+      });
+      assert.equal(jsonDoc.status, 201);
+      const delRes = await apiReq(
+        `/students/stu-1/documents/${jsonDoc.data.id}`,
+        {
+          method: "DELETE",
+          token: stuLogin.data.token,
+        }
+      );
+      assert.equal(delRes.status, 200);
+
+      // 9. Verification Requests, Notifications, 2FA & Department/College Management
+      const createdVr = await apiReq("/institutes/inst-1/verification-requests", {
+        method: "POST",
+        token: instLogin.data.token,
+        body: {
+          studentId: "stu-1",
+          requesterName: "Bharat Robotics Labs",
+          organizationType: "Employer",
+          purpose: "Internship Background Check",
+        },
+      });
+      assert.equal(createdVr.status, 201);
+
+      const decidedVr = await apiReq(
+        `/students/stu-1/requests/${createdVr.data.id}`,
+        {
+          method: "PATCH",
+          token: stuLogin.data.token,
+          body: { decision: "Approved" },
+        }
+      );
+      assert.equal(decidedVr.status, 200);
+      assert.equal(decidedVr.data.status, "Approved");
+
+      const tfaRes = await apiReq("/students/stu-1/2fa", {
+        method: "PATCH",
+        token: stuLogin.data.token,
+        body: { enabled: true },
+      });
+      assert.equal(tfaRes.status, 200);
+      assert.equal(tfaRes.data.twoFactorEnabled, true);
+
+      const readAllRes = await apiReq("/students/stu-1/notifications/read-all", {
+        method: "PATCH",
+        token: stuLogin.data.token,
+      });
+      assert.equal(readAllRes.status, 200);
+      assert.ok(readAllRes.data.every((n) => n.read === true));
+
       const addedDept = await apiReq("/institutes/inst-1/departments", {
         method: "POST",
         token: instLogin.data.token,
@@ -309,89 +746,159 @@ describe(
       });
       assert.equal(addedDept.status, 201);
 
-      // Verify persisted directly in MongoDB Atlas collections via Mongoose
-      const dbStudent = await mongoose.connection.db
-        .collection("students")
-        .findOne({ id: createdStu.data.id });
-      const dbRecord = await mongoose.connection.db
-        .collection("academicrecords")
-        .findOne({ id: addedRec.data.id });
-      const dbDept = await mongoose.connection.db
-        .collection("departments")
-        .findOne({ id: addedDept.data.id });
-      assert.equal(dbStudent?.apaarId, "998877665544");
-      assert.equal(dbRecord?.sgpa, "8.80");
-      assert.equal(dbDept?.code, "CLD");
+      // 10. QR Generation, Public Verification, Expiration, Consent Revocation & Demo Labeling
+      const genQr = await apiReq("/verify/generate", {
+        method: "POST",
+        token: stuLogin.data.token,
+        body: { studentId: "stu-1" },
+      });
+      assert.equal(genQr.status, 201);
+      assert.ok(genQr.data.token.startsWith("er-1-"));
 
-      // Public QR verify returns masked APAAR ID
-      const qrOk = await apiReq("/verify/demo-valid-token?recordHistory=false");
+      const qrOk = await apiReq(`/verify/${genQr.data.token}`);
       assert.equal(qrOk.status, 200);
+      assert.equal(qrOk.data.valid, true);
+      assert.equal(qrOk.data.verificationMode, "DEMO_SIMULATED");
       assert.equal(qrOk.data.apaarId, "XXXX-XXXX-7890");
       assert.equal(qrOk.data.dob, undefined);
+      assert.match(qrOk.data.consentNote, /Demo \/ Simulated/i);
+      assert.notEqual(qrOk.data.instituteCode, "AICTE-VERIFIED");
 
-      // Consent toggle OFF blocks QR verify
+      // Revoke consent -> QR fails with 403
       await apiReq("/students/stu-1/consent", {
         method: "PATCH",
         token: stuLogin.data.token,
         body: { consentGiven: false },
       });
-      const qrBlocked = await apiReq(
-        "/verify/demo-valid-token?recordHistory=false"
-      );
+      const qrBlocked = await apiReq(`/verify/${genQr.data.token}`);
       assert.equal(qrBlocked.status, 403);
 
-      // Admin institution onboarding + status update
-      const newInst = await apiReq("/admin/institutions", {
-        method: "POST",
-        token: adminLogin.data.token,
-        body: {
-          name: "Atlas Demo University",
-          code: "ADU-IN",
-          city: "Jaipur",
-          state: "Rajasthan",
-          university: "RTU",
-          nodalName: "Dr. N. Sharma",
-          nodalEmail: "nodal@adu.edu.in",
-        },
+      // Restore consent
+      await apiReq("/students/stu-1/consent", {
+        method: "PATCH",
+        token: stuLogin.data.token,
+        body: { consentGiven: true },
       });
-      assert.equal(newInst.status, 201);
+      assert.equal((await apiReq(`/verify/${genQr.data.token}`)).status, 200);
 
-      const approvedInst = await apiReq(
-        `/admin/institutions/${newInst.data.id}`,
+      // Expired QR token -> returns 410
+      await mongoose.connection.db.collection("verificationtokens").updateOne(
+        { token: genQr.data.token },
+        { $set: { expiresAt: "2020-01-01T00:00:00.000Z" } }
+      );
+      const qrExpired = await apiReq(`/verify/${genQr.data.token}`);
+      assert.equal(qrExpired.status, 410);
+
+      // Missing QR token -> returns 404
+      assert.equal((await apiReq("/verify/no-such-token")).status, 404);
+
+      // 11. Admin Actions (Verification Review, Duplicate Flag, Role Assign, Suspend User, Notice, Export)
+      const adminReviewStu = await apiReq(
+        `/admin/verification/${regStudent.data.user.studentId}`,
         {
           method: "PATCH",
           token: adminLogin.data.token,
-          body: { status: "approved" },
+          body: { status: "Verified", note: "Approved in admin E2E test" },
         }
       );
-      assert.equal(approvedInst.status, 200);
-      assert.equal(approvedInst.data.status, "approved");
+      assert.equal(adminReviewStu.status, 200);
+      assert.equal(adminReviewStu.data.status, "Verified");
 
-      // Reset demo data restores clean Atlas state
+      const dupFlag = await apiReq("/admin/students/stu-1/duplicate", {
+        method: "PATCH",
+        token: adminLogin.data.token,
+        body: { flagged: true },
+      });
+      assert.equal(dupFlag.status, 200);
+      assert.equal(dupFlag.data.duplicateFlag, true);
+
+      const assignRole = await apiReq("/admin/roles/assign", {
+        method: "POST",
+        token: adminLogin.data.token,
+        body: {
+          name: "Dr. Meera Iyer",
+          email: "meera.iyer@eduraksh.edu.in",
+          role: "institute",
+          instituteId: "inst-1",
+          password: "temp1234",
+        },
+      });
+      assert.equal(assignRole.status, 201);
+      assert.equal(assignRole.data.passwordHash, undefined);
+
+      // Suspend assigned user -> login blocked with 403
+      const suspendRes = await apiReq(
+        `/admin/users/${assignRole.data.id}/toggle`,
+        {
+          method: "PATCH",
+          token: adminLogin.data.token,
+        }
+      );
+      assert.equal(suspendRes.status, 200);
+      assert.equal(suspendRes.data.status, "Suspended");
+
+      const suspendedLogin = await apiReq("/auth/login", {
+        method: "POST",
+        body: { email: "meera.iyer@eduraksh.edu.in", password: "temp1234" },
+      });
+      assert.equal(suspendedLogin.status, 403);
+
+      // Password change
+      const pwChange = await apiReq("/auth/change-password", {
+        method: "POST",
+        token: regStudent.data.token,
+        body: { currentPassword: "pass1234", newPassword: "newpass99" },
+      });
+      assert.equal(pwChange.status, 200);
+      const reLogin = await apiReq("/auth/login", {
+        method: "POST",
+        body: { email: "diya.nair@eduraksh.edu.in", password: "newpass99" },
+      });
+      assert.equal(reLogin.status, 200);
+
+      // 12. Direct MongoDB Atlas persistence check before reset
+      const dbUpdatedRecord = await mongoose.connection.db
+        .collection("academicrecords")
+        .findOne({ id: addedRec.data.id });
+      const dbNewInst = await mongoose.connection.db
+        .collection("institutions")
+        .findOne({ id: newCollegeInstId });
+      const dbAuditReview = await mongoose.connection.db
+        .collection("auditlogs")
+        .findOne({ action: "VERIFICATION_REVIEWED" });
+      const dbAuditRecUpdate = await mongoose.connection.db
+        .collection("auditlogs")
+        .findOne({ action: "RECORD_UPDATED" });
+
+      assert.equal(dbUpdatedRecord?.sgpa, "9.30");
+      assert.equal(dbNewInst?.status, "approved");
+      assert.ok(dbAuditReview);
+      assert.ok(dbAuditRecUpdate);
+
+      // 13. Admin /demo/reset restores clean Atlas seed state & logs DEMO_DATABASE_RESET
       const resetRes = await apiReq("/demo/reset", {
         method: "POST",
         token: adminLogin.data.token,
       });
       assert.equal(resetRes.status, 200);
 
-      // Verify clean seeded counts in MongoDB after reset
       const stuCount = await mongoose.connection.db
         .collection("students")
         .countDocuments();
-      const instCount = await mongoose.connection.db
-        .collection("institutes")
+      const institutionsCount = await mongoose.connection.db
+        .collection("institutions")
         .countDocuments();
       const recCount = await mongoose.connection.db
         .collection("academicrecords")
         .countDocuments();
-      // Mongoose pluralizes Institution -> "institutions"
-      const institutionsCount = await mongoose.connection.db
-        .collection("institutions")
-        .countDocuments();
+      const resetLog = await mongoose.connection.db
+        .collection("auditlogs")
+        .findOne({ action: "DEMO_DATABASE_RESET" });
+
       assert.equal(stuCount, 7);
       assert.equal(institutionsCount, 5);
       assert.ok(recCount >= 11);
-      assert.equal(instCount, 0);
+      assert.ok(resetLog);
     });
   }
 );

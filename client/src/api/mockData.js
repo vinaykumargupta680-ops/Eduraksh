@@ -894,29 +894,7 @@ const findStudentOrThrow = (store, studentId) => {
   return { student, institute };
 };
 
-export const demoCredentialsList = [
-  {
-    role: "institute",
-    label: "College Dashboard",
-    email: "institute@eduraksh.edu.in",
-    password: "demo123",
-    description: "Manage campus students, APAAR verification, records, docs & faculty",
-  },
-  {
-    role: "student",
-    label: "Student Dashboard",
-    email: "aarav.sharma@eduraksh.edu.in",
-    password: "demo123",
-    description: "View APAAR profile, marksheets, consent toggle & QR",
-  },
-  {
-    role: "admin",
-    label: "Admin Dashboard",
-    email: "admin@eduraksh.edu.in",
-    password: "demo123",
-    description: "Manage institutions, students, verification monitoring, audit & roles",
-  },
-];
+export { demoCredentialsList } from "../utils/demoCredentials";
 
 export const mockService = {
   resetDemo() {
@@ -1404,18 +1382,20 @@ export const mockService = {
 
     return {
       valid: true,
+      verificationMode: "DEMO_SIMULATED",
       name: student.name,
       apaarId: student.apaarId,
       course: student.course,
       branch: student.branch,
       admissionYear: student.admissionYear,
-      institute: institute?.name || "Verified Institute",
-      instituteCode: institute?.code || "AICTE-VERIFIED",
+      institute: institute?.name || "Demo Participating Institute",
+      instituteCode: institute?.code || "DEMO-INST",
       verifiedAt,
       semestersCompleted: student.records?.length || 0,
       totalCredits,
       cgpa: avgSgpa,
-      consentNote: "Data shared with student's consent",
+      consentNote:
+        "Data shared with student's consent · Demo / Simulated Verification",
     };
   },
 

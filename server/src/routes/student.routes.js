@@ -286,9 +286,16 @@ router.get("/:id", requireAuth, requireStudentAccess(), async (req, res, next) =
 
     const activeTokenDoc = tokens.find((t) => new Date(t.expiresAt) > new Date());
     const verificationHistory = historyRaw.map(stripMongoMeta);
+    const exposedApaar =
+      req.user.role === "student"
+        ? student.apaarId
+        : student.apaarId
+          ? maskApaarId(student.apaarId)
+          : "";
 
     res.json({
       ...student,
+      apaarId: exposedApaar,
       instituteName: institute?.name || "Unknown Institute",
       instituteStatus: institute?.status || "approved",
       activeToken: activeTokenDoc?.token || null,
@@ -307,7 +314,13 @@ router.post(
   requireStudentAccess(),
   async (req, res, next) => {
     try {
-      const { student } = await findStudentOrThrow(req.params.id);
+      const { student, institute } = await findStudentOrThrow(req.params.id);
+      if (req.user.role === "institute" && institute?.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before adding academic records."
+        );
+      }
       const semester = String(req.body?.semester || "").trim();
       const marksNum = Number(req.body?.marks);
       const creditsNum = Number(req.body?.credits);
@@ -347,6 +360,88 @@ router.post(
       });
 
       res.status(201).json(newRecord);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Update academic semester record
+router.patch(
+  "/:id/records/:recordId",
+  requireAuth,
+  requireRole("institute", "admin"),
+  requireStudentAccess(),
+  async (req, res, next) => {
+    try {
+      const { student, institute } = await findStudentOrThrow(req.params.id);
+      if (req.user.role === "institute" && institute?.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before updating academic records."
+        );
+      }
+
+      const existing = await AcademicRecord.findOne({
+        id: req.params.recordId,
+        studentId: student.id,
+      }).lean();
+
+      if (!existing) {
+        throw new HttpError(404, "Academic record not found");
+      }
+
+      const semester =
+        req.body?.semester !== undefined
+          ? String(req.body.semester || "").trim()
+          : existing.semester;
+      const marksNum =
+        req.body?.marks !== undefined ? Number(req.body.marks) : existing.marks;
+      const creditsNum =
+        req.body?.credits !== undefined
+          ? Number(req.body.credits)
+          : existing.credits;
+
+      if (!semester) {
+        throw new HttpError(400, "Semester is required");
+      }
+      if (Number.isNaN(marksNum) || marksNum < 0 || marksNum > 100) {
+        throw new HttpError(400, "Marks must be between 0 and 100");
+      }
+      if (Number.isNaN(creditsNum) || creditsNum <= 0) {
+        throw new HttpError(400, "Credits must be a positive number");
+      }
+
+      const sgpa = req.body?.sgpa
+        ? Number(req.body.sgpa).toFixed(2)
+        : calculateSgpa(marksNum);
+      const result = deriveResult(marksNum);
+
+      const updatedDoc = await AcademicRecord.findOneAndUpdate(
+        { id: existing.id, studentId: student.id },
+        {
+          $set: {
+            semester,
+            marks: marksNum,
+            sgpa,
+            credits: creditsNum,
+            result,
+          },
+        },
+        { new: true }
+      ).lean();
+
+      const updatedRecord = stripMongoMeta(updatedDoc);
+
+      await appendAuditLog({
+        actorName: req.user.name,
+        actorRole: req.user.role === "admin" ? "Admin" : "Institute",
+        action: "RECORD_UPDATED",
+        target: `${student.name} (${maskApaarId(student.apaarId)})`,
+        details: `Updated ${updatedRecord.semester}: ${updatedRecord.marks}% (SGPA ${updatedRecord.sgpa}, ${updatedRecord.credits} credits)`,
+      });
+
+      res.json(updatedRecord);
     } catch (err) {
       next(err);
     }
@@ -753,7 +848,7 @@ router.put(
         throw new HttpError(404, "Document not found");
       }
 
-      if (existing.lockedByCollege) {
+      if (existing.lockedByCollege || existing.status === "Verified") {
         safeRemoveDiskFile(req.file?.path);
         throw new HttpError(
           403,

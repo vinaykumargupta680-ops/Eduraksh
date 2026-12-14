@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FileText, Check, AlertTriangle, GraduationCap } from "lucide-react";
+import { FileText, Check, AlertTriangle, GraduationCap, X } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
 import SectionBar from "../common/SectionBar";
@@ -11,6 +11,7 @@ const docStatusBadge = {
   Verified: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
   "Pending Review": "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
   "Correction Needed": "bg-red-50 text-red-700 ring-1 ring-red-200",
+  Rejected: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
 };
 
 /**
@@ -66,7 +67,9 @@ export default function AdminAcademicsSection({
         status,
         status === "Correction Needed"
           ? "Scan is incomplete or unreadable; please upload a clearer PDF/JPG/PNG."
-          : "Document verified by authorized reviewer.",
+          : status === "Rejected"
+            ? "Document rejected during compliance review; please submit a valid document."
+            : "Document verified by authorized reviewer (Demo / Simulated).",
         user
       );
       toast.success(`${doc.title} marked ${status}`);
@@ -206,6 +209,17 @@ export default function AdminAcademicsSection({
               >
                 <AlertTriangle className="h-3 w-3" />
                 Correction
+              </button>
+            )}
+            {row.status !== "Rejected" && (
+              <button
+                type="button"
+                disabled={busyDocKey === key}
+                onClick={() => handleReviewDoc(row, "Rejected")}
+                className="inline-flex items-center gap-1 rounded-full border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+              >
+                <X className="h-3 w-3" />
+                Reject
               </button>
             )}
           </div>

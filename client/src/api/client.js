@@ -1,7 +1,14 @@
 import api from "./axios";
-import { mockService } from "./mockData";
 
 const USE_REAL_API = import.meta.env.VITE_USE_API === "true";
+
+async function getMockService() {
+  if (USE_REAL_API) {
+    throw new Error("Mock data fallback is disabled when VITE_USE_API=true.");
+  }
+  const { mockService } = await import("./mockData");
+  return mockService;
+}
 
 export const apaarApi = {
   async login(email, password) {
@@ -9,7 +16,7 @@ export const apaarApi = {
       const res = await api.post("/auth/login", { email, password });
       return res.data;
     }
-    return mockService.login(email, password);
+    return (await getMockService()).login(email, password);
   },
 
   async register(payload) {
@@ -17,7 +24,7 @@ export const apaarApi = {
       const res = await api.post("/auth/register", payload);
       return res.data;
     }
-    return mockService.register(payload);
+    return (await getMockService()).register(payload);
   },
 
   async getInstituteDashboard(instituteId) {
@@ -27,7 +34,7 @@ export const apaarApi = {
       });
       return res.data;
     }
-    return mockService.getInstituteDashboardData(instituteId);
+    return (await getMockService()).getInstituteDashboardData(instituteId);
   },
 
   async addStudent(payload, actor) {
@@ -35,7 +42,7 @@ export const apaarApi = {
       const res = await api.post("/students", payload);
       return res.data;
     }
-    return mockService.addStudent(payload, actor);
+    return (await getMockService()).addStudent(payload, actor);
   },
 
   async bulkAddStudents(rows, actor) {
@@ -43,7 +50,7 @@ export const apaarApi = {
       const res = await api.post("/students/bulk", { students: rows });
       return res.data;
     }
-    return mockService.bulkAddStudents(rows, actor);
+    return (await getMockService()).bulkAddStudents(rows, actor);
   },
 
   async getStudentById(studentId) {
@@ -51,7 +58,7 @@ export const apaarApi = {
       const res = await api.get(`/students/${studentId}`);
       return res.data;
     }
-    return mockService.getStudentById(studentId);
+    return (await getMockService()).getStudentById(studentId);
   },
 
   async addRecord(studentId, payload, actor) {
@@ -59,7 +66,22 @@ export const apaarApi = {
       const res = await api.post(`/students/${studentId}/records`, payload);
       return res.data;
     }
-    return mockService.addRecord(studentId, payload, actor);
+    return (await getMockService()).addRecord(studentId, payload, actor);
+  },
+
+  async updateRecord(studentId, recordId, payload, actor) {
+    if (USE_REAL_API) {
+      const res = await api.patch(
+        `/students/${studentId}/records/${recordId}`,
+        payload
+      );
+      return res.data;
+    }
+    const mock = await getMockService();
+    if (typeof mock.updateRecord === "function") {
+      return mock.updateRecord(studentId, recordId, payload, actor);
+    }
+    throw new Error("Record update requires real API mode");
   },
 
   async generateVerificationQr(studentId, actor) {
@@ -67,26 +89,34 @@ export const apaarApi = {
       const res = await api.post("/verify/generate", { studentId });
       return res.data;
     }
-    return mockService.generateVerificationToken(studentId, actor);
+    return (await getMockService()).generateVerificationToken(studentId, actor);
   },
 
   async verifyToken(token, options) {
     if (USE_REAL_API) {
       const res = await api.get(`/verify/${token}`, {
         params:
-          options?.recordHistory === false ? { recordHistory: "false" } : undefined,
+          options?.recordHistory === false
+            ? { recordHistory: "false" }
+            : undefined,
       });
       return res.data;
     }
-    return mockService.verifyToken(token, options);
+    return (await getMockService()).verifyToken(token, options);
   },
 
   async toggleConsent(studentId, consentGiven, actor) {
     if (USE_REAL_API) {
-      const res = await api.patch(`/students/${studentId}/consent`, { consentGiven });
+      const res = await api.patch(`/students/${studentId}/consent`, {
+        consentGiven,
+      });
       return res.data;
     }
-    return mockService.toggleStudentConsent(studentId, consentGiven, actor);
+    return (await getMockService()).toggleStudentConsent(
+      studentId,
+      consentGiven,
+      actor
+    );
   },
 
   async updateStudentProfile(studentId, patch, actor) {
@@ -94,15 +124,21 @@ export const apaarApi = {
       const res = await api.patch(`/students/${studentId}/profile`, patch);
       return res.data;
     }
-    return mockService.updateStudentProfile(studentId, patch, actor);
+    return (await getMockService()).updateStudentProfile(studentId, patch, actor);
   },
 
   async submitApaarVerification(studentId, apaarId, actor) {
     if (USE_REAL_API) {
-      const res = await api.post(`/students/${studentId}/apaar-verify`, { apaarId });
+      const res = await api.post(`/students/${studentId}/apaar-verify`, {
+        apaarId,
+      });
       return res.data;
     }
-    return mockService.submitApaarVerification(studentId, apaarId, actor);
+    return (await getMockService()).submitApaarVerification(
+      studentId,
+      apaarId,
+      actor
+    );
   },
 
   async simulateApaarStatus(studentId, status, correctionNote, actor) {
@@ -113,7 +149,12 @@ export const apaarApi = {
       });
       return res.data;
     }
-    return mockService.simulateApaarStatus(studentId, status, correctionNote, actor);
+    return (await getMockService()).simulateApaarStatus(
+      studentId,
+      status,
+      correctionNote,
+      actor
+    );
   },
 
   async uploadStudentDocument(studentId, payload, actor) {
@@ -121,15 +162,27 @@ export const apaarApi = {
       const res = await api.post(`/students/${studentId}/documents`, payload);
       return res.data;
     }
-    return mockService.uploadStudentDocument(studentId, payload, actor);
+    return (await getMockService()).uploadStudentDocument(
+      studentId,
+      payload,
+      actor
+    );
   },
 
   async replaceStudentDocument(studentId, docId, payload, actor) {
     if (USE_REAL_API) {
-      const res = await api.put(`/students/${studentId}/documents/${docId}`, payload);
+      const res = await api.put(
+        `/students/${studentId}/documents/${docId}`,
+        payload
+      );
       return res.data;
     }
-    return mockService.replaceStudentDocument(studentId, docId, payload, actor);
+    return (await getMockService()).replaceStudentDocument(
+      studentId,
+      docId,
+      payload,
+      actor
+    );
   },
 
   async deleteStudentDocument(studentId, docId, actor) {
@@ -137,33 +190,50 @@ export const apaarApi = {
       const res = await api.delete(`/students/${studentId}/documents/${docId}`);
       return res.data;
     }
-    return mockService.deleteStudentDocument(studentId, docId, actor);
+    return (await getMockService()).deleteStudentDocument(
+      studentId,
+      docId,
+      actor
+    );
   },
 
   async respondVerificationRequest(studentId, requestId, decision, actor) {
     if (USE_REAL_API) {
-      const res = await api.patch(`/students/${studentId}/requests/${requestId}`, {
-        decision,
-      });
+      const res = await api.patch(
+        `/students/${studentId}/requests/${requestId}`,
+        { decision }
+      );
       return res.data;
     }
-    return mockService.respondVerificationRequest(studentId, requestId, decision, actor);
+    return (await getMockService()).respondVerificationRequest(
+      studentId,
+      requestId,
+      decision,
+      actor
+    );
   },
 
   async markNotificationRead(studentId, notificationId) {
     if (USE_REAL_API) {
-      const res = await api.patch(`/students/${studentId}/notifications/${notificationId}`);
+      const res = await api.patch(
+        `/students/${studentId}/notifications/${notificationId}`
+      );
       return res.data;
     }
-    return mockService.markNotificationRead(studentId, notificationId);
+    return (await getMockService()).markNotificationRead(
+      studentId,
+      notificationId
+    );
   },
 
   async markAllNotificationsRead(studentId) {
     if (USE_REAL_API) {
-      const res = await api.patch(`/students/${studentId}/notifications/read-all`);
+      const res = await api.patch(
+        `/students/${studentId}/notifications/read-all`
+      );
       return res.data;
     }
-    return mockService.markAllNotificationsRead(studentId);
+    return (await getMockService()).markAllNotificationsRead(studentId);
   },
 
   async changePassword(userId, currentPassword, newPassword, actor) {
@@ -174,7 +244,12 @@ export const apaarApi = {
       });
       return res.data;
     }
-    return mockService.changePassword(userId, currentPassword, newPassword, actor);
+    return (await getMockService()).changePassword(
+      userId,
+      currentPassword,
+      newPassword,
+      actor
+    );
   },
 
   async toggleTwoFactor(studentId, enabled, actor) {
@@ -182,7 +257,7 @@ export const apaarApi = {
       const res = await api.patch(`/students/${studentId}/2fa`, { enabled });
       return res.data;
     }
-    return mockService.toggleTwoFactor(studentId, enabled, actor);
+    return (await getMockService()).toggleTwoFactor(studentId, enabled, actor);
   },
 
   async getAdminDashboard() {
@@ -190,15 +265,22 @@ export const apaarApi = {
       const res = await api.get("/admin/dashboard");
       return res.data;
     }
-    return mockService.getAdminDashboardData();
+    return (await getMockService()).getAdminDashboardData();
   },
 
   async addCollegeDepartment(instituteId, payload, actor) {
     if (USE_REAL_API) {
-      const res = await api.post(`/institutes/${instituteId}/departments`, payload);
+      const res = await api.post(
+        `/institutes/${instituteId}/departments`,
+        payload
+      );
       return res.data;
     }
-    return mockService.addCollegeDepartment(instituteId, payload, actor);
+    return (await getMockService()).addCollegeDepartment(
+      instituteId,
+      payload,
+      actor
+    );
   },
 
   async updateCollegeProfile(instituteId, payload, actor) {
@@ -206,7 +288,11 @@ export const apaarApi = {
       const res = await api.patch(`/institutes/${instituteId}/profile`, payload);
       return res.data;
     }
-    return mockService.updateCollegeProfile(instituteId, payload, actor);
+    return (await getMockService()).updateCollegeProfile(
+      instituteId,
+      payload,
+      actor
+    );
   },
 
   async sendCollegeNotice(instituteId, payload, actor) {
@@ -214,15 +300,26 @@ export const apaarApi = {
       const res = await api.post(`/institutes/${instituteId}/notices`, payload);
       return res.data;
     }
-    return mockService.sendCollegeNotice(instituteId, payload, actor);
+    return (await getMockService()).sendCollegeNotice(
+      instituteId,
+      payload,
+      actor
+    );
   },
 
   async createCollegeVerificationRequest(instituteId, payload, actor) {
     if (USE_REAL_API) {
-      const res = await api.post(`/institutes/${instituteId}/verification-requests`, payload);
+      const res = await api.post(
+        `/institutes/${instituteId}/verification-requests`,
+        payload
+      );
       return res.data;
     }
-    return mockService.createCollegeVerificationRequest(instituteId, payload, actor);
+    return (await getMockService()).createCollegeVerificationRequest(
+      instituteId,
+      payload,
+      actor
+    );
   },
 
   async toggleUserStatus(userId, actor) {
@@ -230,7 +327,7 @@ export const apaarApi = {
       const res = await api.patch(`/admin/users/${userId}/toggle`);
       return res.data;
     }
-    return mockService.toggleUserStatus(userId, actor);
+    return (await getMockService()).toggleUserStatus(userId, actor);
   },
 
   async registerInstitution(payload, actor) {
@@ -238,15 +335,23 @@ export const apaarApi = {
       const res = await api.post("/admin/institutions", payload);
       return res.data;
     }
-    return mockService.registerInstitution(payload, actor);
+    return (await getMockService()).registerInstitution(payload, actor);
   },
 
   async updateAdminInstitutionStatus(instituteId, status, note, actor) {
     if (USE_REAL_API) {
-      const res = await api.patch(`/admin/institutions/${instituteId}`, { status, note });
+      const res = await api.patch(`/admin/institutions/${instituteId}`, {
+        status,
+        note,
+      });
       return res.data;
     }
-    return mockService.updateAdminInstitutionStatus(instituteId, status, note, actor);
+    return (await getMockService()).updateAdminInstitutionStatus(
+      instituteId,
+      status,
+      note,
+      actor
+    );
   },
 
   async logAdminStudentAccess(studentId, actor) {
@@ -254,39 +359,70 @@ export const apaarApi = {
       await api.post(`/admin/students/${studentId}/access-log`);
       return;
     }
-    return mockService.logAdminStudentAccess(studentId, actor);
+    return (await getMockService()).logAdminStudentAccess(studentId, actor);
   },
 
   async flagStudentDuplicate(studentId, flagged, actor) {
     if (USE_REAL_API) {
-      const res = await api.patch(`/admin/students/${studentId}/duplicate`, { flagged });
+      const res = await api.patch(`/admin/students/${studentId}/duplicate`, {
+        flagged,
+      });
       return res.data;
     }
-    return mockService.flagStudentDuplicate(studentId, flagged, actor);
+    return (await getMockService()).flagStudentDuplicate(
+      studentId,
+      flagged,
+      actor
+    );
   },
 
   async updateStudentRecordStatus(studentId, nextStatus, note, actor) {
     if (USE_REAL_API) {
-      const res = await api.patch(`/admin/students/${studentId}/status`, { status: nextStatus, note });
+      const res = await api.patch(`/admin/students/${studentId}/status`, {
+        status: nextStatus,
+        note,
+      });
       return res.data;
     }
-    return mockService.updateStudentRecordStatus(studentId, nextStatus, note, actor);
+    return (await getMockService()).updateStudentRecordStatus(
+      studentId,
+      nextStatus,
+      note,
+      actor
+    );
   },
 
   async adminUpdateVerificationStatus(studentId, status, note, actor) {
     if (USE_REAL_API) {
-      const res = await api.patch(`/admin/verification/${studentId}`, { status, note });
+      const res = await api.patch(`/admin/verification/${studentId}`, {
+        status,
+        note,
+      });
       return res.data;
     }
-    return mockService.adminUpdateVerificationStatus(studentId, status, note, actor);
+    return (await getMockService()).adminUpdateVerificationStatus(
+      studentId,
+      status,
+      note,
+      actor
+    );
   },
 
   async adminReviewDocument(studentId, docId, status, note, actor) {
     if (USE_REAL_API) {
-      const res = await api.patch(`/admin/documents/${studentId}/${docId}`, { status, note });
+      const res = await api.patch(`/admin/documents/${studentId}/${docId}`, {
+        status,
+        note,
+      });
       return res.data;
     }
-    return mockService.adminReviewDocument(studentId, docId, status, note, actor);
+    return (await getMockService()).adminReviewDocument(
+      studentId,
+      docId,
+      status,
+      note,
+      actor
+    );
   },
 
   async sendAdminAnnouncement(payload, actor) {
@@ -294,7 +430,7 @@ export const apaarApi = {
       const res = await api.post("/admin/announcements", payload);
       return res.data;
     }
-    return mockService.sendAdminAnnouncement(payload, actor);
+    return (await getMockService()).sendAdminAnnouncement(payload, actor);
   },
 
   async assignAdminRoleUser(payload, actor) {
@@ -302,7 +438,7 @@ export const apaarApi = {
       const res = await api.post("/admin/roles/assign", payload);
       return res.data;
     }
-    return mockService.assignAdminRoleUser(payload, actor);
+    return (await getMockService()).assignAdminRoleUser(payload, actor);
   },
 
   async logAdminExport(format, reportTitle, actor) {
@@ -310,7 +446,7 @@ export const apaarApi = {
       await api.post("/admin/exports/log", { format, reportTitle });
       return;
     }
-    return mockService.logAdminExport(format, reportTitle, actor);
+    return (await getMockService()).logAdminExport(format, reportTitle, actor);
   },
 
   async resetDemo() {
@@ -318,6 +454,6 @@ export const apaarApi = {
       const res = await api.post("/demo/reset");
       return res.data;
     }
-    return mockService.resetDemo();
+    return (await getMockService()).resetDemo();
   },
 };

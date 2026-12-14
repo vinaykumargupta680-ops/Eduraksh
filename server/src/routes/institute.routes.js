@@ -19,7 +19,7 @@ import {
   hydrateStudents,
   stripMongoMeta,
 } from "../services/studentService.js";
-import { createId } from "../utils/apaar.js";
+import { createId, maskApaarId } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
 export const instituteDashboardRouter = Router();
@@ -30,12 +30,26 @@ instituteDashboardRouter.get(
   requireRole("institute", "admin"),
   async (req, res, next) => {
     try {
-      const requestedId =
-        req.query.instituteId || req.user.instituteId || "inst-1";
+      const queryInstituteId = String(req.query.instituteId || "").trim();
+      const isAdmin = req.user.role === "admin" || req.user.role === "aicte";
 
-      const instDoc =
-        (await Institution.findOne({ id: requestedId }).lean()) ||
-        (await Institution.findOne({}).sort({ sortOrder: -1 }).lean());
+      if (
+        !isAdmin &&
+        queryInstituteId &&
+        queryInstituteId !== req.user.instituteId
+      ) {
+        throw new HttpError(403, "Forbidden: outside your institution scope");
+      }
+
+      const requestedId = isAdmin
+        ? queryInstituteId || req.user.instituteId || "inst-1"
+        : req.user.instituteId;
+
+      if (!requestedId) {
+        throw new HttpError(403, "No institution assigned to this account");
+      }
+
+      const instDoc = await Institution.findOne({ id: requestedId }).lean();
 
       if (!instDoc) {
         throw new HttpError(404, "No institution found");
@@ -49,8 +63,13 @@ instituteDashboardRouter.get(
         .lean();
 
       const hydrated = await hydrateStudents(studentDocs, instMap);
-      const students = hydrated.map((s) => ({
+      const studentsWithSource = hydrated.map((s) => ({
         ...s,
+        sourceType: buildSourceType(s),
+      }));
+      const students = studentsWithSource.map((s) => ({
+        ...s,
+        apaarId: s.apaarId ? maskApaarId(s.apaarId) : "",
         instituteName: institute.name,
       }));
 
@@ -96,7 +115,7 @@ instituteDashboardRouter.get(
         course: s.course,
         branch: s.branch,
         status: s.apaarVerification?.status || "Not Submitted",
-        sourceType: buildSourceType(s),
+        sourceType: s.sourceType || "Format Validation",
         submittedAt:
           s.apaarVerification?.submittedAt || "2026-12-01T10:00:00.000Z",
         reviewedAt: s.apaarVerification?.reviewedAt || null,

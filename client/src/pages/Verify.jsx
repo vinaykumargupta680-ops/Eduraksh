@@ -147,7 +147,7 @@ export default function Verify() {
               />
               <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-bold uppercase tracking-widest text-[#93C5FD]">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Demo / Simulated · Authentic Credential
+                Demo / Simulated · Verification Result
               </span>
               <h1 className="mt-2 text-3xl font-extrabold tracking-tight">
                 Verified Student
@@ -232,7 +232,10 @@ export default function Verify() {
 
               <div className="flex items-center justify-center gap-1.5 border-t border-slate-100 pt-4 text-xs font-medium text-slate-500">
                 <Lock className="h-3.5 w-3.5 text-blue-600" />
-                <span>Data shared with student&apos;s consent</span>
+                <span>
+                  {data.consentNote ||
+                    "Data shared with student's consent · Demo / Simulated Verification"}
+                </span>
               </div>
             </div>
           </div>

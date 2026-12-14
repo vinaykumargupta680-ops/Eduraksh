@@ -5,6 +5,7 @@ import {
   requireAuth,
   signAuthToken,
 } from "../middleware/auth.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 import { Notification } from "../models/Notification.js";
 import { Institution } from "../models/Institution.js";
 import { Student } from "../models/Student.js";
@@ -20,7 +21,21 @@ import { HttpError } from "../utils/httpError.js";
 
 const router = Router();
 
-router.post("/login", async (req, res, next) => {
+const loginLimiter = createRateLimiter({
+  keyPrefix: "auth-login",
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: "Too many login attempts. Please wait a few minutes and try again.",
+});
+
+const registerLimiter = createRateLimiter({
+  keyPrefix: "auth-register",
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  message: "Too many registration attempts. Please try again later.",
+});
+
+router.post("/login", loginLimiter, async (req, res, next) => {
   try {
     const normalized = String(req.body?.email || "")
       .trim()
@@ -33,18 +48,12 @@ router.post("/login", async (req, res, next) => {
 
     const user = await User.findOne({ email: normalized }).lean();
     if (!user) {
-      throw new HttpError(
-        401,
-        "Invalid email or password. Try one of the Demo credentials."
-      );
+      throw new HttpError(401, "Invalid email or password");
     }
 
     const validPassword = await bcrypt.compare(password, user.passwordHash);
     if (!validPassword) {
-      throw new HttpError(
-        401,
-        "Invalid email or password. Try one of the Demo credentials."
-      );
+      throw new HttpError(401, "Invalid email or password");
     }
 
     if (user.status === "Suspended") {
@@ -83,7 +92,7 @@ router.post("/login", async (req, res, next) => {
   }
 });
 
-router.post("/register", async (req, res, next) => {
+router.post("/register", registerLimiter, async (req, res, next) => {
   try {
     const name = String(req.body?.name || "").trim();
     const normalized = String(req.body?.email || "")
@@ -114,13 +123,78 @@ router.post("/register", async (req, res, next) => {
 
     const now = new Date().toISOString();
     const userId = createId("usr");
-    let instituteId = allowedRole === "institute" ? "inst-1" : null;
+    let instituteId = null;
     let studentId = null;
 
+    if (allowedRole === "institute") {
+      // Every newly registered college gets its own isolated pending institution record
+      instituteId = createId("inst");
+      const rawCode = String(req.body?.instituteCode || "")
+        .trim()
+        .toUpperCase();
+      const generatedCode =
+        rawCode ||
+        `INST-${instituteId.slice(-6).toUpperCase()}`;
+
+      const codeConflict = await Institution.findOne({ code: generatedCode })
+        .select("id")
+        .lean();
+      const uniqueCode = codeConflict
+        ? `INST-${createId("c").slice(-6).toUpperCase()}`
+        : generatedCode;
+
+      const instName =
+        String(req.body?.instituteName || "").trim() ||
+        `${name} Institute of Technology`;
+
+      await Institution.create({
+        id: instituteId,
+        name: instName,
+        code: uniqueCode,
+        aisheCode: `DEMO-${uniqueCode}`,
+        address: String(req.body?.address || "Campus Address Pending").trim(),
+        city: String(req.body?.city || "Demo City").trim(),
+        state: String(req.body?.state || "Demo State").trim(),
+        university: String(
+          req.body?.university || "Affiliated Technical University"
+        ).trim(),
+        affiliation: "AICTE Demo Registry",
+        nodalOfficer: {
+          name,
+          designation: "College Nodal Officer",
+          email: normalized,
+          phone: String(req.body?.phone || "").trim(),
+        },
+        status: "pending",
+        submittedAt: now,
+        approvedAt: null,
+        note: "Self-registered via Login portal; awaiting Platform Admin approval.",
+        sortOrder: Date.now(),
+      });
+
+      await appendAuditLog({
+        actorName: name,
+        actorRole: "Institute",
+        action: "INSTITUTION_REGISTERED",
+        target: `${instName} (${uniqueCode})`,
+        details: "Submitted new college onboarding request via portal signup",
+      });
+    }
+
     if (allowedRole === "student") {
+      let targetInst = null;
+      if (req.body?.instituteId) {
+        targetInst = await Institution.findOne({
+          id: String(req.body.instituteId).trim(),
+        }).lean();
+        if (!targetInst) {
+          throw new HttpError(404, "Selected institution was not found");
+        }
+      }
       const defaultInst =
+        targetInst ||
         (await Institution.findOne({ id: "inst-1" }).lean()) ||
-        (await Institution.findOne({}).lean());
+        (await Institution.findOne({ status: "approved" }).lean());
 
       instituteId = defaultInst?.id || "inst-1";
       studentId = createId("stu");

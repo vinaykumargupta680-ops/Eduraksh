@@ -311,7 +311,7 @@ export default function AdminRolesSection({
 
           <div>
             <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
-              Official Email
+              Institutional Email
             </label>
             <input
               type="email"
