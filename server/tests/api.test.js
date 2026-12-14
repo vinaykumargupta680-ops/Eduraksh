@@ -302,6 +302,19 @@ describe(
       assert.equal(meRes.status, 200);
       assert.equal(meRes.data.user.id, stuLogin.data.user.id);
 
+      // Student & Institute access to own student dossier (masked for college/admin, raw for owning student)
+      const stuSelfDossier = await apiReq("/students/stu-1", {
+        token: stuLogin.data.token,
+      });
+      assert.equal(stuSelfDossier.status, 200);
+      assert.equal(stuSelfDossier.data.apaarId, "901234567890");
+
+      const instStuDossier = await apiReq("/students/stu-1", {
+        token: instLogin.data.token,
+      });
+      assert.equal(instStuDossier.status, 200);
+      assert.equal(instStuDossier.data.apaarId, "XXXX-XXXX-7890");
+
       // 3. New Student Registration -> creates User & Student in MongoDB
       const regStudent = await apiReq("/auth/register", {
         method: "POST",
@@ -726,12 +739,39 @@ describe(
       assert.equal(tfaRes.status, 200);
       assert.equal(tfaRes.data.twoFactorEnabled, true);
 
+      // Mark single notification read before read-all
+      const firstNotId = stuSelfDossier.data.notifications?.[0]?.id;
+      if (firstNotId) {
+        const readOneRes = await apiReq(
+          `/students/stu-1/notifications/${firstNotId}`,
+          { method: "PATCH", token: stuLogin.data.token }
+        );
+        assert.equal(readOneRes.status, 200);
+      }
+
       const readAllRes = await apiReq("/students/stu-1/notifications/read-all", {
         method: "PATCH",
         token: stuLogin.data.token,
       });
       assert.equal(readAllRes.status, 200);
       assert.ok(readAllRes.data.every((n) => n.read === true));
+
+      const updColProfile = await apiReq("/institutes/inst-1/profile", {
+        method: "PATCH",
+        token: instLogin.data.token,
+        body: { city: "New Delhi", nodalPhone: "+91 11-2659-1001" },
+      });
+      assert.equal(updColProfile.status, 200);
+
+      const sentColNotice = await apiReq("/institutes/inst-1/notices", {
+        method: "POST",
+        token: instLogin.data.token,
+        body: {
+          title: "Semester Review Notice",
+          message: "Upload transcripts before Friday (Demo).",
+        },
+      });
+      assert.equal(sentColNotice.status, 201);
 
       const addedDept = await apiReq("/institutes/inst-1/departments", {
         method: "POST",
@@ -792,7 +832,23 @@ describe(
       // Missing QR token -> returns 404
       assert.equal((await apiReq("/verify/no-such-token")).status, 404);
 
-      // 11. Admin Actions (Verification Review, Duplicate Flag, Role Assign, Suspend User, Notice, Export)
+      // 11. Admin Actions (Institution Onboard, Verification Review, Duplicate Flag, Status, Access Log, Notice, Export, Role Assign, Suspend User)
+      const adminNewInst = await apiReq("/admin/institutions", {
+        method: "POST",
+        token: adminLogin.data.token,
+        body: {
+          name: "Atlas Tech University",
+          code: "ATU-DEMO",
+          city: "Pune",
+          state: "Maharashtra",
+          university: "SPPU",
+          nodalName: "Prof. K. Kulkarni",
+          nodalEmail: "nodal@atu-demo.edu.in",
+          status: "approved",
+        },
+      });
+      assert.equal(adminNewInst.status, 201);
+
       const adminReviewStu = await apiReq(
         `/admin/verification/${regStudent.data.user.studentId}`,
         {
@@ -803,6 +859,39 @@ describe(
       );
       assert.equal(adminReviewStu.status, 200);
       assert.equal(adminReviewStu.data.status, "Verified");
+
+      const accessLogRes = await apiReq("/admin/students/stu-1/access-log", {
+        method: "POST",
+        token: adminLogin.data.token,
+      });
+      assert.equal(accessLogRes.status, 200);
+
+      const recStatusRes = await apiReq("/admin/students/stu-1/status", {
+        method: "PATCH",
+        token: adminLogin.data.token,
+        body: { status: "Restricted", note: "Verification audit hold" },
+      });
+      assert.equal(recStatusRes.status, 200);
+      assert.equal(recStatusRes.data.recordStatus, "Restricted");
+
+      const annRes = await apiReq("/admin/announcements", {
+        method: "POST",
+        token: adminLogin.data.token,
+        body: {
+          title: "Prototype Audit Window",
+          category: "Compliance",
+          targetInstituteId: "all",
+          message: "Annual demo compliance check notice.",
+        },
+      });
+      assert.equal(annRes.status, 201);
+
+      const expLogRes = await apiReq("/admin/exports/log", {
+        method: "POST",
+        token: adminLogin.data.token,
+        body: { format: "CSV", reportTitle: "APAAR Governance Summary" },
+      });
+      assert.equal(expLogRes.status, 200);
 
       const dupFlag = await apiReq("/admin/students/stu-1/duplicate", {
         method: "PATCH",
@@ -899,6 +988,13 @@ describe(
       assert.equal(institutionsCount, 5);
       assert.ok(recCount >= 11);
       assert.ok(resetLog);
+
+      // Remove test upload artifact created during Multer E2E test
+      for (const file of fs.readdirSync(env.uploadDir)) {
+        if (file !== ".gitkeep") {
+          fs.unlinkSync(`${env.uploadDir}/${file}`);
+        }
+      }
     });
   }
 );
