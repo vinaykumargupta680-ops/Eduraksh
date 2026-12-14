@@ -19,6 +19,9 @@ npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
 
+# Backend uploads
+server/uploads/
+
 # Editor & OS files
 .vscode/*
 !.vscode/extensions.json

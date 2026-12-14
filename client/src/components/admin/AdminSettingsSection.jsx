@@ -57,10 +57,14 @@ export default function AdminSettingsSection({ onUpdated }) {
     }
   };
 
-  const handleResetDemo = () => {
-    apaarApi.resetDemo();
-    toast.success("Demo dataset restored to initial fictional seed state");
-    onUpdated?.();
+  const handleResetDemo = async () => {
+    try {
+      await apaarApi.resetDemo();
+      toast.success("Demo dataset restored to initial fictional seed state");
+      onUpdated?.();
+    } catch (err) {
+      toast.error(err.message || "Could not reset demo data");
+    }
   };
 
   return (

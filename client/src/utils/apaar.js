@@ -7,7 +7,9 @@ export const homeByRole = {
 export const isValidApaar = (id) => /^\d{12}$/.test(String(id || "").trim());
 
 export const maskApaarId = (id) => {
-  const clean = String(id || "").replace(/\D/g, "");
+  const raw = String(id || "").trim();
+  if (/^X{4}-X{4}-\d{4}$/i.test(raw)) return raw.toUpperCase();
+  const clean = raw.replace(/\D/g, "");
   if (clean.length !== 12) return "XXXX-XXXX-XXXX";
   return `XXXX-XXXX-${clean.slice(-4)}`;
 };

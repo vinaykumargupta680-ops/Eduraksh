@@ -22,7 +22,9 @@ export const apaarApi = {
 
   async getInstituteDashboard(instituteId) {
     if (USE_REAL_API) {
-      const res = await api.get("/institute/dashboard");
+      const res = await api.get("/institute/dashboard", {
+        params: instituteId ? { instituteId } : undefined,
+      });
       return res.data;
     }
     return mockService.getInstituteDashboardData(instituteId);
@@ -70,7 +72,10 @@ export const apaarApi = {
 
   async verifyToken(token, options) {
     if (USE_REAL_API) {
-      const res = await api.get(`/verify/${token}`);
+      const res = await api.get(`/verify/${token}`, {
+        params:
+          options?.recordHistory === false ? { recordHistory: "false" } : undefined,
+      });
       return res.data;
     }
     return mockService.verifyToken(token, options);
@@ -308,7 +313,11 @@ export const apaarApi = {
     return mockService.logAdminExport(format, reportTitle, actor);
   },
 
-  resetDemo() {
+  async resetDemo() {
+    if (USE_REAL_API) {
+      const res = await api.post("/demo/reset");
+      return res.data;
+    }
     return mockService.resetDemo();
   },
 };

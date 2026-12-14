@@ -49,10 +49,14 @@ export default function CollegeSettingsSection({ institute, onUpdated }) {
     }
   };
 
-  const handleResetDemo = () => {
-    apaarApi.resetDemo();
-    toast.success("Demo dataset reset to initial seed state");
-    onUpdated?.();
+  const handleResetDemo = async () => {
+    try {
+      await apaarApi.resetDemo();
+      toast.success("Demo dataset reset to initial seed state");
+      onUpdated?.();
+    } catch (err) {
+      toast.error(err.message || "Could not reset demo data");
+    }
   };
 
   return (

@@ -33,10 +33,14 @@ export default function V22Shell({
 
   useDynamic3D(shellRef);
 
-  const handleResetDemo = () => {
-    apaarApi.resetDemo();
-    toast.success("Demo data reset to initial state");
-    onResetComplete?.();
+  const handleResetDemo = async () => {
+    try {
+      await apaarApi.resetDemo();
+      toast.success("Demo data reset to initial state");
+      onResetComplete?.();
+    } catch (err) {
+      toast.error(err.message || "Could not reset demo data");
+    }
   };
 
   const initials = (avatarLabel || user?.name || "ER")

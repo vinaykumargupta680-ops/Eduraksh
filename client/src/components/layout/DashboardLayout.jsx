@@ -47,13 +47,17 @@ export default function DashboardLayout({
 
   const navItems = sidebarItems || (user ? navItemsByRole[user.role] || [] : []);
 
-  const handleResetDemo = () => {
-    apaarApi.resetDemo();
-    toast.success("Demo data reset to initial state");
-    if (onResetComplete) {
-      onResetComplete();
-    } else {
-      window.location.reload();
+  const handleResetDemo = async () => {
+    try {
+      await apaarApi.resetDemo();
+      toast.success("Demo data reset to initial state");
+      if (onResetComplete) {
+        onResetComplete();
+      } else {
+        window.location.reload();
+      }
+    } catch (err) {
+      toast.error(err.message || "Could not reset demo data");
     }
   };
 
