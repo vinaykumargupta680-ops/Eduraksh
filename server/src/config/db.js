@@ -6,6 +6,7 @@ export function isPlaceholderMongoUri(uri) {
     !uri ||
     uri.includes("<username>") ||
     uri.includes("<password>") ||
+    uri.includes("<db_password>") ||
     uri.includes("<cluster-url>")
   );
 }
