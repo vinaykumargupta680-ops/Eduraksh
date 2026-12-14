@@ -13,7 +13,7 @@ const documentSchema = new mongoose.Schema(
     uploadedAt: { type: String, required: true },
     status: {
       type: String,
-      enum: ["Pending Review", "Verified", "Correction Needed"],
+      enum: ["Pending Review", "Verified", "Correction Needed", "Rejected"],
       default: "Pending Review",
     },
     note: { type: String, default: "" },

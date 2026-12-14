@@ -273,6 +273,56 @@ describe(
       });
       assert.equal(cross.status, 403);
 
+      // Persist new student + academic record + department + document in MongoDB Atlas
+      const createdStu = await apiReq("/students", {
+        method: "POST",
+        token: instLogin.data.token,
+        body: {
+          name: "Atlas Test Student",
+          apaarId: "998877665544",
+          dob: "2004-06-15",
+          course: "B.Tech",
+          branch: "Computer Science & Engineering",
+          admissionYear: 2025,
+        },
+      });
+      assert.equal(createdStu.status, 201);
+
+      const addedRec = await apiReq(`/students/${createdStu.data.id}/records`, {
+        method: "POST",
+        token: instLogin.data.token,
+        body: { semester: "Semester 1", marks: 88, credits: 22 },
+      });
+      assert.equal(addedRec.status, 201);
+      assert.equal(addedRec.data.sgpa, "8.80");
+
+      const addedDept = await apiReq("/institutes/inst-1/departments", {
+        method: "POST",
+        token: instLogin.data.token,
+        body: {
+          name: "Cloud Engineering",
+          code: "CLD",
+          hod: "Dr. Atlas Tester",
+          facultyCount: 9,
+          programs: "B.Tech",
+        },
+      });
+      assert.equal(addedDept.status, 201);
+
+      // Verify persisted directly in MongoDB Atlas collections via Mongoose
+      const dbStudent = await mongoose.connection.db
+        .collection("students")
+        .findOne({ id: createdStu.data.id });
+      const dbRecord = await mongoose.connection.db
+        .collection("academicrecords")
+        .findOne({ id: addedRec.data.id });
+      const dbDept = await mongoose.connection.db
+        .collection("departments")
+        .findOne({ id: addedDept.data.id });
+      assert.equal(dbStudent?.apaarId, "998877665544");
+      assert.equal(dbRecord?.sgpa, "8.80");
+      assert.equal(dbDept?.code, "CLD");
+
       // Public QR verify returns masked APAAR ID
       const qrOk = await apiReq("/verify/demo-valid-token?recordHistory=false");
       assert.equal(qrOk.status, 200);
@@ -290,12 +340,58 @@ describe(
       );
       assert.equal(qrBlocked.status, 403);
 
+      // Admin institution onboarding + status update
+      const newInst = await apiReq("/admin/institutions", {
+        method: "POST",
+        token: adminLogin.data.token,
+        body: {
+          name: "Atlas Demo University",
+          code: "ADU-IN",
+          city: "Jaipur",
+          state: "Rajasthan",
+          university: "RTU",
+          nodalName: "Dr. N. Sharma",
+          nodalEmail: "nodal@adu.edu.in",
+        },
+      });
+      assert.equal(newInst.status, 201);
+
+      const approvedInst = await apiReq(
+        `/admin/institutions/${newInst.data.id}`,
+        {
+          method: "PATCH",
+          token: adminLogin.data.token,
+          body: { status: "approved" },
+        }
+      );
+      assert.equal(approvedInst.status, 200);
+      assert.equal(approvedInst.data.status, "approved");
+
       // Reset demo data restores clean Atlas state
       const resetRes = await apiReq("/demo/reset", {
         method: "POST",
         token: adminLogin.data.token,
       });
       assert.equal(resetRes.status, 200);
+
+      // Verify clean seeded counts in MongoDB after reset
+      const stuCount = await mongoose.connection.db
+        .collection("students")
+        .countDocuments();
+      const instCount = await mongoose.connection.db
+        .collection("institutes")
+        .countDocuments();
+      const recCount = await mongoose.connection.db
+        .collection("academicrecords")
+        .countDocuments();
+      // Mongoose pluralizes Institution -> "institutions"
+      const institutionsCount = await mongoose.connection.db
+        .collection("institutions")
+        .countDocuments();
+      assert.equal(stuCount, 7);
+      assert.equal(institutionsCount, 5);
+      assert.ok(recCount >= 11);
+      assert.equal(instCount, 0);
     });
   }
 );
