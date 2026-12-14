@@ -12,6 +12,7 @@ import {
   FolderCheck,
 } from "lucide-react";
 import { formatDate, formatDateTime, maskApaarId } from "../../utils/apaar";
+import Lazy3DStage from "../common/Lazy3DStage";
 
 const WEEK_DAYS = [
   { day: "Mon", date: 7 },
@@ -159,6 +160,11 @@ export default function StudentOverview({ student, onNavigate }) {
               className="flex shrink-0 flex-col items-start gap-2 sm:items-end"
               style={{ transform: "translateZ(24px)" }}
             >
+              <Lazy3DStage
+                variant="graduation"
+                accentRole="Student"
+                className="h-28 w-28 sm:h-32 sm:w-32"
+              />
               <div className="animate-float-3d flex items-center -space-x-2">
                 {student.photoUrl ? (
                   <img

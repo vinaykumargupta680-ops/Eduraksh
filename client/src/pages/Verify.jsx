@@ -11,6 +11,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { apaarApi } from "../api/client";
+import Lazy3DStage from "../components/common/Lazy3DStage";
 import { useDynamic3D } from "../utils/useDynamic3D";
 import { formatDateTime, maskApaarId } from "../utils/apaar";
 
@@ -137,11 +138,15 @@ export default function Verify() {
             data-tilt-z="12"
             className="v22-card animate-card-enter overflow-hidden rounded-3xl border-2 border-[#1D4ED8]/70 bg-white shadow-2xl"
           >
-            <div className="v22-hero px-6 py-8 text-center text-white">
-              <div className="animate-float-3d mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/15 ring-4 ring-[#93C5FD]/40">
-                <CheckCircle2 className="h-14 w-14 text-white" strokeWidth={2.2} />
-              </div>
-              <span className="mt-4 inline-block rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-bold uppercase tracking-widest text-[#93C5FD]">
+            <div className="v22-hero px-6 py-6 text-center text-white">
+              <Lazy3DStage
+                variant="credential"
+                accentRole="Student"
+                showHint
+                className="mx-auto h-36 w-56"
+              />
+              <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-bold uppercase tracking-widest text-[#93C5FD]">
+                <CheckCircle2 className="h-3.5 w-3.5" />
                 Demo / Simulated · Authentic Credential
               </span>
               <h1 className="mt-2 text-3xl font-extrabold tracking-tight">

@@ -13,6 +13,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { formatDateTime } from "../../utils/apaar";
+import Lazy3DStage from "../common/Lazy3DStage";
 
 const WEEK_DAYS = [
   { day: "Mon", date: 7 },
@@ -159,6 +160,11 @@ export default function CollegeOverviewSection({
               className="flex shrink-0 flex-col items-start gap-2 sm:items-end"
               style={{ transform: "translateZ(24px)" }}
             >
+              <Lazy3DStage
+                variant="shield"
+                accentRole="College"
+                className="h-28 w-28 sm:h-32 sm:w-32"
+              />
               <div className="animate-float-3d flex items-center -space-x-2">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F254A] bg-[#93C5FD] text-xs font-extrabold text-[#0B1D3A]">
                   {totalStudents}S
