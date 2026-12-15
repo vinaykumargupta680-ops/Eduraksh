@@ -3,12 +3,14 @@ import { Building2, Save, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
+import { normalizeGradingConfig } from "../../utils/apaar";
 
 /**
  * College Profile: inspect accreditation/AISHE details and edit campus & nodal officer metadata.
  */
 export default function CollegeProfileSection({ institute, stats, onUpdated }) {
   const { user } = useAuth();
+  const initialRules = normalizeGradingConfig(institute?.gradingConfig);
   const [form, setForm] = useState({
     name: institute?.name || "",
     address: institute?.address || "",
@@ -16,6 +18,10 @@ export default function CollegeProfileSection({ institute, stats, onUpdated }) {
     state: institute?.state || "",
     university: institute?.university || "",
     defaultProgramCredits: institute?.defaultProgramCredits ?? "",
+    gradingScale: String(initialRules.scale),
+    gradingMethod: initialRules.method,
+    cgpaMethod: initialRules.cgpaMethod,
+    passMarks: String(initialRules.passMarks),
     nodalName: institute?.nodalOfficer?.name || "",
     nodalDesignation: institute?.nodalOfficer?.designation || "",
     nodalEmail: institute?.nodalOfficer?.email || "",
@@ -27,7 +33,19 @@ export default function CollegeProfileSection({ institute, stats, onUpdated }) {
     e.preventDefault();
     setSaving(true);
     try {
-      await apaarApi.updateCollegeProfile(institute.id, form, user);
+      await apaarApi.updateCollegeProfile(
+        institute.id,
+        {
+          ...form,
+          gradingConfig: {
+            scale: Number(form.gradingScale) === 4 ? 4 : 10,
+            method: form.gradingMethod,
+            cgpaMethod: form.cgpaMethod,
+            passMarks: Number(form.passMarks) || 40,
+          },
+        },
+        user
+      );
       toast.success("College & Nodal Officer profile updated");
       onUpdated?.();
     } catch (err) {
@@ -96,7 +114,7 @@ export default function CollegeProfileSection({ institute, stats, onUpdated }) {
         </div>
       </div>
 
-      <div className="animate-bento-in stagger-1 v22-card space-y-5 rounded-3xl p-5 sm:p-6">
+      <div className="animate-bento-in stagger-1 v22-card no-3d-tilt space-y-5 rounded-3xl p-5 sm:p-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="text-xs font-bold text-slate-600">
@@ -114,7 +132,6 @@ export default function CollegeProfileSection({ institute, stats, onUpdated }) {
               Affiliated University
             </label>
             <input
-              required
               value={form.university}
               onChange={(e) => setForm((f) => ({ ...f, university: e.target.value }))}
               className={inputCls}
@@ -133,7 +150,6 @@ export default function CollegeProfileSection({ institute, stats, onUpdated }) {
           <div>
             <label className="text-xs font-bold text-slate-600">City</label>
             <input
-              required
               value={form.city}
               onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
               className={inputCls}
@@ -142,7 +158,6 @@ export default function CollegeProfileSection({ institute, stats, onUpdated }) {
           <div>
             <label className="text-xs font-bold text-slate-600">State</label>
             <input
-              required
               value={form.state}
               onChange={(e) => setForm((f) => ({ ...f, state: e.target.value }))}
               className={inputCls}
@@ -166,7 +181,67 @@ export default function CollegeProfileSection({ institute, stats, onUpdated }) {
           </div>
         </div>
 
-        <div className="v22-subcard rounded-2xl p-4">
+        <div className="v22-subcard no-3d-tilt rounded-2xl p-4">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F254A]">
+            Institutional Grading &amp; CGPA Rules
+          </h3>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <div>
+              <label className="text-xs font-semibold text-slate-600">GPA Scale</label>
+              <select
+                value={form.gradingScale}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, gradingScale: e.target.value }))
+                }
+                className={inputCls}
+              >
+                <option value="10">10-Point Scale</option>
+                <option value="4">4-Point Scale</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600">SGPA Method</label>
+              <select
+                value={form.gradingMethod}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, gradingMethod: e.target.value }))
+                }
+                className={inputCls}
+              >
+                <option value="percentage_direct">Percentage / Scale</option>
+                <option value="grade_points">Letter Grade Points</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600">CGPA Formula</label>
+              <select
+                value={form.cgpaMethod}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, cgpaMethod: e.target.value }))
+                }
+                className={inputCls}
+              >
+                <option value="credit_weighted">Credit-Weighted</option>
+                <option value="simple_average">Simple Average</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600">Pass Marks (%)</label>
+              <input
+                type="number"
+                min={1}
+                max={95}
+                value={form.passMarks}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, passMarks: e.target.value }))
+                }
+                className={inputCls}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="v22-subcard no-3d-tilt rounded-2xl p-4">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F254A]">
             Principal / Campus Nodal Officer Contact
           </h3>

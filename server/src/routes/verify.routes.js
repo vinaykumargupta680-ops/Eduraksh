@@ -13,7 +13,7 @@ import {
   pushStudentActivity,
   stripMongoMeta,
 } from "../services/studentService.js";
-import { createId, maskApaarId } from "../utils/apaar.js";
+import { calculateCgpa, createId, maskApaarId } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
 const router = Router();
@@ -208,10 +208,7 @@ router.get("/:token", async (req, res, next) => {
     );
     const avgSgpa =
       records.length > 0
-        ? (
-            records.reduce((acc, r) => acc + Number(r.sgpa || 0), 0) /
-            records.length
-          ).toFixed(2)
+        ? calculateCgpa(records, institute?.gradingConfig)
         : "N/A";
     const failedSemesters = records.filter((r) => r.result === "Fail").length;
     const amendedRecords = records

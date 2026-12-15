@@ -14,6 +14,13 @@ import {
   buildBulkTemplateXlsxBuffer,
   parseSpreadsheetBuffer,
 } from "../src/utils/bulkImportParser.js";
+import {
+  calculateCgpa,
+  calculateSgpa,
+  deriveGrade,
+  deriveResult,
+  normalizeSemesterKey,
+} from "../src/utils/apaar.js";
 
 describe("Eduraksh Official API Integrations, Excel/CSV Import & Dynamic Analytics", () => {
   it("reports official APAAR and AICTE integrations as unconfigured / simulated by default", async () => {
@@ -140,5 +147,38 @@ describe("Eduraksh Official API Integrations, Excel/CSV Import & Dynamic Analyti
       apaarVerification: { status: "Pending" },
     };
     assert.equal(isStudentQrEligible(eligibleReal, approvedInst).eligible, true);
+  });
+
+  it("computes SGPA, CGPA, grade, and pass/fail result according to institutional grading rules", () => {
+    const fourPointRules = {
+      scale: 4,
+      method: "grade_points",
+      cgpaMethod: "credit_weighted",
+      passMarks: 35,
+    };
+    // 85% -> A+ -> 9/10 * 4 = 3.60 on 4-point scale
+    const gradeAPlus = deriveGrade(85, fourPointRules);
+    assert.equal(gradeAPlus, "A+");
+    assert.equal(calculateSgpa(85, fourPointRules, gradeAPlus), "3.60");
+    assert.equal(deriveResult(38, deriveGrade(38, fourPointRules), fourPointRules), "Pass");
+
+    const weightedCgpa = calculateCgpa(
+      [
+        { sgpa: "4.00", credits: 20 },
+        { sgpa: "3.00", credits: 10 },
+      ],
+      fourPointRules
+    );
+    assert.equal(weightedCgpa, "3.67");
+
+    const simpleAvgCgpa = calculateCgpa(
+      [
+        { sgpa: "4.00", credits: 20 },
+        { sgpa: "3.00", credits: 10 },
+      ],
+      { ...fourPointRules, cgpaMethod: "simple_average" }
+    );
+    assert.equal(simpleAvgCgpa, "3.50");
+    assert.equal(normalizeSemesterKey("  Semester   1 "), "semester 1");
   });
 });

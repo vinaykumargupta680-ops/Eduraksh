@@ -2,7 +2,7 @@ import { GraduationCap, Award, BookOpen, CheckCircle2, FileBadge } from "lucide-
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
 import SectionBar from "../common/SectionBar";
-import { deriveGrade } from "../../utils/apaar";
+import { calculateCgpa, deriveGrade } from "../../utils/apaar";
 
 /**
  * Academic Records view styled in Dashboard V22 mint & forest-emerald bento cards.
@@ -12,9 +12,7 @@ export default function StudentAcademicSection({ student }) {
   const totalCredits = records.reduce((s, r) => s + Number(r.credits || 0), 0);
   const avgSgpa =
     records.length > 0
-      ? (
-          records.reduce((s, r) => s + Number(r.sgpa || 0), 0) / records.length
-        ).toFixed(2)
+      ? student.cgpa || calculateCgpa(records, student.gradingConfig)
       : "—";
 
   const schooling = student.schooling || {};

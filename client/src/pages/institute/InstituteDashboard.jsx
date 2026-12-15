@@ -133,6 +133,28 @@ export default function InstituteDashboard() {
     };
   }, [isAdminViewer, instituteId, refreshKey]);
 
+  useEffect(() => {
+    if (!isAdminViewer && !instituteId) return undefined;
+    let lastSync = Date.now();
+    const syncFresh = () => {
+      if (document.visibilityState === "hidden") return;
+      if (Date.now() - lastSync < 2000) return;
+      lastSync = Date.now();
+      apaarApi
+        .getInstituteDashboard(instituteId === "default" ? undefined : instituteId)
+        .then((res) => {
+          setData(res);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("focus", syncFresh);
+    document.addEventListener("visibilitychange", syncFresh);
+    return () => {
+      window.removeEventListener("focus", syncFresh);
+      document.removeEventListener("visibilitychange", syncFresh);
+    };
+  }, [isAdminViewer, instituteId]);
+
   const navItems = useMemo(() => {
     const s = data?.stats || {};
     return [
@@ -207,6 +229,7 @@ export default function InstituteDashboard() {
         return (
           <CollegeAcademicsSection
             students={data.students}
+            institute={data.institute}
             onUpdated={loadDashboard}
           />
         );

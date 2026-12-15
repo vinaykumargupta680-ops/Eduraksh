@@ -36,6 +36,7 @@ import {
 import {
   ALLOWED_DOC_MIME_TYPES,
   VALID_GRADES,
+  calculateCgpa,
   calculateSgpa,
   createId,
   deriveGrade,
@@ -43,6 +44,8 @@ import {
   formatBytesLabel,
   isValidApaar,
   maskApaarId,
+  normalizeGradingConfig,
+  normalizeSemesterKey,
   parseSubjectsInput,
 } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
@@ -660,6 +663,15 @@ router.post(
   async (req, res, next) => {
     try {
       const { student, institute } = await findStudentOrThrow(req.params.id);
+      if (
+        !student.isDemo &&
+        (!student.instituteId || student.institutionLinkStatus !== "linked")
+      ) {
+        throw new HttpError(
+          403,
+          "Student must be actively linked to this institution before adding academic records."
+        );
+      }
       if (req.user.role === "institute" && institute?.status !== "approved") {
         throw new HttpError(
           403,
@@ -671,32 +683,55 @@ router.post(
       const creditsNum = Number(req.body?.credits);
       const subjects = parseSubjectsInput(req.body?.subjects);
 
-      if (!semester || semester.length > 80) {
-        throw new HttpError(400, "Semester is required (max 80 characters)");
+      if (!semester || semester.length < 2 || semester.length > 80) {
+        throw new HttpError(
+          400,
+          "Semester name must be between 2 and 80 characters"
+        );
       }
-      if (Number.isNaN(marksNum) || marksNum < 0 || marksNum > 100) {
+      if (req.body?.marks === "" || req.body?.marks === undefined || Number.isNaN(marksNum) || marksNum < 0 || marksNum > 100) {
         throw new HttpError(400, "Marks must be between 0 and 100");
       }
-      if (Number.isNaN(creditsNum) || creditsNum <= 0 || creditsNum > 40) {
+      if (req.body?.credits === "" || req.body?.credits === undefined || Number.isNaN(creditsNum) || creditsNum < 1 || creditsNum > 40) {
         throw new HttpError(400, "Credits must be between 1 and 40");
       }
 
-      let sgpa = calculateSgpa(marksNum);
-      if (req.body?.sgpa !== undefined && req.body?.sgpa !== "") {
-        const sgpaNum = Number(req.body.sgpa);
-        if (Number.isNaN(sgpaNum) || sgpaNum < 0 || sgpaNum > 10) {
-          throw new HttpError(400, "SGPA must be between 0 and 10");
-        }
-        sgpa = sgpaNum.toFixed(2);
+      const existingRecords = await AcademicRecord.find({ studentId: student.id })
+        .select("id semester sgpa credits")
+        .lean();
+      const targetSemesterKey = normalizeSemesterKey(semester);
+      if (
+        existingRecords.some(
+          (r) => normalizeSemesterKey(r.semester) === targetSemesterKey
+        )
+      ) {
+        throw new HttpError(
+          409,
+          `A record for "${semester}" already exists for this student. Edit the existing record instead.`
+        );
       }
 
+      const gradingConfig = normalizeGradingConfig(institute?.gradingConfig);
       const rawGrade = req.body?.grade
         ? String(req.body.grade).trim().toUpperCase()
-        : deriveGrade(marksNum);
+        : deriveGrade(marksNum, gradingConfig);
       if (!VALID_GRADES.includes(rawGrade)) {
         throw new HttpError(400, "Grade must be one of O, A+, A, B+, B, C, D, P, F");
       }
 
+      let sgpa = calculateSgpa(marksNum, gradingConfig, rawGrade);
+      if (req.body?.sgpa !== undefined && req.body?.sgpa !== "") {
+        const sgpaNum = Number(req.body.sgpa);
+        if (Number.isNaN(sgpaNum) || sgpaNum < 0 || sgpaNum > gradingConfig.scale) {
+          throw new HttpError(
+            400,
+            `SGPA must be between 0 and ${gradingConfig.scale}`
+          );
+        }
+        sgpa = sgpaNum.toFixed(2);
+      }
+
+      const nowIso = new Date().toISOString();
       const recordDoc = await AcademicRecord.create({
         id: createId("rec"),
         studentId: student.id,
@@ -706,25 +741,43 @@ router.post(
         grade: rawGrade,
         sgpa,
         credits: creditsNum,
-        result: deriveResult(marksNum, rawGrade),
-        addedAt: new Date().toISOString(),
+        result: deriveResult(marksNum, rawGrade, gradingConfig),
+        addedAt: nowIso,
         sortOrder: Date.now(),
       });
 
       const newRecord = stripMongoMeta(recordDoc.toObject());
+      const cgpa = calculateCgpa([...existingRecords, newRecord], gradingConfig);
+
+      await Notification.create({
+        id: createId("not"),
+        studentId: student.id,
+        category: "Academics",
+        title: `New Academic Record: ${newRecord.semester}`,
+        message: `Published by ${req.user.name} (${institute?.name || "College"}): ${newRecord.marks}% (Grade ${newRecord.grade}, SGPA ${newRecord.sgpa}, ${newRecord.credits} credits, ${newRecord.result}). Cumulative CGPA: ${cgpa}.`,
+        timestamp: nowIso,
+        read: false,
+        sortOrder: Date.now(),
+      });
+
+      await pushStudentActivity(student.id, {
+        title: `Academic record published (${newRecord.semester})`,
+        detail: `Grade ${newRecord.grade} · SGPA ${newRecord.sgpa} · ${newRecord.credits} credits (${newRecord.result})`,
+        type: "academics",
+      });
 
       await appendAuditLog({
         actorName: req.user.name,
         actorRole: req.user.role === "admin" ? "Admin" : "Institute",
         action: "RECORD_ADDED",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
-        details: `Added ${newRecord.semester}: ${newRecord.marks}% (Grade ${newRecord.grade}, SGPA ${newRecord.sgpa}, ${newRecord.credits} credits)`,
+        details: `Added ${newRecord.semester}: ${newRecord.marks}% (Grade ${newRecord.grade}, SGPA ${newRecord.sgpa}, ${newRecord.credits} credits, CGPA ${cgpa})`,
         instituteId: student.instituteId,
         studentId: student.id,
         isDemo: Boolean(student.isDemo),
       });
 
-      res.status(201).json(newRecord);
+      res.status(201).json({ ...newRecord, cgpa });
     } catch (err) {
       next(err);
     }
@@ -781,36 +834,58 @@ router.patch(
           ? parseSubjectsInput(req.body.subjects)
           : existing.subjects || [];
 
-      if (!semester || semester.length > 80) {
-        throw new HttpError(400, "Semester is required (max 80 characters)");
+      if (!semester || semester.length < 2 || semester.length > 80) {
+        throw new HttpError(400, "Semester is required (2-80 characters)");
       }
       if (Number.isNaN(marksNum) || marksNum < 0 || marksNum > 100) {
         throw new HttpError(400, "Marks must be between 0 and 100");
       }
-      if (Number.isNaN(creditsNum) || creditsNum <= 0 || creditsNum > 40) {
+      if (Number.isNaN(creditsNum) || creditsNum < 1 || creditsNum > 40) {
         throw new HttpError(400, "Credits must be between 1 and 40");
+      }
+
+      const otherRecords = await AcademicRecord.find({
+        studentId: student.id,
+        id: { $ne: existing.id },
+      })
+        .select("id semester")
+        .lean();
+      const targetSemesterKey = normalizeSemesterKey(semester);
+      if (
+        otherRecords.some(
+          (r) => normalizeSemesterKey(r.semester) === targetSemesterKey
+        )
+      ) {
+        throw new HttpError(
+          409,
+          `Another record for "${semester}" already exists for this student.`
+        );
+      }
+
+      const gradingConfig = normalizeGradingConfig(institute?.gradingConfig);
+      const grade =
+        req.body?.grade !== undefined && String(req.body.grade).trim()
+          ? String(req.body.grade).trim().toUpperCase()
+          : deriveGrade(marksNum, gradingConfig);
+      if (!VALID_GRADES.includes(grade)) {
+        throw new HttpError(400, "Grade must be one of O, A+, A, B+, B, C, D, P, F");
       }
 
       let sgpa;
       if (req.body?.sgpa !== undefined && req.body?.sgpa !== "") {
         const sgpaNum = Number(req.body.sgpa);
-        if (Number.isNaN(sgpaNum) || sgpaNum < 0 || sgpaNum > 10) {
-          throw new HttpError(400, "SGPA must be between 0 and 10");
+        if (Number.isNaN(sgpaNum) || sgpaNum < 0 || sgpaNum > gradingConfig.scale) {
+          throw new HttpError(
+            400,
+            `SGPA must be between 0 and ${gradingConfig.scale}`
+          );
         }
         sgpa = sgpaNum.toFixed(2);
       } else {
-        sgpa = calculateSgpa(marksNum);
+        sgpa = calculateSgpa(marksNum, gradingConfig, grade);
       }
 
-      const grade =
-        req.body?.grade !== undefined && String(req.body.grade).trim()
-          ? String(req.body.grade).trim().toUpperCase()
-          : deriveGrade(marksNum);
-      if (!VALID_GRADES.includes(grade)) {
-        throw new HttpError(400, "Grade must be one of O, A+, A, B+, B, C, D, P, F");
-      }
-
-      const result = deriveResult(marksNum, grade);
+      const result = deriveResult(marksNum, grade, gradingConfig);
       const now = new Date().toISOString();
 
       const updatedDoc = await AcademicRecord.findOneAndUpdate(

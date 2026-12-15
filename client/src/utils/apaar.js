@@ -39,33 +39,133 @@ export const formatDateTime = (value) => {
   });
 };
 
-export const calculateSgpa = (marks) => {
-  const num = Number(marks);
-  if (Number.isNaN(num)) return "0.00";
-  return Math.min(10, Math.max(0, num / 10)).toFixed(2);
+export const DEFAULT_GRADE_SCALE = [
+  { grade: "O", minMarks: 90, points: 10 },
+  { grade: "A+", minMarks: 80, points: 9 },
+  { grade: "A", minMarks: 70, points: 8 },
+  { grade: "B+", minMarks: 60, points: 7 },
+  { grade: "B", minMarks: 50, points: 6 },
+  { grade: "C", minMarks: 45, points: 5 },
+  { grade: "D", minMarks: 40, points: 4 },
+  { grade: "F", minMarks: 0, points: 0 },
+];
+
+export const DEFAULT_GRADING_CONFIG = {
+  scale: 10,
+  method: "percentage_direct",
+  cgpaMethod: "credit_weighted",
+  passMarks: 40,
+  gradeScale: DEFAULT_GRADE_SCALE,
 };
 
 export const VALID_GRADES = ["O", "A+", "A", "B+", "B", "C", "D", "P", "F"];
 
-export const deriveGrade = (marks) => {
+export function normalizeGradingConfig(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const scale = Number(src.scale) === 4 ? 4 : 10;
+  const method =
+    src.method === "grade_points" ? "grade_points" : "percentage_direct";
+  const cgpaMethod =
+    src.cgpaMethod === "simple_average" ? "simple_average" : "credit_weighted";
+  const passRaw = Number(src.passMarks);
+  const passMarks =
+    Number.isFinite(passRaw) && passRaw >= 1 && passRaw <= 95 ? passRaw : 40;
+
+  let gradeScale = DEFAULT_GRADE_SCALE.map((band) => ({
+    ...band,
+    points: scale === 4 ? Number(((band.points / 10) * 4).toFixed(2)) : band.points,
+  }));
+
+  if (Array.isArray(src.gradeScale) && src.gradeScale.length > 0) {
+    const cleaned = src.gradeScale
+      .map((item) => ({
+        grade: String(item?.grade || "").trim().toUpperCase(),
+        minMarks: Number(item?.minMarks),
+        points: Number(item?.points),
+      }))
+      .filter(
+        (item) =>
+          VALID_GRADES.includes(item.grade) &&
+          Number.isFinite(item.minMarks) &&
+          Number.isFinite(item.points)
+      )
+      .sort((a, b) => b.minMarks - a.minMarks);
+    if (cleaned.length > 0) gradeScale = cleaned;
+  }
+
+  return { scale, method, cgpaMethod, passMarks, gradeScale };
+}
+
+export const deriveGrade = (marks, gradingConfig = null) => {
   const num = Number(marks);
   if (Number.isNaN(num)) return "B";
-  if (num >= 90) return "O";
-  if (num >= 80) return "A+";
-  if (num >= 70) return "A";
-  if (num >= 60) return "B+";
-  if (num >= 50) return "B";
-  if (num >= 45) return "C";
-  if (num >= 40) return "D";
+  const cfg = normalizeGradingConfig(gradingConfig);
+  const passingBand = cfg.gradeScale.find(
+    (band) => band.grade !== "F" && num >= band.minMarks && num >= cfg.passMarks
+  );
+  if (passingBand) return passingBand.grade;
+  if (num >= cfg.passMarks) return "P";
   return "F";
 };
 
-export const deriveResult = (marks, grade) => {
+export const calculateSgpa = (marks, gradingConfig = null, explicitGrade = "") => {
+  const num = Number(marks);
+  const cfg = normalizeGradingConfig(gradingConfig);
+  if (Number.isNaN(num)) return "0.00";
+  if (cfg.method === "grade_points") {
+    const targetGrade = explicitGrade
+      ? String(explicitGrade).trim().toUpperCase()
+      : deriveGrade(num, cfg);
+    const band = cfg.gradeScale.find((b) => b.grade === targetGrade);
+    if (band) {
+      return Math.min(cfg.scale, Math.max(0, band.points)).toFixed(2);
+    }
+    if (targetGrade === "P") {
+      return ((4 / 10) * cfg.scale).toFixed(2);
+    }
+  }
+  const scaled = (Math.min(100, Math.max(0, num)) / 100) * cfg.scale;
+  return scaled.toFixed(2);
+};
+
+export const deriveResult = (marks, grade, gradingConfig = null) => {
   if (String(grade || "").trim().toUpperCase() === "F") return "Fail";
   const num = Number(marks);
   if (Number.isNaN(num)) return "Pending";
-  return num >= 40 ? "Pass" : "Fail";
+  const cfg = normalizeGradingConfig(gradingConfig);
+  return num >= cfg.passMarks ? "Pass" : "Fail";
 };
+
+export const calculateCgpa = (records = [], gradingConfig = null) => {
+  if (!Array.isArray(records) || records.length === 0) return "0.00";
+  const cfg = normalizeGradingConfig(gradingConfig);
+  const valid = records.filter((r) => Number.isFinite(Number(r?.sgpa)));
+  if (valid.length === 0) return "0.00";
+  if (cfg.cgpaMethod === "simple_average") {
+    const sum = valid.reduce((acc, r) => acc + Number(r.sgpa || 0), 0);
+    return (sum / valid.length).toFixed(2);
+  }
+  let weightedSum = 0;
+  let totalCredits = 0;
+  for (const r of valid) {
+    const cr = Number(r.credits || 0);
+    if (cr > 0) {
+      weightedSum += Number(r.sgpa || 0) * cr;
+      totalCredits += cr;
+    }
+  }
+  if (totalCredits > 0) {
+    return (weightedSum / totalCredits).toFixed(2);
+  }
+  const sum = valid.reduce((acc, r) => acc + Number(r.sgpa || 0), 0);
+  return (sum / valid.length).toFixed(2);
+};
+
+export const normalizeSemesterKey = (semester) =>
+  String(semester || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
 
 export const parseSubjectsInput = (raw) => {
   if (Array.isArray(raw)) {

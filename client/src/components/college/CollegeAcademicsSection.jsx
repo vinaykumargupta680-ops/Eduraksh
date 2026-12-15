@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { BookOpen, Plus, GraduationCap, FileSpreadsheet, Pencil } from "lucide-react";
+import { BookOpen, Plus, GraduationCap, FileSpreadsheet, Pencil, AlertCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
 import SectionBar from "../common/SectionBar";
@@ -7,25 +7,51 @@ import EmeraldModal from "../common/EmeraldModal";
 import EditRecordModal from "../EditRecordModal";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
-import { deriveGrade, parseSubjectsInput } from "../../utils/apaar";
+import {
+  calculateCgpa,
+  calculateSgpa,
+  deriveGrade,
+  deriveResult,
+  normalizeGradingConfig,
+  normalizeSemesterKey,
+  parseSubjectsInput,
+} from "../../utils/apaar";
 
 /**
  * College Academic Records: manage campus student semester marksheets, calculate SGPA/credits,
  * and add new verified semester records directly from the College console.
  */
-export default function CollegeAcademicsSection({ students = [], onUpdated }) {
+export default function CollegeAcademicsSection({
+  students = [],
+  institute = null,
+  onUpdated,
+}) {
   const { user } = useAuth();
   const [courseFilter, setCourseFilter] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
   const [form, setForm] = useState({
     studentId: students[0]?.id || "",
-    semester: "Semester 4",
+    semester: "Semester 1",
     subjectsText: "",
     marks: "",
-    credits: "24",
+    credits: "22",
   });
+
+  const gradingConfig = useMemo(
+    () => normalizeGradingConfig(institute?.gradingConfig),
+    [institute?.gradingConfig]
+  );
+
+  const activeStudentId = useMemo(
+    () =>
+      students.some((s) => s.id === form.studentId)
+        ? form.studentId
+        : students[0]?.id || "",
+    [students, form.studentId]
+  );
 
   const courses = useMemo(
     () => [...new Set(students.map((s) => s.course).filter(Boolean))],
@@ -48,37 +74,90 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
           course: s.course,
           branch: s.branch,
           enrollmentNo: s.enrollmentNo,
+          existingRecords: s.records || [],
+          gradingConfig: s.gradingConfig || gradingConfig,
         }))
       ),
-    [filtered]
+    [filtered, gradingConfig]
+  );
+
+  const selectedStudent = useMemo(
+    () => students.find((s) => s.id === activeStudentId) || null,
+    [students, activeStudentId]
   );
 
   const handleAddRecord = async (e) => {
     e.preventDefault();
-    const targetId = form.studentId || students[0]?.id;
+    setFormError("");
+    const targetId = activeStudentId;
     if (!targetId) {
-      toast.error("Please select an enrolled student");
+      const msg = "Please select an enrolled student.";
+      setFormError(msg);
+      toast.error(msg);
       return;
     }
+
+    const semester = form.semester.trim();
+    const marksNum = Number(form.marks);
+    const creditsNum = Number(form.credits);
+
+    if (!semester || semester.length < 2 || semester.length > 80) {
+      const msg = "Semester name must be between 2 and 80 characters.";
+      setFormError(msg);
+      toast.error(msg);
+      return;
+    }
+    const existingForStudent = selectedStudent?.records || [];
+    if (
+      existingForStudent.some(
+        (r) => normalizeSemesterKey(r.semester) === normalizeSemesterKey(semester)
+      )
+    ) {
+      const msg = `A record for "${semester}" already exists for ${selectedStudent?.name || "this student"}. Use Edit instead.`;
+      setFormError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (form.marks === "" || Number.isNaN(marksNum) || marksNum < 0 || marksNum > 100) {
+      const msg = "Marks must be between 0 and 100.";
+      setFormError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (form.credits === "" || Number.isNaN(creditsNum) || creditsNum < 1 || creditsNum > 40) {
+      const msg = "Credits must be between 1 and 40.";
+      setFormError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    const derivedGrade = deriveGrade(marksNum, gradingConfig);
+    const derivedSgpa = calculateSgpa(marksNum, gradingConfig, derivedGrade);
+
     setSaving(true);
     try {
       await apaarApi.addRecord(
         targetId,
         {
-          semester: form.semester,
+          semester,
           subjects: parseSubjectsInput(form.subjectsText),
-          marks: Number(form.marks),
-          grade: deriveGrade(Number(form.marks)),
-          credits: Number(form.credits),
+          marks: marksNum,
+          grade: derivedGrade,
+          sgpa: derivedSgpa,
+          credits: creditsNum,
         },
         user
       );
-      toast.success("Semester academic record published");
+      toast.success(`Semester academic record (${semester}) published`);
       setModalOpen(false);
+      setFormError("");
       setForm((f) => ({ ...f, marks: "", subjectsText: "" }));
       onUpdated?.();
     } catch (err) {
-      toast.error(err.message || "Could not publish record");
+      const msg =
+        err.response?.data?.message || err.message || "Could not publish record";
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -100,7 +179,7 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
       key: "course",
       render: (row) => (
         <span className="text-xs text-slate-700">
-          {row.course} · {row.branch}
+          {row.course || "Not Provided"} · {row.branch || "Not Provided"}
         </span>
       ),
     },
@@ -110,13 +189,10 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
       render: (row) => {
         const recs = row.records || [];
         const credits = recs.reduce((sum, r) => sum + Number(r.credits || 0), 0);
-        const avgSgpa =
-          recs.length > 0
-            ? (recs.reduce((s, r) => s + Number(r.sgpa || 0), 0) / recs.length).toFixed(2)
-            : "0.00";
+        const cgpa = calculateCgpa(recs, row.gradingConfig || gradingConfig);
         return (
           <span className="text-xs font-bold text-[#0B1D3A]">
-            {recs.length} sem · {credits} cr · {avgSgpa} SGPA
+            {recs.length} sem · {credits} cr · {cgpa} CGPA
           </span>
         );
       },
@@ -252,7 +328,15 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
                 toast.error("Enroll at least one student before publishing semester records.");
                 return;
               }
-              setForm((f) => ({ ...f, studentId: students[0]?.id || f.studentId }));
+              const defaultStu =
+                students.find((s) => s.id === form.studentId) || students[0];
+              const nextSem = `Semester ${(defaultStu?.records?.length || 0) + 1}`;
+              setFormError("");
+              setForm((f) => ({
+                ...f,
+                studentId: defaultStu?.id || f.studentId,
+                semester: nextSem,
+              }));
               setModalOpen(true);
             }}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-4.5 py-2 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:bg-[#1E40AF]"
@@ -288,26 +372,46 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
 
       <EmeraldModal
         isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          setModalOpen(false);
+          setFormError("");
+        }}
         disabled={saving}
         icon={BookOpen}
         maxWidth="max-w-md"
         title="Add Semester Record"
-        subtitle="Publish verified marksheet and auto-compute SGPA"
+        subtitle={`Compute SGPA (${gradingConfig.scale}-point scale · pass ${gradingConfig.passMarks}%)`}
       >
-        <form onSubmit={handleAddRecord} className="space-y-3.5">
+        <form onSubmit={handleAddRecord} noValidate className="space-y-3.5">
+          {formError && (
+            <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
           <div>
             <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
               Student
             </label>
             <select
-              value={form.studentId || students[0]?.id || ""}
-              onChange={(e) => setForm((f) => ({ ...f, studentId: e.target.value }))}
+              value={activeStudentId}
+              onChange={(e) => {
+                const nextStu = students.find((s) => s.id === e.target.value);
+                setFormError("");
+                setForm((f) => ({
+                  ...f,
+                  studentId: e.target.value,
+                  semester: nextStu
+                    ? `Semester ${(nextStu.records?.length || 0) + 1}`
+                    : f.semester,
+                }));
+              }}
               className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs font-semibold text-[#0B1D3A]"
             >
               {students.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} ({s.enrollmentNo || s.course})
+                  {s.name} ({s.enrollmentNo || s.course || "Linked Student"})
                 </option>
               ))}
             </select>
@@ -321,8 +425,11 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
               type="text"
               required
               value={form.semester}
-              onChange={(e) => setForm((f) => ({ ...f, semester: e.target.value }))}
-              placeholder="e.g., Semester 4"
+              onChange={(e) => {
+                setFormError("");
+                setForm((f) => ({ ...f, semester: e.target.value }));
+              }}
+              placeholder="e.g., Semester 1"
               className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>
@@ -334,7 +441,10 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
             <input
               type="text"
               value={form.subjectsText}
-              onChange={(e) => setForm((f) => ({ ...f, subjectsText: e.target.value }))}
+              onChange={(e) => {
+                setFormError("");
+                setForm((f) => ({ ...f, subjectsText: e.target.value }));
+              }}
               placeholder="e.g., Algorithms, Operating Systems, DBMS"
               className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
@@ -350,8 +460,12 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
                 required
                 min={0}
                 max={100}
+                step="0.01"
                 value={form.marks}
-                onChange={(e) => setForm((f) => ({ ...f, marks: e.target.value }))}
+                onChange={(e) => {
+                  setFormError("");
+                  setForm((f) => ({ ...f, marks: e.target.value }));
+                }}
                 placeholder="88"
                 className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
               />
@@ -365,18 +479,55 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
                 required
                 min={1}
                 max={40}
+                step="0.5"
                 value={form.credits}
-                onChange={(e) => setForm((f) => ({ ...f, credits: e.target.value }))}
-                placeholder="24"
+                onChange={(e) => {
+                  setFormError("");
+                  setForm((f) => ({ ...f, credits: e.target.value }));
+                }}
+                placeholder="22"
                 className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
               />
             </div>
           </div>
 
+          {form.marks !== "" &&
+            !Number.isNaN(Number(form.marks)) &&
+            Number(form.marks) >= 0 &&
+            Number(form.marks) <= 100 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F3F6FB] px-3.5 py-2 text-[11px] font-semibold text-slate-700">
+                <span>
+                  Grade:{" "}
+                  <strong className="text-[#0F254A]">
+                    {deriveGrade(Number(form.marks), gradingConfig)}
+                  </strong>
+                </span>
+                <span>
+                  SGPA:{" "}
+                  <strong className="text-[#0F254A]">
+                    {calculateSgpa(Number(form.marks), gradingConfig)}
+                  </strong>
+                </span>
+                <span>
+                  Result:{" "}
+                  <strong className="text-[#0B1D3A]">
+                    {deriveResult(
+                      Number(form.marks),
+                      deriveGrade(Number(form.marks), gradingConfig),
+                      gradingConfig
+                    )}
+                  </strong>
+                </span>
+              </div>
+            )}
+
           <div className="flex justify-end gap-2 border-t border-blue-950/10 pt-3">
             <button
               type="button"
-              onClick={() => setModalOpen(false)}
+              onClick={() => {
+                setModalOpen(false);
+                setFormError("");
+              }}
               className="rounded-full border border-blue-950/15 bg-[#F3F6FB] px-4 py-2 text-xs font-bold text-[#0B1D3A]"
             >
               Cancel
@@ -398,6 +549,8 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
         studentId={editingRecord?.studentId}
         studentName={editingRecord?.studentName}
         record={editingRecord}
+        existingRecords={editingRecord?.existingRecords || []}
+        gradingConfig={editingRecord?.gradingConfig || gradingConfig}
         onSuccess={onUpdated}
       />
     </div>

@@ -11,7 +11,13 @@ import {
   Award,
   FolderCheck,
 } from "lucide-react";
-import { formatDate, formatDateTime, maskApaarId } from "../../utils/apaar";
+import {
+  calculateCgpa,
+  formatDate,
+  formatDateTime,
+  maskApaarId,
+  normalizeGradingConfig,
+} from "../../utils/apaar";
 import { buildLiveCalendarWeek } from "../../utils/calendar";
 import Lazy3DStage from "../common/Lazy3DStage";
 
@@ -63,6 +69,7 @@ export default function StudentOverview({ student, onNavigate }) {
   const completionPct = Math.round((completedChecks / totalChecks) * 100);
 
   const records = student.records || [];
+  const gradingConfig = normalizeGradingConfig(student.gradingConfig);
   const totalCredits = records.reduce((sum, r) => sum + Number(r.credits || 0), 0);
   const requiredCredits =
     Number(student.requiredCredits) > 0 ? Number(student.requiredCredits) : null;
@@ -71,9 +78,7 @@ export default function StudentOverview({ student, onNavigate }) {
     : 0;
   const avgSgpa =
     records.length > 0
-      ? (
-          records.reduce((sum, r) => sum + Number(r.sgpa || 0), 0) / records.length
-        ).toFixed(2)
+      ? student.cgpa || calculateCgpa(records, gradingConfig)
       : "0.00";
 
   const docs = student.documents || [];
@@ -306,7 +311,7 @@ export default function StudentOverview({ student, onNavigate }) {
           >
             <div className="flex items-center justify-between">
               <p className="text-sm font-extrabold text-[#0B1D3A]">Academic Data</p>
-              <span className="text-xs font-bold text-[#1D4ED8]">{avgSgpa} SGPA</span>
+              <span className="text-xs font-bold text-[#1D4ED8]">{avgSgpa} CGPA</span>
             </div>
 
             <div className="mt-2.5 flex items-baseline gap-1.5">
@@ -360,7 +365,10 @@ export default function StudentOverview({ student, onNavigate }) {
                 records.slice(-3).map((rec, idx) => {
                   const pct = Math.max(
                     24,
-                    Math.min(100, Math.round((Number(rec.sgpa) / 10) * 100))
+                    Math.min(
+                      100,
+                      Math.round((Number(rec.sgpa) / (gradingConfig.scale || 10)) * 100)
+                    )
                   );
                   const grads = [
                     "from-[#2563EB] to-[#BFDBFE]",

@@ -6,7 +6,12 @@ import { Institution } from "../models/Institution.js";
 import { Notification } from "../models/Notification.js";
 import { Student } from "../models/Student.js";
 import { VerificationRequest } from "../models/VerificationRequest.js";
-import { createId, isValidApaar } from "../utils/apaar.js";
+import {
+  calculateCgpa,
+  createId,
+  isValidApaar,
+  normalizeGradingConfig,
+} from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
 export const stripMongoMeta = (doc) => {
@@ -229,6 +234,9 @@ export async function hydrateStudents(studentDocs, instituteMap) {
 
     const instDepartments = inst ? deptByInst.get(inst.id) || [] : [];
     const requiredCredits = resolveRequiredCredits(s, inst, instDepartments);
+    const gradingConfig = normalizeGradingConfig(inst?.gradingConfig);
+    const studentRecords = recMap.get(s.id) || [];
+    const cgpa = calculateCgpa(studentRecords, gradingConfig);
     const eligibility = isStudentQrEligible(s, inst);
     const effectiveConsentGiven = eligibility.eligible
       ? Boolean(s.consentGiven)
@@ -243,10 +251,12 @@ export async function hydrateStudents(studentDocs, instituteMap) {
       university,
       enrollmentNo,
       requiredCredits,
+      gradingConfig,
+      cgpa,
       consentGiven: effectiveConsentGiven,
       qrEligible: eligibility.eligible,
       qrEligibilityReason: eligibility.reason,
-      records: recMap.get(s.id) || [],
+      records: studentRecords,
       documents: docMap.get(s.id) || [],
       verificationRequests: reqMap.get(s.id) || [],
       notifications: notifMap.get(s.id) || [],

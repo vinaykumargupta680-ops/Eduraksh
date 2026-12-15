@@ -300,7 +300,13 @@ export default function StudentDetail() {
               </div>
 
               {canEditRecords && (
-                <RecordForm studentId={student.id} onSuccess={loadStudent} />
+                <RecordForm
+                  key={`${student.id}-${student.records?.length || 0}`}
+                  studentId={student.id}
+                  existingRecords={student.records || []}
+                  gradingConfig={student.gradingConfig}
+                  onSuccess={loadStudent}
+                />
               )}
             </div>
 
@@ -327,6 +333,8 @@ export default function StudentDetail() {
           studentId={student.id}
           studentName={student.name}
           record={editingRecord}
+          existingRecords={student.records || []}
+          gradingConfig={student.gradingConfig}
           onSuccess={loadStudent}
         />
       )}

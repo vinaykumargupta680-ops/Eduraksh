@@ -118,6 +118,29 @@ export default function StudentDashboard() {
     };
   }, [studentId, refreshKey]);
 
+  useEffect(() => {
+    if (!studentId) return undefined;
+    let lastSync = Date.now();
+    const syncFresh = () => {
+      if (document.visibilityState === "hidden") return;
+      if (Date.now() - lastSync < 2000) return;
+      lastSync = Date.now();
+      apaarApi
+        .getStudentById(studentId)
+        .then((data) => {
+          setStudent(data);
+          setToken(data.activeToken || null);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("focus", syncFresh);
+    document.addEventListener("visibilitychange", syncFresh);
+    return () => {
+      window.removeEventListener("focus", syncFresh);
+      document.removeEventListener("visibilitychange", syncFresh);
+    };
+  }, [studentId]);
+
   const handleToggleConsent = async () => {
     if (!student || togglingConsent) return;
     if (!student.consentGiven && student.qrEligible === false) {

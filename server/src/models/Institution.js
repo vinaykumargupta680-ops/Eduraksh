@@ -41,6 +41,15 @@ const institutionSchema = new mongoose.Schema(
     rejectionReason: { type: String, default: null },
     isDemo: { type: Boolean, default: false, index: true },
     defaultProgramCredits: { type: Number, default: null },
+    gradingConfig: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({
+        scale: 10,
+        method: "percentage_direct",
+        cgpaMethod: "credit_weighted",
+        passMarks: 40,
+      }),
+    },
     aicteVerification: {
       type: mongoose.Schema.Types.Mixed,
       default: () => ({

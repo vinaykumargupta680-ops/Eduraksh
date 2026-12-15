@@ -138,7 +138,7 @@ export function useDynamic3D(containerRef, options = {}) {
       existing.hovered = true;
       existing.trx = -normY * maxDeg * 2;
       existing.try = normX * maxDeg * 2;
-      existing.ttz = isTouchPulse ? -liftZ * 0.45 : liftZ;
+      existing.ttz = isTouchPulse ? Math.max(0, liftZ * 0.25) : liftZ;
       existing.tgx = (normX + 0.5) * 100;
       existing.tgy = (normY + 0.5) * 100;
       existing.tglare = el.classList.contains("v22-hero") ? 0.34 : 0.92;
@@ -161,6 +161,13 @@ export function useDynamic3D(containerRef, options = {}) {
 
     const handlePointerMove = (e) => {
       if (e.pointerType === "touch") return;
+      if (e.target?.closest?.("form")) {
+        if (currentHovered) {
+          releaseCard(currentHovered);
+          currentHovered = null;
+        }
+        return;
+      }
       const card = e.target?.closest?.(CARD_SELECTOR) || null;
 
       if (currentHovered && currentHovered !== card) {
@@ -176,6 +183,9 @@ export function useDynamic3D(containerRef, options = {}) {
     };
 
     const handlePointerDown = (e) => {
+      if (e.target?.closest?.("form, button, input, select, textarea, label")) {
+        return;
+      }
       const card = e.target?.closest?.(CARD_SELECTOR) || null;
       if (!card || !root.contains(card)) return;
       updateCardFromPointer(card, e.clientX, e.clientY, true);

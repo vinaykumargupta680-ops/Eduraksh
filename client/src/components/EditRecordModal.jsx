@@ -9,6 +9,8 @@ import {
   calculateSgpa,
   deriveGrade,
   deriveResult,
+  normalizeGradingConfig,
+  normalizeSemesterKey,
   parseSubjectsInput,
 } from "../utils/apaar";
 
@@ -16,19 +18,22 @@ function EditRecordForm({
   onClose,
   studentId,
   record,
+  existingRecords = [],
+  gradingConfig = null,
   onSuccess,
   saving,
   setSaving,
 }) {
   const { user } = useAuth();
+  const rules = normalizeGradingConfig(gradingConfig);
   const [form, setForm] = useState(() => ({
     semester: record.semester || "",
     subjectsText: Array.isArray(record.subjects)
       ? record.subjects.join(", ")
       : "",
     marks: String(record.marks ?? ""),
-    grade: record.grade || deriveGrade(record.marks),
-    sgpa: String(record.sgpa ?? calculateSgpa(record.marks)),
+    grade: record.grade || deriveGrade(record.marks, rules),
+    sgpa: String(record.sgpa ?? calculateSgpa(record.marks, rules)),
     credits: String(record.credits ?? "22"),
     correctionReason: "",
   }));
@@ -39,8 +44,9 @@ function EditRecordForm({
     setForm((prev) => {
       const next = { ...prev, marks: value };
       if (autoSync && value !== "" && !Number.isNaN(Number(value))) {
-        next.sgpa = calculateSgpa(value);
-        next.grade = deriveGrade(value);
+        const g = deriveGrade(value, rules);
+        next.grade = g;
+        next.sgpa = calculateSgpa(value, rules, g);
       }
       return next;
     });
@@ -57,8 +63,18 @@ function EditRecordForm({
     const creditsNum = Number(form.credits);
     const reason = form.correctionReason.trim();
 
-    if (!semester || semester.length > 80) {
-      setFormError("Semester name is required (max 80 characters).");
+    if (!semester || semester.length < 2 || semester.length > 80) {
+      setFormError("Semester name must be between 2 and 80 characters.");
+      return;
+    }
+    if (
+      existingRecords.some(
+        (r) =>
+          r.id !== record.id &&
+          normalizeSemesterKey(r.semester) === normalizeSemesterKey(semester)
+      )
+    ) {
+      setFormError(`Another record for "${semester}" already exists for this student.`);
       return;
     }
     if (
@@ -74,9 +90,9 @@ function EditRecordForm({
       form.sgpa === "" ||
       Number.isNaN(sgpaNum) ||
       sgpaNum < 0 ||
-      sgpaNum > 10
+      sgpaNum > rules.scale
     ) {
-      setFormError("SGPA must be between 0.00 and 10.00.");
+      setFormError(`SGPA must be between 0.00 and ${rules.scale}.00.`);
       return;
     }
     if (!VALID_GRADES.includes(form.grade)) {
@@ -127,7 +143,7 @@ function EditRecordForm({
 
   const derivedResult =
     form.marks !== ""
-      ? deriveResult(form.marks, form.grade)
+      ? deriveResult(form.marks, form.grade, rules)
       : record?.result || "—";
 
   const inputCls =
@@ -204,7 +220,7 @@ function EditRecordForm({
             required
             min={0}
             max={100}
-            step="0.1"
+            step="0.01"
             value={form.marks}
             onChange={(e) => handleMarksChange(e.target.value)}
             className={inputCls}
@@ -238,7 +254,7 @@ function EditRecordForm({
             type="number"
             required
             min={0}
-            max={10}
+            max={rules.scale}
             step="0.01"
             value={form.sgpa}
             onChange={(e) => {
@@ -267,10 +283,11 @@ function EditRecordForm({
           onClick={() => {
             setAutoSync(true);
             if (form.marks !== "" && !Number.isNaN(Number(form.marks))) {
+              const g = deriveGrade(form.marks, rules);
               setForm((f) => ({
                 ...f,
-                sgpa: calculateSgpa(f.marks),
-                grade: deriveGrade(f.marks),
+                grade: g,
+                sgpa: calculateSgpa(f.marks, rules, g),
               }));
             }
           }}
@@ -329,6 +346,8 @@ export default function EditRecordModal({
   studentId,
   studentName,
   record,
+  existingRecords = [],
+  gradingConfig = null,
   onSuccess,
 }) {
   const [saving, setSaving] = useState(false);
@@ -353,6 +372,8 @@ export default function EditRecordModal({
           onClose={onClose}
           studentId={studentId}
           record={record}
+          existingRecords={existingRecords}
+          gradingConfig={gradingConfig}
           onSuccess={onSuccess}
           saving={saving}
           setSaving={setSaving}

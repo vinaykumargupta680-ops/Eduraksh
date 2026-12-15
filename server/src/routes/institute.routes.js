@@ -22,7 +22,11 @@ import {
   stripMongoMeta,
 } from "../services/studentService.js";
 import { getIntegrationStatus } from "../integrations/index.js";
-import { createId, maskApaarId } from "../utils/apaar.js";
+import {
+  createId,
+  maskApaarId,
+  normalizeGradingConfig,
+} from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
 export const instituteDashboardRouter = Router();
@@ -66,7 +70,10 @@ instituteDashboardRouter.get(
         throw new HttpError(404, "No institution found");
       }
 
-      const institute = stripMongoMeta(instDoc);
+      const institute = {
+        ...stripMongoMeta(instDoc),
+        gradingConfig: normalizeGradingConfig(instDoc.gradingConfig),
+      };
       const instMap = new Map([[institute.id, institute]]);
 
       const studentDocs = await Student.find({ instituteId: institute.id })
@@ -377,6 +384,13 @@ institutesRouter.patch(
           ? parsedDefaultCredits
           : null;
 
+      const nextGradingConfig = payload.gradingConfig
+        ? normalizeGradingConfig({
+            ...(inst.gradingConfig || {}),
+            ...payload.gradingConfig,
+          })
+        : normalizeGradingConfig(inst.gradingConfig);
+
       const updatedDoc = await Institution.findOneAndUpdate(
         { id: instituteId },
         {
@@ -387,6 +401,7 @@ institutesRouter.patch(
             state: nextState,
             university: nextUniversity,
             defaultProgramCredits: nextDefaultCredits,
+            gradingConfig: nextGradingConfig,
             nodalOfficer: nextNodal,
           },
         },
