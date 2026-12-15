@@ -141,6 +141,8 @@ router.post(
         action: "STUDENT_ADDED",
         target: `${name} (${maskApaarId(apaar)})`,
         details: `Enrolled in ${course} - ${branch}`,
+        instituteId: institute.id,
+        studentId,
       });
 
       const instMap = new Map([[institute.id, institute]]);
@@ -260,6 +262,7 @@ router.post(
           action: "BULK_UPLOAD",
           target: `${added.length} students imported`,
           details: `CSV upload at ${institute.code || targetInstituteId} (${skipped.length} skipped)`,
+          instituteId: targetInstituteId,
         });
       }
 
@@ -357,6 +360,8 @@ router.post(
         action: "RECORD_ADDED",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
         details: `Added ${newRecord.semester}: ${newRecord.marks}% (SGPA ${newRecord.sgpa}, ${newRecord.credits} credits)`,
+        instituteId: student.instituteId,
+        studentId: student.id,
       });
 
       res.status(201).json(newRecord);
@@ -439,6 +444,8 @@ router.patch(
         action: "RECORD_UPDATED",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
         details: `Updated ${updatedRecord.semester}: ${updatedRecord.marks}% (SGPA ${updatedRecord.sgpa}, ${updatedRecord.credits} credits)`,
+        instituteId: student.instituteId,
+        studentId: student.id,
       });
 
       res.json(updatedRecord);

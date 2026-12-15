@@ -32,7 +32,28 @@ export function AuthProvider({ children }) {
       setUser(readSessionUser());
     };
     window.addEventListener("pageshow", syncSession);
+
+    let active = true;
+    const token = sessionStorage.getItem("token");
+    if (token && import.meta.env.VITE_USE_API === "true") {
+      apaarApi
+        .getMe()
+        .then((res) => {
+          if (!active || !res?.user) return;
+          sessionStorage.setItem("user", JSON.stringify(res.user));
+          setUser(res.user);
+        })
+        .catch((err) => {
+          const status = err?.response?.status;
+          if (!active || (status !== 401 && status !== 403)) return;
+          sessionStorage.removeItem("token");
+          sessionStorage.removeItem("user");
+          setUser(null);
+        });
+    }
+
     return () => {
+      active = false;
       window.removeEventListener("pageshow", syncSession);
     };
   }, []);

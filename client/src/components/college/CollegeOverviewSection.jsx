@@ -11,6 +11,7 @@ import {
   Activity,
   Users,
   BookOpen,
+  Clock,
 } from "lucide-react";
 import { formatDateTime } from "../../utils/apaar";
 import Lazy3DStage from "../common/Lazy3DStage";
@@ -104,6 +105,27 @@ export default function CollegeOverviewSection({
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
       {/* LEFT / CENTER 8 COLUMNS */}
       <div className="space-y-4 xl:col-span-8">
+        {institute?.status && institute.status !== "approved" && (
+          <div className="animate-bento-in flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs font-medium text-amber-900 shadow-2xs">
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+              <span>
+                <strong>
+                  {institute.status === "pending"
+                    ? "Pending Admin Approval:"
+                    : `Institution ${institute.status}:`}
+                </strong>{" "}
+                {institute.status === "pending"
+                  ? "Your college account is registered and awaiting Platform Admin approval before you can enroll students, upload CSVs, or add academic records."
+                  : "Institutional access is restricted until Platform Admin updates your accreditation status."}
+              </span>
+            </div>
+            {institute.code && (
+              <span className="font-mono font-bold">Code: {institute.code}</span>
+            )}
+          </div>
+        )}
+
         {/* Hero Welcome Banner */}
         <div className="animate-bento-in v22-hero rounded-[24px] p-4 text-white sm:rounded-[26px] sm:p-6">
           <div

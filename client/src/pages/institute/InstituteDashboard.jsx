@@ -97,10 +97,14 @@ export default function InstituteDashboard() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
 
-  const instituteId = user?.instituteId || "inst-1";
+  const instituteId =
+    user?.role === "admin" || user?.role === "aicte"
+      ? user?.instituteId || "inst-1"
+      : user?.instituteId || null;
   const loadDashboard = useCallback(() => setRefreshKey((k) => k + 1), []);
 
   useEffect(() => {
+    if (!instituteId) return undefined;
     let cancelled = false;
     const minWait =
       refreshKey === 0
@@ -167,6 +171,13 @@ export default function InstituteDashboard() {
   const meta = TAB_META[activeTab] || TAB_META.dashboard;
 
   const renderSection = () => {
+    if (!instituteId) {
+      return (
+        <div className="rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+          No institution profile is linked to this account.
+        </div>
+      );
+    }
     if (loading || !data) return <V22LoadingScreen label="College Workspace" />;
 
     switch (activeTab) {

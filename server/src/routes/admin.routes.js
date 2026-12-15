@@ -360,6 +360,7 @@ router.patch(
         action: "INSTITUTION_STATUS_UPDATED",
         target: `${inst.name} (${inst.code})`,
         details: `Updated institution status to ${status}${note ? ` — ${note}` : ""}`,
+        instituteId: inst.id,
       });
 
       res.json(stripMongoMeta(updatedDoc));
@@ -535,6 +536,8 @@ router.patch(
         action: "VERIFICATION_REVIEWED",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
         details: `Marked Demo / Simulated APAAR status as ${status}`,
+        instituteId: student.instituteId,
+        studentId: student.id,
       });
 
       res.json(nextVerification);
@@ -604,6 +607,8 @@ router.patch(
         action: "DOCUMENT_REVIEWED",
         target: `${student.name} — ${doc.title}`,
         details: `Document status set to ${status}`,
+        instituteId: student.instituteId,
+        studentId: student.id,
       });
 
       res.json(stripMongoMeta(updatedDoc));

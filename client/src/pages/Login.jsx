@@ -97,6 +97,11 @@ export default function Login() {
   const switchAuthMode = (nextMode) => {
     setAuthMode(nextMode);
     setError("");
+    setCardBanner("");
+    if (nextMode === "signup") {
+      const targetIdx = signupRole === "institute" ? 0 : 1;
+      setActiveRoleIndex(targetIdx);
+    }
     if (cardRef.current) {
       const rect = cardRef.current.getBoundingClientRect();
       firePulse(rect.left + rect.width * 0.5, rect.top + 85, 0.8);
@@ -107,6 +112,8 @@ export default function Login() {
     setActiveRoleIndex(idx);
     if (pill.authRole === "student" || pill.authRole === "institute") {
       setSignupRole(pill.authRole);
+    } else if (authMode === "signup") {
+      setAuthMode("signin");
     }
     if (cardRef.current) {
       const rect = cardRef.current.getBoundingClientRect();
@@ -164,9 +171,34 @@ export default function Login() {
       firePulse(rect.left + rect.width * 0.5, rect.bottom - 65, 1.35, true);
     }
     try {
-      const loggedInUser = await login(loginEmail, loginPassword);
-      setCardBanner(`${roleLabel} workspace verified`);
-      toast.success(`Welcome back, ${loggedInUser.name}`);
+      const cleanEmail = String(loginEmail || "").trim().toLowerCase();
+      if (!cleanEmail || !loginPassword) {
+        throw new Error("Please enter both your email address and password.");
+      }
+      const loggedInUser = await login(cleanEmail, loginPassword);
+      const actualRoleLabel =
+        loggedInUser.role === "student"
+          ? "Student"
+          : loggedInUser.role === "institute"
+            ? "College"
+            : "Admin";
+      setCardBanner(`${actualRoleLabel || roleLabel} workspace verified`);
+
+      if (
+        loggedInUser.role === "institute" &&
+        loggedInUser.institutionStatus &&
+        loggedInUser.institutionStatus !== "approved"
+      ) {
+        toast(
+          loggedInUser.institutionStatus === "pending"
+            ? "Signed in! Your college is pending Admin approval before enrolling students."
+            : `Signed in! Institution status: ${loggedInUser.institutionStatus}. Contact Platform Admin.`,
+          { icon: "⏳" }
+        );
+      } else {
+        toast.success(`Welcome back, ${loggedInUser.name}`);
+      }
+
       navigate(homeByRole[loggedInUser.role] || "/institute/dashboard", {
         replace: true,
       });
@@ -190,6 +222,16 @@ export default function Login() {
     }
 
     setError("");
+    const cleanName = fullName.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanName || !cleanEmail || password.length < 4) {
+      const validationMsg =
+        "Please enter full name, valid email, and password (minimum 4 characters).";
+      setError(validationMsg);
+      toast.error(validationMsg);
+      return;
+    }
+
     setSubmitting(true);
     if (cardRef.current) {
       const rect = cardRef.current.getBoundingClientRect();
@@ -197,17 +239,27 @@ export default function Login() {
     }
     try {
       const createdUser = await register({
-        name: fullName,
-        email,
+        name: cleanName,
+        email: cleanEmail,
         password,
         role: signupRole,
       });
-      toast.success(`Account created! Welcome, ${createdUser.name}`);
+      if (
+        createdUser.role === "institute" &&
+        createdUser.institutionStatus === "pending"
+      ) {
+        toast.success(
+          "College account created! Your institution is pending Admin approval."
+        );
+      } else {
+        toast.success(`Account created! Welcome, ${createdUser.name}`);
+      }
       navigate(homeByRole[createdUser.role] || "/student/dashboard", {
         replace: true,
       });
     } catch (err) {
-      const message = err.message || "Could not create account";
+      const message =
+        err.response?.data?.message || err.message || "Could not create account";
       setError(message);
       toast.error(message);
     } finally {
@@ -487,6 +539,8 @@ export default function Login() {
                         </span>
                         <input
                           id="fullNameInput"
+                          name="fullName"
+                          autoComplete="name"
                           type="text"
                           required
                           value={fullName}
@@ -505,7 +559,10 @@ export default function Login() {
                         <button
                           key={r.id}
                           type="button"
-                          onClick={() => setSignupRole(r.id)}
+                          onClick={() => {
+                            setSignupRole(r.id);
+                            setActiveRoleIndex(r.id === "institute" ? 0 : 1);
+                          }}
                           className={`rounded-xl border px-2.5 py-1.5 text-[10.5px] font-semibold transition-all ${
                             signupRole === r.id
                               ? "border-[#1D4ED8]/50 bg-[#E4EEFC] text-[#0F254A]"
@@ -532,6 +589,8 @@ export default function Login() {
                     </span>
                     <input
                       id="emailInput"
+                      name="email"
+                      autoComplete="email"
                       type="email"
                       required
                       value={email}
@@ -555,6 +614,10 @@ export default function Login() {
                     </span>
                     <input
                       id="passwordInput"
+                      name="password"
+                      autoComplete={
+                        authMode === "signin" ? "current-password" : "new-password"
+                      }
                       type={showPassword ? "text" : "password"}
                       required
                       value={password}
@@ -585,9 +648,10 @@ export default function Login() {
                   <button
                     type="button"
                     onClick={() =>
-                      toast("Use password 'demo123' or click Quick Demo above", {
-                        icon: "🔑",
-                      })
+                      toast(
+                        "Use the password you registered with, or click Quick Demo above for seeded accounts.",
+                        { icon: "🔑" }
+                      )
                     }
                     className="font-medium text-[#3D5278] transition-colors hover:text-[#1D4ED8]"
                   >

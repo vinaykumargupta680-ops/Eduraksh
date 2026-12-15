@@ -74,6 +74,8 @@ router.post(
         action: "QR_GENERATED",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
         details: `Generated verification token ${token}`,
+        instituteId: student.instituteId,
+        studentId: student.id,
       });
 
       res.status(201).json({
@@ -137,6 +139,8 @@ router.get("/:token", async (req, res, next) => {
           action: "VERIFY_BLOCKED",
           target: `${student.name} (${maskApaarId(student.apaarId)})`,
           details: "Verification blocked because student consent is turned OFF",
+          instituteId: student.instituteId,
+          studentId: student.id,
         });
       }
       throw new HttpError(
@@ -166,6 +170,8 @@ router.get("/:token", async (req, res, next) => {
         action: "VERIFY_SUCCESS",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
         details: `Verified via token ${token}`,
+        instituteId: student.instituteId,
+        studentId: student.id,
       });
       await pushStudentActivity(student.id, {
         title: "Public QR verification completed",

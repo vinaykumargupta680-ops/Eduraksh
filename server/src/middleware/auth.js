@@ -1,16 +1,23 @@
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
+import { Institution } from "../models/Institution.js";
 import { Student } from "../models/Student.js";
 import { User } from "../models/User.js";
 import { HttpError } from "../utils/httpError.js";
 
-export const buildSafeSessionUser = (user) => ({
+export const buildSafeSessionUser = (user, institution = null) => ({
   id: user.id,
   name: user.name,
   email: user.email,
   role: user.role,
   instituteId: user.instituteId || null,
   studentId: user.studentId || null,
+  ...(user.role === "institute"
+    ? {
+        institutionStatus: institution?.status || "pending",
+        institutionName: institution?.name || "",
+      }
+    : {}),
 });
 
 export const signAuthToken = (user) =>
@@ -54,7 +61,14 @@ export async function requireAuth(req, _res, next) {
       );
     }
 
-    req.user = buildSafeSessionUser(user);
+    let institution = null;
+    if (user.role === "institute" && user.instituteId) {
+      institution = await Institution.findOne({ id: user.instituteId })
+        .select("id name status")
+        .lean();
+    }
+
+    req.user = buildSafeSessionUser(user, institution);
     return next();
   } catch (err) {
     return next(err);

@@ -27,6 +27,15 @@ export const apaarApi = {
     return (await getMockService()).register(payload);
   },
 
+  async getMe() {
+    if (USE_REAL_API) {
+      const res = await api.get("/auth/me");
+      return res.data;
+    }
+    const stored = sessionStorage.getItem("user");
+    return { user: stored ? JSON.parse(stored) : null };
+  },
+
   async getInstituteDashboard(instituteId) {
     if (USE_REAL_API) {
       const res = await api.get("/institute/dashboard", {

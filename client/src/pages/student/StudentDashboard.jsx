@@ -86,10 +86,11 @@ export default function StudentDashboard() {
   const [generatingQr, setGeneratingQr] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const studentId = user?.studentId || "stu-1";
+  const studentId = user?.studentId || null;
   const loadStudent = () => setRefreshKey((k) => k + 1);
 
   useEffect(() => {
+    if (!studentId) return undefined;
     let cancelled = false;
     const minSkeletonWait =
       refreshKey === 0
@@ -224,15 +225,15 @@ export default function StudentDashboard() {
       student={student}
       unreadCount={unreadNotifCount}
     >
-      {loading && <V22LoadingScreen label="Student Workspace" />}
+      {studentId && loading && <V22LoadingScreen label="Student Workspace" />}
 
-      {!loading && error && (
+      {(!studentId || (!loading && error)) && (
         <div className="rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-          {error}
+          {!studentId ? "No student profile is linked to this account." : error}
         </div>
       )}
 
-      {!loading && !error && student && (
+      {studentId && !loading && !error && student && (
         <div key={activeTab} className="animate-tab-enter">
           {activeTab === "dashboard" && (
             <StudentOverview student={student} onNavigate={setActiveTab} />

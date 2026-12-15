@@ -47,7 +47,7 @@ router.post("/login", loginLimiter, async (req, res, next) => {
     }
 
     const user = await User.findOne({ email: normalized }).lean();
-    if (!user) {
+    if (!user || !user.passwordHash) {
       throw new HttpError(401, "Invalid email or password");
     }
 
@@ -63,6 +63,20 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       );
     }
 
+    if (!["student", "institute", "admin", "aicte"].includes(user.role)) {
+      throw new HttpError(
+        403,
+        "Account role is invalid. Contact Platform Admin."
+      );
+    }
+
+    let institution = null;
+    if (user.role === "institute" && user.instituteId) {
+      institution = await Institution.findOne({ id: user.instituteId })
+        .select("id name code status")
+        .lean();
+    }
+
     const now = new Date().toISOString();
     await User.updateOne({ id: user.id }, { $set: { lastLogin: now } });
 
@@ -72,6 +86,8 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       action: "USER_LOGIN",
       target: user.email,
       details: `Signed into ${user.role} workspace`,
+      instituteId: user.instituteId || null,
+      studentId: user.studentId || null,
     });
 
     if (user.studentId) {
@@ -85,7 +101,7 @@ router.post("/login", loginLimiter, async (req, res, next) => {
     const token = signAuthToken(user);
     res.json({
       token,
-      user: buildSafeSessionUser(user),
+      user: buildSafeSessionUser(user, institution),
     });
   } catch (err) {
     next(err);
@@ -117,14 +133,20 @@ router.post("/register", registerLimiter, async (req, res, next) => {
       throw new HttpError(409, "An account with this email already exists");
     }
 
-    const allowedRole = ["student", "institute"].includes(requestedRole)
-      ? requestedRole
-      : "student";
+    const roleAlias = requestedRole === "college" ? "institute" : requestedRole;
+    if (!["student", "institute"].includes(roleAlias)) {
+      throw new HttpError(
+        403,
+        "Self-registration is only available for Student or College accounts."
+      );
+    }
+    const allowedRole = roleAlias;
 
     const now = new Date().toISOString();
     const userId = createId("usr");
     let instituteId = null;
     let studentId = null;
+    let createdInstitution = null;
 
     if (allowedRole === "institute") {
       // Every newly registered college gets its own isolated pending institution record
@@ -147,7 +169,7 @@ router.post("/register", registerLimiter, async (req, res, next) => {
         String(req.body?.instituteName || "").trim() ||
         `${name} Institute of Technology`;
 
-      await Institution.create({
+      createdInstitution = await Institution.create({
         id: instituteId,
         name: instName,
         code: uniqueCode,
@@ -178,6 +200,7 @@ router.post("/register", registerLimiter, async (req, res, next) => {
         action: "INSTITUTION_REGISTERED",
         target: `${instName} (${uniqueCode})`,
         details: "Submitted new college onboarding request via portal signup",
+        instituteId,
       });
     }
 
@@ -284,12 +307,14 @@ router.post("/register", registerLimiter, async (req, res, next) => {
       action: "USER_REGISTERED",
       target: createdUser.email,
       details: `Created new ${allowedRole} account via Login portal`,
+      instituteId,
+      studentId,
     });
 
     const token = signAuthToken(createdUser);
     res.status(201).json({
       token,
-      user: buildSafeSessionUser(createdUser),
+      user: buildSafeSessionUser(createdUser, createdInstitution),
     });
   } catch (err) {
     next(err);

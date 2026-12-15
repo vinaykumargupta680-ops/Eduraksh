@@ -137,16 +137,45 @@ instituteDashboardRouter.get(
           .sort({ sortOrder: -1 })
           .lean(),
         Announcement.find({
-          targetInstituteId: { $in: ["all", institute.id] },
+          targetInstituteId:
+            institute.status === "approved"
+              ? { $in: ["all", institute.id] }
+              : institute.id,
         })
           .sort({ sortOrder: -1 })
           .lean(),
-        AuditLog.find({}).sort({ sortOrder: -1 }).lean(),
+        AuditLog.find(
+          ["inst-1", "inst-2"].includes(institute.id)
+            ? {
+                $or: [
+                  { instituteId: institute.id },
+                  { instituteId: null },
+                  { instituteId: { $exists: false } },
+                ],
+              }
+            : { instituteId: institute.id }
+        )
+          .sort({ sortOrder: -1 })
+          .lean(),
       ]);
 
       const departments = departmentsRaw.map(stripMongoMeta);
       const announcements = announcementsRaw.map(stripMongoMeta);
-      const auditLogs = auditLogsRaw.map(stripMongoMeta);
+      const studentIdSet = new Set(studentIds);
+      const studentNameList = students.map((s) => s.name).filter(Boolean);
+      const isSeededDemoInst = ["inst-1", "inst-2"].includes(institute.id);
+      const auditLogs = auditLogsRaw
+        .filter((log) => {
+          if (log.instituteId) return log.instituteId === institute.id;
+          if (log.studentId && studentIdSet.has(log.studentId)) return true;
+          if (!isSeededDemoInst) return false;
+          return (
+            log.target?.includes(institute.code) ||
+            log.target?.includes(institute.name) ||
+            studentNameList.some((n) => log.target?.startsWith(n))
+          );
+        })
+        .map(stripMongoMeta);
 
       res.json({
         institute,
@@ -235,6 +264,7 @@ institutesRouter.post(
         action: "DEPARTMENT_ADDED",
         target: `${item.name} (${item.code})`,
         details: `Added department with HOD ${item.hod}`,
+        instituteId,
       });
 
       res.status(201).json(item);
@@ -303,6 +333,7 @@ institutesRouter.patch(
         action: "COLLEGE_PROFILE_UPDATED",
         target: `${nextName} (${inst.code})`,
         details: "Updated campus and nodal officer details",
+        instituteId,
       });
 
       res.json(stripMongoMeta(updatedDoc));
@@ -374,6 +405,7 @@ institutesRouter.post(
         action: "CAMPUS_NOTICE_SENT",
         target: circular.targetLabel,
         details: circular.title,
+        instituteId,
       });
 
       res.status(201).json(circular);
@@ -445,6 +477,8 @@ institutesRouter.post(
         action: "VERIFICATION_REQUEST_CREATED",
         target: `${student.name} -> ${reqItem.requesterName}`,
         details: reqItem.purpose,
+        instituteId,
+        studentId: student.id,
       });
 
       res.status(201).json(reqItem);

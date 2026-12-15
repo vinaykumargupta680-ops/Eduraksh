@@ -27,6 +27,8 @@ export async function appendAuditLog({
   action,
   target,
   details,
+  instituteId = null,
+  studentId = null,
 }) {
   const entry = {
     id: createId("log"),
@@ -36,6 +38,8 @@ export async function appendAuditLog({
     action,
     target,
     details,
+    instituteId,
+    studentId,
     sortOrder: Date.now(),
   };
   await AuditLog.create(entry);
