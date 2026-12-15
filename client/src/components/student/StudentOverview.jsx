@@ -277,44 +277,44 @@ export default function StudentOverview({ student, onNavigate }) {
             </div>
 
             <div className="mt-4 flex h-24 items-end justify-around gap-3 px-1">
-              {(records.length > 0
-                ? records.slice(-3)
-                : [
-                    { id: "s1", sgpa: "0" },
-                    { id: "s2", sgpa: "0" },
-                  ]
-              ).map((rec, idx) => {
-                const pct = Math.max(
-                  24,
-                  Math.min(100, Math.round((Number(rec.sgpa) / 10) * 100))
-                );
-                const grads = [
-                  "from-[#2563EB] to-[#BFDBFE]",
-                  "from-[#f59f72] to-[#fbe0d1]",
-                  "from-[#1E40AF] to-[#60A5FA]",
-                ];
-                return (
-                  <div
-                    key={rec.id}
-                    className="flex flex-1 flex-col items-center gap-1.5"
-                  >
-                    <span className="text-[10px] font-extrabold text-[#0B1D3A]">
-                      {rec.sgpa}
-                    </span>
-                    <div className="flex h-16 w-full max-w-[34px] items-end rounded-2xl bg-[#EDF2FA] p-1">
-                      <div
-                        className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${
-                          grads[idx % grads.length]
-                        }`}
-                        style={{ height: `${pct}%` }}
-                      />
+              {records.length === 0 ? (
+                <div className="flex h-full w-full items-center justify-center rounded-2xl bg-[#EDF2FA]/70 px-3 text-center text-xs font-medium text-slate-500">
+                  No semester grades yet.
+                </div>
+              ) : (
+                records.slice(-3).map((rec, idx) => {
+                  const pct = Math.max(
+                    24,
+                    Math.min(100, Math.round((Number(rec.sgpa) / 10) * 100))
+                  );
+                  const grads = [
+                    "from-[#2563EB] to-[#BFDBFE]",
+                    "from-[#f59f72] to-[#fbe0d1]",
+                    "from-[#1E40AF] to-[#60A5FA]",
+                  ];
+                  return (
+                    <div
+                      key={rec.id}
+                      className="flex flex-1 flex-col items-center gap-1.5"
+                    >
+                      <span className="text-[10px] font-extrabold text-[#0B1D3A]">
+                        {rec.sgpa}
+                      </span>
+                      <div className="flex h-16 w-full max-w-[34px] items-end rounded-2xl bg-[#EDF2FA] p-1">
+                        <div
+                          className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${
+                            grads[idx % grads.length]
+                          }`}
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-[10px] font-semibold text-slate-500">
+                        S{idx + 1}
+                      </span>
                     </div>
-                    <span className="text-[10px] font-semibold text-slate-500">
-                      S{idx + 1}
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
@@ -522,7 +522,12 @@ export default function StudentOverview({ student, onNavigate }) {
           </div>
 
           <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
-            {docs.slice(0, 3).map((doc, idx) => {
+            {docs.length === 0 ? (
+              <p className="col-span-3 w-full rounded-2xl bg-[#F7FAFE] px-3 py-5 text-center text-xs text-slate-500">
+                No documents uploaded yet.
+              </p>
+            ) : (
+              docs.slice(0, 3).map((doc, idx) => {
               const tints = [
                 "bg-[#E4EEFC] text-[#0F254A]",
                 "bg-[#e9effc] text-[#1d3a8a]",
@@ -550,7 +555,8 @@ export default function StudentOverview({ student, onNavigate }) {
                   </span>
                 </button>
               );
-            })}
+            })
+            )}
           </div>
         </div>
 
@@ -591,8 +597,13 @@ export default function StudentOverview({ student, onNavigate }) {
           </div>
 
           <div className="mt-3.5 space-y-2.5">
-            {rightFeedTab === "notifications"
-              ? notifications.slice(0, 3).map((item) => (
+            {rightFeedTab === "notifications" ? (
+              notifications.length === 0 ? (
+                <p className="rounded-2xl bg-[#F7FAFE] p-4 text-center text-xs text-slate-500">
+                  No notifications yet.
+                </p>
+              ) : (
+                notifications.slice(0, 3).map((item) => (
                   <div
                     key={item.id}
                     onClick={() => onNavigate("notifications")}
@@ -611,20 +622,27 @@ export default function StudentOverview({ student, onNavigate }) {
                     </span>
                   </div>
                 ))
-              : (student.recentActivity || []).slice(0, 3).map((act) => (
-                  <div
-                    key={act.id}
-                    className="v22-subcard rounded-2xl p-3"
-                  >
-                    <p className="text-xs font-bold text-[#0B1D3A]">{act.title}</p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
-                      {act.detail}
-                    </p>
-                    <p className="mt-1 text-[10px] text-slate-400">
-                      {formatDateTime(act.timestamp)}
-                    </p>
-                  </div>
-                ))}
+              )
+            ) : (student.recentActivity || []).length === 0 ? (
+              <p className="rounded-2xl bg-[#F7FAFE] p-4 text-center text-xs text-slate-500">
+                No recent activity yet.
+              </p>
+            ) : (
+              (student.recentActivity || []).slice(0, 3).map((act) => (
+                <div
+                  key={act.id}
+                  className="v22-subcard rounded-2xl p-3"
+                >
+                  <p className="text-xs font-bold text-[#0B1D3A]">{act.title}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    {act.detail}
+                  </p>
+                  <p className="mt-1 text-[10px] text-slate-400">
+                    {formatDateTime(act.timestamp)}
+                  </p>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

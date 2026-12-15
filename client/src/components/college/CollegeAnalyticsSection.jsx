@@ -27,9 +27,23 @@ export default function CollegeAnalyticsSection({
   const completionPct = Math.round(
     ((stats.verifiedStudents || 0) / totalStudents) * 100
   );
+  const totalScans = Number(stats.qrScans ?? stats.verificationsDone ?? 0);
+  const scanTrend =
+    totalScans === 0
+      ? [
+          { month: "Aug", scans: 0 },
+          { month: "Sep", scans: 0 },
+          { month: "Oct", scans: 0 },
+          { month: "Nov", scans: 0 },
+          { month: "Dec", scans: 0 },
+        ]
+      : [
+          ...MONTHLY_SCAN_TREND.slice(0, 4),
+          { month: "Dec", scans: totalScans },
+        ];
   const totalTicks = 20;
   const filledTicks = Math.round((completionPct / 100) * totalTicks);
-  const maxTrend = Math.max(1, ...MONTHLY_SCAN_TREND.map((m) => m.scans));
+  const maxTrend = Math.max(1, ...scanTrend.map((m) => m.scans));
 
   const courseCounts = {};
   for (const s of students) {
@@ -143,15 +157,21 @@ export default function CollegeAnalyticsSection({
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Enrolled Course Cohorts
             </p>
-            {Object.entries(courseCounts).map(([label, count]) => (
-              <div
-                key={label}
-                className="v22-subcard flex justify-between rounded-xl px-3 py-2 text-xs"
-              >
-                <span className="truncate font-semibold text-slate-800">{label}</span>
-                <span className="font-extrabold text-[#0F254A]">{count}</span>
-              </div>
-            ))}
+            {Object.keys(courseCounts).length === 0 ? (
+              <p className="rounded-xl bg-[#F7FAFE] px-3 py-3 text-center text-xs text-slate-500">
+                No enrolled course cohorts yet.
+              </p>
+            ) : (
+              Object.entries(courseCounts).map(([label, count]) => (
+                <div
+                  key={label}
+                  className="v22-subcard flex justify-between rounded-xl px-3 py-2 text-xs"
+                >
+                  <span className="truncate font-semibold text-slate-800">{label}</span>
+                  <span className="font-extrabold text-[#0F254A]">{count}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -165,8 +185,11 @@ export default function CollegeAnalyticsSection({
             </h3>
           </div>
           <div className="mt-6 flex h-44 items-end justify-around gap-3">
-            {MONTHLY_SCAN_TREND.map((m, idx) => {
-              const pct = Math.max(15, Math.round((m.scans / maxTrend) * 100));
+            {scanTrend.map((m, idx) => {
+              const pct =
+                m.scans === 0
+                  ? 8
+                  : Math.max(15, Math.round((m.scans / maxTrend) * 100));
               return (
                 <div key={m.month} className="flex flex-1 flex-col items-center gap-2">
                   <span className="text-xs font-extrabold text-[#0B1D3A]">

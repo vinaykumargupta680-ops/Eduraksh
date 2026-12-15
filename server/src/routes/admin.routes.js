@@ -20,7 +20,7 @@ import {
   hydrateStudents,
   stripMongoMeta,
 } from "../services/studentService.js";
-import { createId, isValidEmail, maskApaarId } from "../utils/apaar.js";
+import { createId, isValidApaar, isValidEmail, maskApaarId } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
 const router = Router();
@@ -474,6 +474,13 @@ router.patch(
         !["Pending", "Verified", "Action Required", "Rejected"].includes(status)
       ) {
         throw new HttpError(400, "Invalid verification status");
+      }
+
+      if (status === "Verified" && !isValidApaar(student.apaarId)) {
+        throw new HttpError(
+          400,
+          "Cannot verify APAAR status until a valid 12-digit APAAR ID is submitted."
+        );
       }
 
       const now = new Date().toISOString();

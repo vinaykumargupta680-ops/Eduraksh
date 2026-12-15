@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Upload,
   FileText,
@@ -11,9 +11,12 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import EmeraldModal from "../common/EmeraldModal";
+import api from "../../api/axios";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import { formatDate } from "../../utils/apaar";
+
+const USE_REAL_API = import.meta.env.VITE_USE_API === "true";
 
 const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/jpg"];
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -73,6 +76,17 @@ export default function StudentDocumentVault({ student, onUpdated }) {
   const [uploading, setUploading] = useState(false);
   const [busyDocId, setBusyDocId] = useState(null);
   const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewBlobUrl, setPreviewBlobUrl] = useState("");
+  const fileInputRef = useRef(null);
+
+  const validateFileMeta = (file) => {
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      throw new Error("Only PDF, JPG, or PNG files are allowed");
+    }
+    if (file.size > MAX_BYTES) {
+      throw new Error("File size exceeds the 5 MB limit");
+    }
+  };
 
   const handleUpload = async (e) => {
     e.preventDefault();
@@ -82,19 +96,27 @@ export default function StudentDocumentVault({ student, onUpdated }) {
     }
     setUploading(true);
     try {
-      const fileMeta = await readFileValidated(selectedFile);
-      await apaarApi.uploadStudentDocument(
-        student.id,
-        {
+      let payload;
+      if (USE_REAL_API) {
+        validateFileMeta(selectedFile);
+        const formData = new FormData();
+        formData.append("title", title.trim() || selectedFile.name);
+        formData.append("type", docType);
+        formData.append("file", selectedFile);
+        payload = formData;
+      } else {
+        const fileMeta = await readFileValidated(selectedFile);
+        payload = {
           title: title.trim() || selectedFile.name,
           type: docType,
           ...fileMeta,
-        },
-        user
-      );
+        };
+      }
+      await apaarApi.uploadStudentDocument(student.id, payload, user);
       toast.success("Document uploaded to your secure vault");
       setTitle("");
       setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       onUpdated?.();
     } catch (err) {
       toast.error(err.message || "Upload failed");
@@ -107,8 +129,16 @@ export default function StudentDocumentVault({ student, onUpdated }) {
     if (!file) return;
     setBusyDocId(doc.id);
     try {
-      const fileMeta = await readFileValidated(file);
-      await apaarApi.replaceStudentDocument(student.id, doc.id, fileMeta, user);
+      let payload;
+      if (USE_REAL_API) {
+        validateFileMeta(file);
+        const formData = new FormData();
+        formData.append("file", file);
+        payload = formData;
+      } else {
+        payload = await readFileValidated(file);
+      }
+      await apaarApi.replaceStudentDocument(student.id, doc.id, payload, user);
       toast.success(`Replaced ${doc.title}`);
       onUpdated?.();
     } catch (err) {
@@ -131,13 +161,33 @@ export default function StudentDocumentVault({ student, onUpdated }) {
     }
   };
 
-  const handleDownload = (doc) => {
+  const handleDownload = async (doc) => {
     if (doc.dataUrl) {
       const link = document.createElement("a");
       link.href = doc.dataUrl;
       link.download = doc.fileName;
       link.click();
       return;
+    }
+    if (USE_REAL_API) {
+      try {
+        const res = await api.get(
+          `/students/${student.id}/documents/${doc.id}/file`,
+          { responseType: "blob" }
+        );
+        const contentType = String(res.headers?.["content-type"] || "");
+        const blobUrl = URL.createObjectURL(res.data);
+        const link = document.createElement("a");
+        link.href = blobUrl;
+        link.download = contentType.startsWith("text/plain")
+          ? `${doc.fileName}.txt`
+          : doc.fileName;
+        link.click();
+        URL.revokeObjectURL(blobUrl);
+        return;
+      } catch {
+        // Fallback to demo text summary below if binary unavailable
+      }
     }
     const content = doc.previewText || `${doc.title}\nFile: ${doc.fileName}\nStatus: ${doc.status}`;
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -148,6 +198,36 @@ export default function StudentDocumentVault({ student, onUpdated }) {
     link.click();
     URL.revokeObjectURL(url);
     toast.success(`Downloaded demo copy of ${doc.fileName}`);
+  };
+
+  const handlePreview = async (doc) => {
+    if (previewBlobUrl) {
+      URL.revokeObjectURL(previewBlobUrl);
+      setPreviewBlobUrl("");
+    }
+    if (!doc.dataUrl && USE_REAL_API) {
+      try {
+        const res = await api.get(
+          `/students/${student.id}/documents/${doc.id}/file`,
+          { responseType: "blob" }
+        );
+        const contentType = String(res.headers?.["content-type"] || "");
+        if (!contentType.startsWith("text/plain")) {
+          setPreviewBlobUrl(URL.createObjectURL(res.data));
+        }
+      } catch {
+        // Fallback cleanly to previewText box
+      }
+    }
+    setPreviewDoc(doc);
+  };
+
+  const closePreview = () => {
+    if (previewBlobUrl) {
+      URL.revokeObjectURL(previewBlobUrl);
+      setPreviewBlobUrl("");
+    }
+    setPreviewDoc(null);
   };
 
   const documents = student.documents || [];
@@ -209,6 +289,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
               Select File (PDF/JPG/PNG)
             </label>
             <input
+              ref={fileInputRef}
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
               onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
@@ -283,7 +364,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
                 {doc.note && (
                   <p
                     className={`mt-2.5 rounded-2xl px-3.5 py-2 text-xs ${
-                      doc.status === "Correction Needed"
+                      ["Correction Needed", "Rejected"].includes(doc.status)
                         ? "bg-red-50 text-red-700"
                         : "bg-white/50 text-slate-600 backdrop-blur-xs"
                     }`}
@@ -297,7 +378,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setPreviewDoc(doc)}
+                    onClick={() => handlePreview(doc)}
                     className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     <Eye className="h-3.5 w-3.5" />
@@ -350,7 +431,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
       {/* Document Preview Modal */}
       <EmeraldModal
         isOpen={Boolean(previewDoc)}
-        onClose={() => setPreviewDoc(null)}
+        onClose={closePreview}
         icon={FileText}
         maxWidth="max-w-xl"
         title={previewDoc?.title || "Document Preview"}
@@ -359,15 +440,17 @@ export default function StudentDocumentVault({ student, onUpdated }) {
         }
       >
         {previewDoc &&
-          (previewDoc.dataUrl && previewDoc.mimeType.startsWith("image/") ? (
+          ((previewDoc.dataUrl || previewBlobUrl) &&
+          previewDoc.mimeType.startsWith("image/") ? (
             <img
-              src={previewDoc.dataUrl}
+              src={previewDoc.dataUrl || previewBlobUrl}
               alt={previewDoc.title}
               className="mx-auto max-h-80 rounded-2xl border border-[#BFDBFE] object-contain"
             />
-          ) : previewDoc.dataUrl && previewDoc.mimeType === "application/pdf" ? (
+          ) : (previewDoc.dataUrl || previewBlobUrl) &&
+            previewDoc.mimeType === "application/pdf" ? (
             <iframe
-              src={previewDoc.dataUrl}
+              src={previewDoc.dataUrl || previewBlobUrl}
               title={previewDoc.title}
               className="h-80 w-full rounded-2xl border border-[#BFDBFE]"
             />

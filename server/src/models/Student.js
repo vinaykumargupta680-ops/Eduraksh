@@ -37,22 +37,7 @@ const studentSchema = new mongoose.Schema(
     },
     schooling: {
       type: mongoose.Schema.Types.Mixed,
-      default: () => ({
-        class10: {
-          board: "CBSE",
-          school: "Demo Senior Secondary School",
-          year: 2021,
-          score: "—",
-          certificateNo: "DEMO-X",
-        },
-        class12: {
-          board: "CBSE",
-          school: "Demo Senior Secondary School",
-          year: 2023,
-          score: "—",
-          certificateNo: "DEMO-XII",
-        },
-      }),
+      default: () => ({}),
     },
     backlogs: { type: [mongoose.Schema.Types.Mixed], default: [] },
     certificates: { type: [mongoose.Schema.Types.Mixed], default: [] },

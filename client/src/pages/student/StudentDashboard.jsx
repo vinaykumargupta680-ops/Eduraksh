@@ -76,7 +76,7 @@ const SECTION_META = {
  * My QR Code, Verification Requests, Notifications, and Settings.
  */
 export default function StudentDashboard() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState("dashboard");
   const [student, setStudent] = useState(null);
   const [token, setToken] = useState(null);
@@ -87,7 +87,10 @@ export default function StudentDashboard() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   const studentId = user?.studentId || null;
-  const loadStudent = () => setRefreshKey((k) => k + 1);
+  const loadStudent = () => {
+    setRefreshKey((k) => k + 1);
+    refreshUser?.();
+  };
 
   useEffect(() => {
     if (!studentId) return undefined;

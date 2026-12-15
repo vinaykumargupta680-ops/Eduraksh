@@ -116,7 +116,7 @@ export default function StudentSecuritySection({
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Enter current password (demo123)"
+              placeholder="Enter current password"
               className={inputClass}
             />
           </div>

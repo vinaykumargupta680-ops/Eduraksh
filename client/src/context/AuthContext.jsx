@@ -83,10 +83,28 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const refreshUser = async () => {
+    if (import.meta.env.VITE_USE_API !== "true") return null;
+    if (!sessionStorage.getItem("token")) return null;
+    try {
+      const res = await apaarApi.getMe();
+      if (res?.user) {
+        sessionStorage.setItem("user", JSON.stringify(res.user));
+        setUser(res.user);
+        return res.user;
+      }
+    } catch {
+      // Preserve current session on transient network errors
+    }
+    return null;
+  };
+
   const isAuthenticated = Boolean(user && sessionStorage.getItem("token"));
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, isAuthenticated, login, register, logout, refreshUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

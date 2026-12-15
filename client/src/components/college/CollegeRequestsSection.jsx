@@ -149,6 +149,10 @@ export default function CollegeRequestsSection({
         <button
           type="button"
           onClick={() => {
+            if (students.length === 0) {
+              toast.error("Enroll at least one student before sending verification requests.");
+              return;
+            }
             setForm((f) => ({ ...f, studentId: students[0]?.id || f.studentId }));
             setModalOpen(true);
           }}

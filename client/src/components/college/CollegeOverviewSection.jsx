@@ -221,27 +221,33 @@ export default function CollegeOverviewSection({
             </div>
 
             <div className="mt-5 grid grid-cols-3 gap-2 text-center">
-              {departments.slice(0, 3).map((d, i) => {
-                const tones = [
-                  "bg-[#DBEAFE] text-[#0F254A]",
-                  "bg-[#fbe4d4] text-[#843c16]",
-                  "bg-[#e3ebff] text-[#1d3a8a]",
-                ];
-                return (
-                  <div key={d.id} className="group flex flex-col items-center">
-                    <div
-                      className={`flex h-11 w-11 items-center justify-center rounded-full font-mono text-xs font-extrabold transition-transform duration-300 group-hover:scale-110 group-hover:-translate-y-0.5 ${
-                        tones[i % tones.length]
-                      }`}
-                    >
-                      {d.code}
+              {departments.length === 0 ? (
+                <p className="col-span-3 rounded-2xl bg-[#F7FAFE] px-3 py-4 text-xs text-slate-500">
+                  No departments configured yet.
+                </p>
+              ) : (
+                departments.slice(0, 3).map((d, i) => {
+                  const tones = [
+                    "bg-[#DBEAFE] text-[#0F254A]",
+                    "bg-[#fbe4d4] text-[#843c16]",
+                    "bg-[#e3ebff] text-[#1d3a8a]",
+                  ];
+                  return (
+                    <div key={d.id} className="group flex flex-col items-center">
+                      <div
+                        className={`flex h-11 w-11 items-center justify-center rounded-full font-mono text-xs font-extrabold transition-transform duration-300 group-hover:scale-110 group-hover:-translate-y-0.5 ${
+                          tones[i % tones.length]
+                        }`}
+                      >
+                        {d.code}
+                      </div>
+                      <p className="mt-1.5 truncate text-[11px] font-bold text-[#0B1D3A]">
+                        {d.facultyCount} Staff
+                      </p>
                     </div>
-                    <p className="mt-1.5 truncate text-[11px] font-bold text-[#0B1D3A]">
-                      {d.facultyCount} Staff
-                    </p>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
 
@@ -521,35 +527,41 @@ export default function CollegeOverviewSection({
           </div>
 
           <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
-            {documents.slice(0, 3).map((doc, idx) => {
-              const tints = [
-                "bg-[#E4EEFC] text-[#0F254A]",
-                "bg-[#e9effc] text-[#1d3a8a]",
-                "bg-[#fbe9dc] text-[#843c16]",
-              ];
-              return (
-                <button
-                  key={`${doc.studentId}-${doc.id}`}
-                  type="button"
-                  onClick={() => onNavigate("documents")}
-                  className="flex min-w-[120px] shrink-0 flex-col justify-between rounded-2xl border border-slate-100 bg-[#F7FAFE] p-2.5 text-left transition hover:border-blue-200 hover:bg-[#F0F5FC] sm:min-w-0 sm:shrink"
-                >
-                  <div
-                    className={`flex h-12 w-full items-center justify-center rounded-xl ${
-                      tints[idx % tints.length]
-                    }`}
+            {documents.length === 0 ? (
+              <p className="col-span-3 w-full rounded-2xl bg-[#F7FAFE] px-3 py-5 text-center text-xs text-slate-500">
+                No documents queued yet.
+              </p>
+            ) : (
+              documents.slice(0, 3).map((doc, idx) => {
+                const tints = [
+                  "bg-[#E4EEFC] text-[#0F254A]",
+                  "bg-[#e9effc] text-[#1d3a8a]",
+                  "bg-[#fbe9dc] text-[#843c16]",
+                ];
+                return (
+                  <button
+                    key={`${doc.studentId}-${doc.id}`}
+                    type="button"
+                    onClick={() => onNavigate("documents")}
+                    className="flex min-w-[120px] shrink-0 flex-col justify-between rounded-2xl border border-slate-100 bg-[#F7FAFE] p-2.5 text-left transition hover:border-blue-200 hover:bg-[#F0F5FC] sm:min-w-0 sm:shrink"
                   >
-                    <FileText className="h-5 w-5" />
-                  </div>
-                  <p className="mt-2 line-clamp-2 text-[11px] font-bold text-[#0B1D3A]">
-                    {doc.title}
-                  </p>
-                  <span className="mt-1 text-[9px] font-medium text-slate-400">
-                    {doc.studentName}
-                  </span>
-                </button>
-              );
-            })}
+                    <div
+                      className={`flex h-12 w-full items-center justify-center rounded-xl ${
+                        tints[idx % tints.length]
+                      }`}
+                    >
+                      <FileText className="h-5 w-5" />
+                    </div>
+                    <p className="mt-2 line-clamp-2 text-[11px] font-bold text-[#0B1D3A]">
+                      {doc.title}
+                    </p>
+                    <span className="mt-1 text-[9px] font-medium text-slate-400">
+                      {doc.studentName}
+                    </span>
+                  </button>
+                );
+              })
+            )}
           </div>
         </div>
 
@@ -584,8 +596,13 @@ export default function CollegeOverviewSection({
           </div>
 
           <div className="mt-3.5 space-y-2.5">
-            {rightTab === "docs"
-              ? documents.slice(0, 3).map((doc) => (
+            {rightTab === "docs" ? (
+              documents.length === 0 ? (
+                <p className="rounded-2xl bg-[#F7FAFE] p-4 text-center text-xs text-slate-500">
+                  No student documents uploaded yet.
+                </p>
+              ) : (
+                documents.slice(0, 3).map((doc) => (
                   <div
                     key={`${doc.studentId}-${doc.id}`}
                     onClick={() => onNavigate("documents")}
@@ -604,23 +621,30 @@ export default function CollegeOverviewSection({
                     </span>
                   </div>
                 ))
-              : auditLogs.slice(0, 3).map((log) => (
-                  <div
-                    key={log.id}
-                    onClick={() => onNavigate("audit")}
-                    className="v22-subcard cursor-pointer rounded-2xl p-3"
-                  >
-                    <p className="truncate text-xs font-bold text-[#0B1D3A]">
-                      {log.action}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                      {log.target}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-slate-400">
-                      {formatDateTime(log.timestamp)}
-                    </p>
-                  </div>
-                ))}
+              )
+            ) : auditLogs.length === 0 ? (
+              <p className="rounded-2xl bg-[#F7FAFE] p-4 text-center text-xs text-slate-500">
+                No campus activity logged yet.
+              </p>
+            ) : (
+              auditLogs.slice(0, 3).map((log) => (
+                <div
+                  key={log.id}
+                  onClick={() => onNavigate("audit")}
+                  className="v22-subcard cursor-pointer rounded-2xl p-3"
+                >
+                  <p className="truncate text-xs font-bold text-[#0B1D3A]">
+                    {log.action}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                    {log.target}
+                  </p>
+                  <p className="mt-0.5 text-[10px] text-slate-400">
+                    {formatDateTime(log.timestamp)}
+                  </p>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

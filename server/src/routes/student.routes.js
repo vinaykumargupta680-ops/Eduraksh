@@ -13,6 +13,7 @@ import { Document } from "../models/Document.js";
 import { Institution } from "../models/Institution.js";
 import { Notification } from "../models/Notification.js";
 import { Student } from "../models/Student.js";
+import { User } from "../models/User.js";
 import { VerificationHistory } from "../models/VerificationHistory.js";
 import { VerificationRequest } from "../models/VerificationRequest.js";
 import { VerificationToken } from "../models/VerificationToken.js";
@@ -503,6 +504,8 @@ router.patch(
         action: "CONSENT_UPDATED",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
         details: `Student set verification sharing consent to ${consentGiven ? "ON" : "OFF"}`,
+        instituteId: student.instituteId,
+        studentId: student.id,
       });
 
       res.json({ consentGiven, status: nextStatus });
@@ -564,6 +567,12 @@ router.patch(
       }
 
       await Student.updateOne({ id: student.id }, { $set: updates });
+      if (updates.name) {
+        await User.updateOne(
+          { studentId: student.id },
+          { $set: { name: updates.name } }
+        );
+      }
 
       await pushStudentActivity(student.id, {
         title: "Profile details updated",
@@ -582,6 +591,8 @@ router.patch(
         action: "PROFILE_UPDATED",
         target: updates.name || student.name,
         details: "Student updated profile information",
+        instituteId: student.instituteId,
+        studentId: student.id,
       });
 
       const { student: updated } = await findStudentOrThrow(student.id);

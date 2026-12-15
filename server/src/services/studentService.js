@@ -101,22 +101,7 @@ export async function hydrateStudents(studentDocs, instituteMap) {
       verificationRequests: reqMap.get(s.id) || [],
       notifications: notifMap.get(s.id) || [],
       consentHistory: s.consentHistory || [],
-      schooling: s.schooling || {
-        class10: {
-          board: "CBSE",
-          school: "Demo Senior Secondary School",
-          year: 2021,
-          score: "—",
-          certificateNo: "DEMO-X",
-        },
-        class12: {
-          board: "CBSE",
-          school: "Demo Senior Secondary School",
-          year: 2023,
-          score: "—",
-          certificateNo: "DEMO-XII",
-        },
-      },
+      schooling: s.schooling || {},
       backlogs: s.backlogs || [],
       certificates: s.certificates || [],
       security: s.security || { twoFactorEnabled: false, accessActivity: [] },
