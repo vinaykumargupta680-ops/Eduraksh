@@ -80,7 +80,11 @@ export default function StudentVerificationSection({ student, onUpdated }) {
     setSubmitting(true);
     try {
       await apaarApi.submitApaarVerification(student.id, apaarInput, user);
-      toast.success("Simulated APAAR verification request submitted");
+      toast.success(
+        student.isDemo
+          ? "Simulated APAAR verification request submitted"
+          : "APAAR ID submitted for institution verification"
+      );
       onUpdated?.();
     } catch (err) {
       toast.error(err.message || "Submission failed");

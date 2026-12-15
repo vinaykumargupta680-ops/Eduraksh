@@ -323,7 +323,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
       <div className="animate-bento-in stagger-1 flex items-start gap-2.5 rounded-2xl border border-[#C7D8F4]/80 bg-[#E8F0FC]/70 px-4 py-3 text-xs text-[#0B1D3A] backdrop-blur-md">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#0F254A]" />
         <span>
-          <strong>College Rule:</strong> College-verified documents (demo workflow) are locked and cannot be deleted or overwritten directly. Pending, correction-needed, or rejected documents can be replaced or deleted anytime.
+          <strong>College Rule:</strong> College-verified documents{student.isDemo ? " (demo workflow)" : ""} are locked and cannot be deleted or overwritten directly. Pending, correction-needed, or rejected documents can be replaced or deleted anytime.
         </span>
       </div>
 
@@ -461,7 +461,7 @@ export default function StudentDocumentVault({ student, onUpdated }) {
           ) : (
             <div className="v22-subcard rounded-2xl p-5 font-mono text-xs whitespace-pre-wrap text-slate-700">
               {previewDoc.previewText ||
-                `Demo Preview: ${previewDoc.title}\nFile: ${previewDoc.fileName}`}
+                `${student.isDemo ? "Demo Preview" : "Document Preview"}: ${previewDoc.title}\nFile: ${previewDoc.fileName}`}
             </div>
           ))}
       </EmeraldModal>

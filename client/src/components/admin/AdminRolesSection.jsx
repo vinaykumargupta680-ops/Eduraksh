@@ -26,7 +26,7 @@ const ROLE_HIERARCHY = [
     role: "Student (Record Owner)",
     scope: "Self Profile & Consent",
     permissions:
-      "Manage academic wallet, submit simulated APAAR status, approve/revoke QR verification consent",
+      "Manage academic wallet, submit APAAR ID for institution verification, manage QR verification consent once eligible",
     cls: "bg-[#E8F0FC] text-[#0F254A]",
   },
 ];
