@@ -66,8 +66,14 @@ router.get(
         return true;
       };
 
-      const allUsers = usersRaw.map(stripMongoMeta);
-      const allInstitutesRaw = instRaw.map(stripMongoMeta);
+      const allUsers = usersRaw.map((u) => ({
+        ...stripMongoMeta(u),
+        isDemo: Boolean(u.isDemo),
+      }));
+      const allInstitutesRaw = instRaw.map((i) => ({
+        ...stripMongoMeta(i),
+        isDemo: Boolean(i.isDemo),
+      }));
       const instMap = new Map(allInstitutesRaw.map((i) => [i.id, i]));
 
       const allHydratedStudents = await hydrateStudents(studentDocs, instMap);
@@ -232,9 +238,11 @@ router.get(
       );
 
       const announcements = announcementsRaw
-        .map(stripMongoMeta)
+        .map((a) => ({ ...stripMongoMeta(a), isDemo: Boolean(a.isDemo) }))
         .filter(matchesScope);
-      const auditLogs = auditLogsRaw.map(stripMongoMeta).filter(matchesScope);
+      const auditLogs = auditLogsRaw
+        .map((l) => ({ ...stripMongoMeta(l), isDemo: Boolean(l.isDemo) }))
+        .filter(matchesScope);
       const monthlyVerificationTrend = buildMonthlyTrendCounts(
         scopedVh,
         (v) => v.verifiedAt,

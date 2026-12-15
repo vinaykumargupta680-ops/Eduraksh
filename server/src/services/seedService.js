@@ -171,6 +171,14 @@ export async function tagSeededDemoRecords() {
     AuditLog.updateMany({ id: { $in: logIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
     Announcement.updateMany({ id: { $in: annIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
   ]);
+
+  await Promise.all([
+    User.updateMany({ id: { $nin: userIds }, isDemo: { $exists: false } }, { $set: { isDemo: false } }),
+    Institution.updateMany({ id: { $nin: instIds }, isDemo: { $exists: false } }, { $set: { isDemo: false } }),
+    Student.updateMany({ id: { $nin: stuIds }, isDemo: { $exists: false } }, { $set: { isDemo: false } }),
+    AuditLog.updateMany({ id: { $nin: logIds }, isDemo: { $exists: false } }, { $set: { isDemo: false } }),
+    Announcement.updateMany({ id: { $nin: annIds }, isDemo: { $exists: false } }, { $set: { isDemo: false } }),
+  ]);
 }
 
 export async function seedIfEmpty() {
