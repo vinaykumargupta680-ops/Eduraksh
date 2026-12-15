@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ClipboardCheck, Plus, QrCode } from "lucide-react";
+import { ClipboardCheck, Plus, QrCode, FileEdit, CheckCircle2, XCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
 import EmeraldModal from "../common/EmeraldModal";
@@ -21,11 +21,13 @@ export default function CollegeRequestsSection({
   instituteId,
   students = [],
   verificationRequests = [],
+  correctionRequests = [],
   onUpdated,
 }) {
   const { user } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [reviewingId, setReviewingId] = useState(null);
   const [form, setForm] = useState({
     studentId: students[0]?.id || "",
     requesterName: "",
@@ -64,7 +66,31 @@ export default function CollegeRequestsSection({
       toast.success(`Active QR token: ${res.token}`);
       onUpdated?.();
     } catch (err) {
-      toast.error(err.message || "QR generation failed");
+      toast.error(err.response?.data?.message || err.message || "QR generation failed");
+    }
+  };
+
+  const handleReviewCorrection = async (reqItem, decision) => {
+    setReviewingId(reqItem.id);
+    try {
+      await apaarApi.reviewCorrectionRequest(
+        reqItem.studentId,
+        reqItem.id,
+        decision,
+        decision === "Approved"
+          ? "Verified & approved by campus nodal office"
+          : "Declined by campus nodal office"
+      );
+      toast.success(`Correction request ${decision.toLowerCase()}`);
+      onUpdated?.();
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          err.message ||
+          "Could not process correction request"
+      );
+    } finally {
+      setReviewingId(null);
     }
   };
 
@@ -171,6 +197,88 @@ export default function CollegeRequestsSection({
           emptyTitle="No verification requests yet"
           emptyMessage="Create a campus verification request or wait for external verifier inquiries."
         />
+      </div>
+
+      {/* Student Profile & Academic Correction Requests */}
+      <div className="animate-bento-in stagger-2 v22-card space-y-3 rounded-3xl p-5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
+              <FileEdit className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="text-base font-extrabold text-[#0B1D3A]">
+                Student Academic &amp; Profile Correction Requests
+              </h3>
+              <p className="text-xs font-medium text-slate-600">
+                Review and approve/reject student-requested changes to institution-controlled or verified profile fields.
+              </p>
+            </div>
+          </div>
+          <span className="rounded-full bg-[#E2ECFB] px-3 py-1 text-xs font-bold text-[#0F254A]">
+            {correctionRequests.filter((c) => c.status === "Pending").length} Pending
+          </span>
+        </div>
+
+        {correctionRequests.length === 0 ? (
+          <p className="py-4 text-center text-xs text-slate-500">
+            No academic correction requests submitted by linked students yet.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {correctionRequests.map((reqItem) => (
+              <div
+                key={reqItem.id}
+                className="v22-subcard flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs"
+              >
+                <div>
+                  <p className="font-bold text-[#0B1D3A]">
+                    {reqItem.studentName} ·{" "}
+                    <span className="font-mono text-[#1D4ED8]">
+                      {Object.entries(reqItem.requestedValues || {})
+                        .map(([k, v]) => `${k} → ${v}`)
+                        .join(" · ")}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-600">
+                    Reason: {reqItem.reason} · {formatDateTime(reqItem.requestedAt)}
+                  </p>
+                </div>
+
+                {reqItem.status === "Pending" ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={reviewingId === reqItem.id}
+                      onClick={() => handleReviewCorrection(reqItem, "Approved")}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-3 py-1.5 text-xs font-bold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      disabled={reviewingId === reqItem.id}
+                      onClick={() => handleReviewCorrection(reqItem, "Rejected")}
+                      className="inline-flex items-center gap-1 rounded-full bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Reject
+                    </button>
+                  </div>
+                ) : (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      reqBadge[reqItem.status] || reqBadge.Pending
+                    }`}
+                  >
+                    {reqItem.status}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <EmeraldModal

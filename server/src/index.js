@@ -3,6 +3,7 @@ import { createApp } from "./app.js";
 import { connectDatabase } from "./config/db.js";
 import { env } from "./config/env.js";
 import {
+  auditAndMigrateIdentityIntegrity,
   repairLeakedDemoDefaults,
   seedIfEmpty,
   tagSeededDemoRecords,
@@ -14,6 +15,14 @@ async function startServer() {
     const seeded = await seedIfEmpty();
     await tagSeededDemoRecords();
     await repairLeakedDemoDefaults();
+    const migration = await auditAndMigrateIdentityIntegrity();
+    if (
+      migration.reverificationRequired > 0 ||
+      migration.snapshotsBackfilled > 0 ||
+      migration.tokensRevoked > 0
+    ) {
+      console.log("Security integrity migration summary:", migration);
+    }
     if (seeded) {
       console.log("Database was empty — inserted fictional Eduraksh demo data.");
     }

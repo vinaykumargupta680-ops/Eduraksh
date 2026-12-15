@@ -39,7 +39,6 @@ import {
   appendAuditLog,
   findStudentOrThrow,
   hydrateStudents,
-  isStudentQrEligible,
   pushStudentActivity,
   stripMongoMeta,
 } from "../services/studentService.js";
@@ -1042,12 +1041,15 @@ router.patch(
   requireStudentAccess({ allowInstitute: false, allowAdmin: true }),
   async (req, res, next) => {
     try {
-      const { student, institute } = await findStudentOrThrow(req.params.id);
+      const { student } = await findStudentOrThrow(req.params.id);
       const consentGiven = Boolean(req.body?.consentGiven);
       if (consentGiven && !student.isDemo) {
-        const eligibility = isStudentQrEligible(student, institute);
-        if (!eligibility.eligible) {
-          throw new HttpError(403, eligibility.reason);
+        if (!student.qrEligible) {
+          throw new HttpError(
+            403,
+            student.qrEligibilityReason ||
+              "Identity and APAAR verification must be approved by your institution before enabling QR sharing."
+          );
         }
       }
       const nextStatus = consentGiven ? "Verified" : "Consent Off";

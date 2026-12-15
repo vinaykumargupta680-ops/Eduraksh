@@ -1,9 +1,20 @@
 import { useEffect, useState } from "react";
-import { User, Camera, Save, AlertCircle, CheckCircle2, Building2, Clock } from "lucide-react";
+import {
+  User,
+  Camera,
+  Save,
+  AlertCircle,
+  CheckCircle2,
+  Building2,
+  Clock,
+  Lock,
+  FileEdit,
+  Send,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
-import { isValidApaar } from "../../utils/apaar";
+import { formatDateTime, isValidApaar } from "../../utils/apaar";
 
 /**
  * My Profile view styled in Dashboard V22 forest-emerald and mint bento cards.
@@ -33,9 +44,63 @@ export default function StudentProfileSection({ student, onUpdated }) {
   });
   const [linking, setLinking] = useState(false);
 
+  const isStudentRole = user?.role === "student";
   const isLinked =
     Boolean(student.instituteId) && student.institutionLinkStatus !== "unlinked";
   const isPendingLink = student.institutionLinkStatus === "pending_approval";
+  const isIdentityVerified =
+    student.institutionVerification?.status === "Verified" ||
+    student.apaarVerification?.status === "Verified";
+
+  const [corrForm, setCorrForm] = useState({
+    field: "course",
+    requestedValue: "",
+    reason: "",
+  });
+  const [submittingCorr, setSubmittingCorr] = useState(false);
+
+  const correctionFieldCurrent = {
+    course: student.course || "",
+    branch: student.branch || "",
+    enrollmentNo: student.enrollmentNo || "",
+    admissionYear: String(student.admissionYear || ""),
+    university: student.university || "",
+    name: student.name || "",
+    dob: student.dob || "",
+    apaarId: student.apaarId || "",
+  };
+
+  const studentSig = JSON.stringify([
+    student.id,
+    student.name || "",
+    student.dob || "",
+    student.gender || "",
+    student.mobile || "",
+    student.email || "",
+    student.university || "",
+    student.course || "",
+    student.branch || "",
+    student.enrollmentNo || "",
+    student.apaarId || "",
+    student.photoUrl || "",
+  ]);
+  const [prevStudentSig, setPrevStudentSig] = useState(studentSig);
+  if (studentSig !== prevStudentSig) {
+    setPrevStudentSig(studentSig);
+    setForm({
+      name: student.name || "",
+      dob: student.dob || "",
+      gender: student.gender || "",
+      mobile: student.mobile || "",
+      email: student.email || "",
+      university: student.university || "",
+      course: student.course || "",
+      branch: student.branch || "",
+      enrollmentNo: student.enrollmentNo || "",
+      apaarId: student.apaarId || "",
+      photoUrl: student.photoUrl || "",
+    });
+  }
 
   useEffect(() => {
     if (isLinked && !isPendingLink) return undefined;
@@ -111,21 +176,83 @@ export default function StudentProfileSection({ student, onUpdated }) {
     }
     setSaving(true);
     try {
-      await apaarApi.updateStudentProfile(student.id, form, user);
-      toast.success("Student profile updated successfully");
+      const payload = isStudentRole
+        ? {
+            name: form.name,
+            dob: form.dob,
+            gender: form.gender,
+            mobile: form.mobile,
+            email: form.email,
+            apaarId: form.apaarId,
+            photoUrl: form.photoUrl,
+          }
+        : form;
+      const updated = await apaarApi.updateStudentProfile(
+        student.id,
+        payload,
+        user
+      );
+      const changedIdentity =
+        form.name.trim() !== (student.name || "").trim() ||
+        form.dob.trim() !== (student.dob || "").trim() ||
+        form.apaarId.trim() !== (student.apaarId || "").trim();
+      if (isStudentRole && isIdentityVerified && changedIdentity) {
+        toast(
+          `Profile saved. Identity change reset verification to ${updated?.apaarVerification?.status || "Pending"} and revoked active QR passes until your institution re-approves.`,
+          { duration: 5000 }
+        );
+      } else {
+        toast.success("Student profile updated successfully");
+      }
       onUpdated?.();
     } catch (err) {
-      toast.error(err.message || "Failed to update profile");
+      toast.error(
+        err.response?.data?.message || err.message || "Failed to update profile"
+      );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleCorrectionSubmit = async (e) => {
+    e.preventDefault();
+    if (!corrForm.requestedValue.trim()) {
+      toast.error("Enter the corrected value you are requesting");
+      return;
+    }
+    if (corrForm.reason.trim().length < 5) {
+      toast.error("Provide a reason of at least 5 characters");
+      return;
+    }
+    setSubmittingCorr(true);
+    try {
+      await apaarApi.submitCorrectionRequest(student.id, {
+        requestedValues: { [corrForm.field]: corrForm.requestedValue.trim() },
+        reason: corrForm.reason.trim(),
+      });
+      toast.success("Correction request sent to your institution officer");
+      setCorrForm((prev) => ({ ...prev, requestedValue: "", reason: "" }));
+      onUpdated?.();
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          err.message ||
+          "Could not submit correction request"
+      );
+    } finally {
+      setSubmittingCorr(false);
     }
   };
 
   const inputClass =
     "mt-1.5 w-full rounded-2xl border border-blue-950/10 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 backdrop-blur-xs transition focus:border-[#0F254A] focus:bg-white/90 focus:ring-2 focus:ring-[#0F254A]/15 focus:outline-none";
 
+  const lockedClass =
+    "mt-1.5 w-full cursor-not-allowed rounded-2xl border border-slate-200 bg-slate-100/80 px-3.5 py-2.5 text-sm text-slate-500";
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <div className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4">
       {/* V22 Crisp White Profile Header Card (Video 00:03) */}
       <div className="animate-bento-in v22-card flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5 sm:p-6">
         <div className="flex items-center gap-4">
@@ -378,50 +505,71 @@ export default function StudentProfileSection({ student, onUpdated }) {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
               Affiliated University
+              {isStudentRole && <Lock className="h-3 w-3 text-slate-400" />}
             </label>
             <input
               type="text"
               name="university"
+              disabled={isStudentRole}
               value={form.university}
               onChange={handleChange}
-              className={inputClass}
+              placeholder={isStudentRole ? "Institution Managed" : ""}
+              className={isStudentRole ? lockedClass : inputClass}
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
               Course &amp; Branch
+              {isStudentRole && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold normal-case text-slate-500">
+                  <Lock className="h-2.5 w-2.5" /> Institution Managed
+                </span>
+              )}
             </label>
             <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <input
                 type="text"
                 name="course"
+                disabled={isStudentRole}
                 value={form.course}
                 onChange={handleChange}
                 placeholder="Course (e.g. B.Tech)"
-                className="rounded-2xl border border-blue-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#0F254A] focus:bg-white focus:outline-none"
+                className={
+                  isStudentRole
+                    ? "cursor-not-allowed rounded-2xl border border-slate-200 bg-slate-100/80 px-3 py-2.5 text-sm text-slate-500"
+                    : "rounded-2xl border border-blue-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#0F254A] focus:bg-white focus:outline-none"
+                }
               />
               <input
                 type="text"
                 name="branch"
+                disabled={isStudentRole}
                 value={form.branch}
                 onChange={handleChange}
                 placeholder="Branch"
-                className="rounded-2xl border border-blue-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#0F254A] focus:bg-white focus:outline-none sm:col-span-2"
+                className={
+                  isStudentRole
+                    ? "cursor-not-allowed rounded-2xl border border-slate-200 bg-slate-100/80 px-3 py-2.5 text-sm text-slate-500 sm:col-span-2"
+                    : "rounded-2xl border border-blue-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#0F254A] focus:bg-white focus:outline-none sm:col-span-2"
+                }
               />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
               Enrollment Number
+              {isStudentRole && <Lock className="h-3 w-3 text-slate-400" />}
             </label>
             <input
               type="text"
               name="enrollmentNo"
+              disabled={isStudentRole}
               value={form.enrollmentNo}
               onChange={handleChange}
-              className={`${inputClass} font-mono`}
+              placeholder={isStudentRole ? "Assigned by Institution" : ""}
+              className={`${isStudentRole ? lockedClass : inputClass} font-mono`}
             />
           </div>
         </div>
@@ -450,6 +598,11 @@ export default function StudentProfileSection({ student, onUpdated }) {
               <AlertCircle className="h-3.5 w-3.5" /> {apaarError}
             </p>
           )}
+          {isIdentityVerified && (
+            <p className="mt-2 text-[11px] font-medium text-[#0F254A]/80">
+              Security Notice: Modifying verified Name, Date of Birth, or APAAR ID automatically resets institutional verification to Pending and revokes active QR tokens.
+            </p>
+          )}
         </div>
 
         <div className="flex justify-end border-t border-slate-100 pt-4">
@@ -464,5 +617,151 @@ export default function StudentProfileSection({ student, onUpdated }) {
         </div>
       </div>
     </form>
+
+      {/* Academic & Verified Profile Correction Request Workflow */}
+      {isStudentRole && (
+        <div className="animate-bento-in stagger-2 v22-card space-y-4 rounded-3xl p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
+                <FileEdit className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-extrabold text-[#0B1D3A]">
+                  Request Academic / Profile Correction
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Institution-controlled fields (Course, Branch, Enrollment No, Admission Year) require college officer approval.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {!isLinked || isPendingLink ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs font-medium text-amber-900">
+              Link your student account to an approved institution above before submitting academic correction requests.
+            </div>
+          ) : (
+            <form onSubmit={handleCorrectionSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Field to Correct
+                </label>
+                <select
+                  value={corrForm.field}
+                  onChange={(e) =>
+                    setCorrForm((prev) => ({
+                      ...prev,
+                      field: e.target.value,
+                      requestedValue: "",
+                    }))
+                  }
+                  className={inputClass}
+                >
+                  <option value="course">Course</option>
+                  <option value="branch">Branch / Department</option>
+                  <option value="enrollmentNo">Enrollment Number</option>
+                  <option value="admissionYear">Admission Year</option>
+                  <option value="university">Affiliated University</option>
+                  <option value="name">Verified Name</option>
+                  <option value="dob">Date of Birth</option>
+                  <option value="apaarId">APAAR ID (12 digits)</option>
+                </select>
+              </div>
+              <div className="sm:col-span-4">
+                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Requested Value (Current: {correctionFieldCurrent[corrForm.field] || "Not set"})
+                </label>
+                <input
+                  type={
+                    corrForm.field === "dob"
+                      ? "date"
+                      : corrForm.field === "admissionYear"
+                        ? "number"
+                        : "text"
+                  }
+                  value={corrForm.requestedValue}
+                  onChange={(e) =>
+                    setCorrForm((prev) => ({ ...prev, requestedValue: e.target.value }))
+                  }
+                  placeholder={`Enter corrected ${corrForm.field}`}
+                  className={inputClass}
+                />
+              </div>
+              <div className="sm:col-span-5">
+                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Reason / Supporting Note
+                </label>
+                <div className="mt-1.5 flex gap-2">
+                  <input
+                    type="text"
+                    value={corrForm.reason}
+                    onChange={(e) =>
+                      setCorrForm((prev) => ({ ...prev, reason: e.target.value }))
+                    }
+                    placeholder="e.g. Official branch transfer approved by Dean"
+                    className="w-full rounded-2xl border border-blue-950/10 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0F254A] focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submittingCorr}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0F254A] px-4 py-2 text-xs font-extrabold text-[#93C5FD] transition hover:bg-[#1E40AF] disabled:opacity-60"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    {submittingCorr ? "Sending..." : "Submit"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+
+          {(student.correctionRequests || []).length > 0 && (
+            <div className="space-y-2 border-t border-slate-100 pt-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Submitted Correction Requests
+              </p>
+              {student.correctionRequests.map((reqItem) => (
+                <div
+                  key={reqItem.id}
+                  className="v22-subcard flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-xs"
+                >
+                  <div>
+                    <span className="font-bold text-[#0B1D3A]">
+                      {(reqItem.requestedFields || []).join(", ")}
+                    </span>
+                    <span className="mx-2 text-slate-400">→</span>
+                    <span className="font-mono text-slate-700">
+                      {Object.entries(reqItem.requestedValues || {})
+                        .map(([k, v]) => `${k}: ${v}`)
+                        .join(" · ")}
+                    </span>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Reason: {reqItem.reason}
+                      {reqItem.reviewNote ? ` · Officer Note: ${reqItem.reviewNote}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        reqItem.status === "Approved"
+                          ? "bg-blue-100 text-blue-800"
+                          : reqItem.status === "Rejected"
+                            ? "bg-red-100 text-red-700"
+                            : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {reqItem.status}
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      {formatDateTime(reqItem.requestedAt)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

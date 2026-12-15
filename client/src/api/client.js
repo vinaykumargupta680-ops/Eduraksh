@@ -161,10 +161,12 @@ export const apaarApi = {
   async verifyToken(token, options) {
     if (USE_REAL_API) {
       const res = await api.get(`/verify/${token}`, {
-        params:
-          options?.recordHistory === false
+        params: {
+          ...(options?.recordHistory === false
             ? { recordHistory: "false" }
-            : undefined,
+            : {}),
+          _ts: Date.now(),
+        },
       });
       return res.data;
     }
@@ -277,6 +279,27 @@ export const apaarApi = {
       decision,
       actor
     );
+  },
+
+  async getCorrectionRequests(studentId) {
+    if (USE_REAL_API) {
+      const res = await api.get(`/students/${studentId}/correction-requests`);
+      return res.data;
+    }
+    return [];
+  },
+
+  async submitCorrectionRequest(studentId, payload) {
+    const res = await api.post(`/students/${studentId}/correction-requests`, payload);
+    return res.data;
+  },
+
+  async reviewCorrectionRequest(studentId, requestId, decision, reviewNote = "") {
+    const res = await api.patch(
+      `/students/${studentId}/correction-requests/${requestId}`,
+      { decision, reviewNote }
+    );
+    return res.data;
   },
 
   async markNotificationRead(studentId, notificationId) {

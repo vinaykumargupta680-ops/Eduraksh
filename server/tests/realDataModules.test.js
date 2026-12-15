@@ -10,6 +10,7 @@ import {
   buildMonthlyTrendCounts,
   isStudentQrEligible,
 } from "../src/services/studentService.js";
+import { buildVerifiedSnapshot } from "../src/services/integrityService.js";
 import {
   buildBulkTemplateXlsxBuffer,
   parseSpreadsheetBuffer,
@@ -138,13 +139,29 @@ describe("Eduraksh Official API Integrations, Excel/CSV Import & Dynamic Analyti
     };
     assert.equal(isStudentQrEligible(linkedPendingCampus, pendingInst).eligible, false);
 
-    const eligibleReal = {
+    const studentBase = {
       id: "s4",
       isDemo: false,
+      name: "Clean Student",
+      dob: "2004-06-15",
+      apaarId: "901234567890",
+      course: "B.Tech",
+      branch: "CSE",
+      enrollmentNo: "INST/2025/04",
+      admissionYear: 2025,
       instituteId: "inst-real",
       institutionLinkStatus: "linked",
+      recordStatus: "Active",
       institutionVerification: { status: "Verified" },
-      apaarVerification: { status: "Pending" },
+      apaarVerification: { status: "Verified" },
+    };
+    const eligibleReal = {
+      ...studentBase,
+      verifiedSnapshot: buildVerifiedSnapshot(
+        studentBase,
+        approvedInst,
+        "Campus Officer"
+      ),
     };
     assert.equal(isStudentQrEligible(eligibleReal, approvedInst).eligible, true);
   });

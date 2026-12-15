@@ -87,7 +87,7 @@ export default function StudentVerificationSection({ student, onUpdated }) {
       );
       onUpdated?.();
     } catch (err) {
-      toast.error(err.message || "Submission failed");
+      toast.error(err.response?.data?.message || err.message || "Submission failed");
     } finally {
       setSubmitting(false);
     }
@@ -221,8 +221,8 @@ export default function StudentVerificationSection({ student, onUpdated }) {
           </button>
         </div>
 
-        {/* Demo Status Simulator Pills (Demo accounts only) */}
-        {student.isDemo && (
+        {/* Demo Status Simulator Pills (Non-student reviewers in Demo mode only) */}
+        {student.isDemo && user?.role !== "student" && (
           <div className="mt-5 border-t border-slate-100 pt-4">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Demo Status Simulator (For Judge Walkthrough)

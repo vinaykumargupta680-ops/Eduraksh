@@ -256,6 +256,7 @@ export default function InstituteDashboard() {
             instituteId={data.institute?.id || instituteId}
             students={data.students}
             verificationRequests={data.verificationRequests}
+            correctionRequests={data.correctionRequests || []}
             onUpdated={loadDashboard}
           />
         );

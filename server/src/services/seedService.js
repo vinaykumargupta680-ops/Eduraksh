@@ -6,11 +6,19 @@ import { Department } from "../models/Department.js";
 import { Document } from "../models/Document.js";
 import { Institution } from "../models/Institution.js";
 import { Notification } from "../models/Notification.js";
+import { ProfileCorrectionRequest } from "../models/ProfileCorrectionRequest.js";
 import { Student } from "../models/Student.js";
 import { User } from "../models/User.js";
 import { VerificationHistory } from "../models/VerificationHistory.js";
 import { VerificationRequest } from "../models/VerificationRequest.js";
 import { VerificationToken } from "../models/VerificationToken.js";
+import {
+  buildVerifiedSnapshot,
+  hasValidIdentitySnapshot,
+  revokeActiveStudentTokens,
+} from "./integrityService.js";
+import { appendAuditLog } from "./studentService.js";
+import { createId, isValidApaar, maskApaarId } from "../utils/apaar.js";
 import { createInitialSeedData } from "./seedData.js";
 
 function withDescendingOrder(items) {
@@ -243,16 +251,310 @@ export async function repairLeakedDemoDefaults() {
         { instituteId: null },
         { instituteId: "" },
         { institutionLinkStatus: { $ne: "linked" } },
-        {
-          $and: [
-            { "institutionVerification.status": { $ne: "Verified" } },
-            { "apaarVerification.status": { $ne: "Verified" } },
-          ],
-        },
+        { "institutionVerification.status": { $ne: "Verified" } },
+        { "apaarVerification.status": { $ne: "Verified" } },
       ],
     },
     { $set: { consentGiven: false } }
   );
+}
+
+/**
+ * Audits all existing verified records and QR tokens on startup (idempotent).
+ * - Preserves legitimate academic records, user accounts, and institution links.
+ * - Flags/resets verified non-demo records that experienced post-verification student edits
+ *   or lack clean two-party (Institution + APAAR) integrity, revoking their tokens.
+ * - Backfills verifiedSnapshot onto cleanly verified accounts and deduplicates active tokens.
+ */
+export async function auditAndMigrateIdentityIntegrity() {
+  const [institutes, students, allActiveTokens, studentProfileEditLogs] =
+    await Promise.all([
+      Institution.find({}).lean(),
+      Student.find({}).lean(),
+      VerificationToken.find({ revoked: false })
+        .sort({ sortOrder: -1, createdAt: -1 })
+        .lean(),
+      AuditLog.find({
+        action: "PROFILE_UPDATED",
+        actorRole: "Student",
+      })
+        .select("studentId target timestamp details")
+        .lean(),
+    ]);
+
+  const instMap = new Map(institutes.map((inst) => [inst.id, inst]));
+  const activeTokensByStudent = new Map();
+  for (const t of allActiveTokens) {
+    if (!activeTokensByStudent.has(t.studentId)) {
+      activeTokensByStudent.set(t.studentId, []);
+    }
+    activeTokensByStudent.get(t.studentId).push(t);
+  }
+
+  const summary = {
+    reverificationRequired: 0,
+    snapshotsBackfilled: 0,
+    tokensRevoked: 0,
+  };
+  const now = new Date().toISOString();
+
+  for (const s of students) {
+    const inst = s.instituteId ? instMap.get(s.instituteId) : null;
+    const activeTokens = activeTokensByStudent.get(s.id) || [];
+
+    if (s.isDemo) {
+      const demoVerified =
+        s.apaarVerification?.status === "Verified" ||
+        s.institutionVerification?.status === "Verified";
+      if (demoVerified && !s.verifiedSnapshot) {
+        const verifiedAt =
+          s.institutionVerification?.verifiedAt ||
+          s.apaarVerification?.reviewedAt ||
+          now;
+        const verifiedBy =
+          s.institutionVerification?.verifiedBy ||
+          `${inst?.name || "Demo Nodal Cell"}`;
+        await Student.updateOne(
+          { id: s.id },
+          {
+            $set: {
+              institutionVerification: {
+                status: "Verified",
+                verifiedBy,
+                verifiedAt,
+                note: "Verified demo institution record.",
+              },
+              verifiedSnapshot: buildVerifiedSnapshot(
+                s,
+                inst,
+                verifiedBy,
+                verifiedAt
+              ),
+            },
+          }
+        );
+        summary.snapshotsBackfilled += 1;
+      }
+
+      if (activeTokens.length > 1) {
+        const canonicalDemoToken =
+          s.id === "stu-1"
+            ? "demo-valid-token"
+            : s.id === "stu-2"
+              ? "verify-priya-2026"
+              : activeTokens[0]?.token;
+        const keepTokens = activeTokens.some((t) => t.token === canonicalDemoToken)
+          ? [canonicalDemoToken]
+          : [activeTokens[0].token];
+        const rev = await revokeActiveStudentTokens({
+          studentId: s.id,
+          actorName: "System Integrity Migration",
+          actorRole: "System",
+          reason: "Revoked superseded demo duplicate QR tokens",
+          keepTokens,
+        });
+        summary.tokensRevoked += rev.modifiedCount;
+      }
+      continue;
+    }
+
+    const apaarVerified = s.apaarVerification?.status === "Verified";
+    const instVerified = s.institutionVerification?.status === "Verified";
+    const hasValidApaarId = isValidApaar(s.apaarId);
+    const isLinkedApproved =
+      Boolean(s.instituteId) &&
+      s.institutionLinkStatus === "linked" &&
+      inst?.status === "approved";
+
+    if (!apaarVerified && !instVerified) {
+      if (activeTokens.length > 0) {
+        const rev = await revokeActiveStudentTokens({
+          studentId: s.id,
+          actorName: "System Integrity Migration",
+          actorRole: "System",
+          reason: "Revoked stale QR token on unverified student record",
+        });
+        summary.tokensRevoked += rev.modifiedCount;
+      }
+      if (s.consentGiven || s.verifiedSnapshot) {
+        await Student.updateOne(
+          { id: s.id },
+          { $set: { consentGiven: false, verifiedSnapshot: null } }
+        );
+      }
+      continue;
+    }
+
+    if (s.verifiedSnapshot) {
+      const snapCheck = hasValidIdentitySnapshot(s);
+      if (
+        snapCheck.valid &&
+        apaarVerified &&
+        instVerified &&
+        isLinkedApproved &&
+        hasValidApaarId &&
+        s.recordStatus === "Active"
+      ) {
+        if (activeTokens.length > 1) {
+          const rev = await revokeActiveStudentTokens({
+            studentId: s.id,
+            actorName: "System Integrity Migration",
+            actorRole: "System",
+            reason: "Revoked duplicate older active QR token(s)",
+            keepTokens: [activeTokens[0].token],
+          });
+          summary.tokensRevoked += rev.modifiedCount;
+        }
+        continue;
+      }
+    }
+
+    // Legacy verified student without snapshot OR invalidated snapshot: verify audit trail
+    const verifiedAt =
+      s.institutionVerification?.verifiedAt ||
+      s.apaarVerification?.reviewedAt ||
+      s.apaarVerification?.submittedAt ||
+      "9999";
+
+    const postVerifyEdits = studentProfileEditLogs.filter(
+      (log) =>
+        (log.studentId === s.id || log.target === s.name) &&
+        String(log.timestamp || "") >= String(verifiedAt)
+    );
+
+    let reverifyReason = "";
+    if (s.verifiedSnapshot) {
+      const snapCheck = hasValidIdentitySnapshot(s);
+      if (!snapCheck.valid) reverifyReason = snapCheck.reason;
+    }
+    if (!reverifyReason && (!apaarVerified || !instVerified)) {
+      reverifyReason =
+        "Verification lacks complete two-step institution confirmation; re-verification required.";
+    }
+    if (!reverifyReason && !isLinkedApproved) {
+      reverifyReason =
+        "Student institution link or institute approval is inactive; re-verification required.";
+    }
+    if (!reverifyReason && !hasValidApaarId) {
+      reverifyReason =
+        "Valid 12-digit APAAR ID missing on verified record; re-verification required.";
+    }
+    if (!reverifyReason && postVerifyEdits.length > 0) {
+      reverifyReason = `Detected ${postVerifyEdits.length} unapproved post-verification student profile modification(s); fresh institutional verification required.`;
+    }
+    if (!reverifyReason && s.recordStatus !== "Active") {
+      reverifyReason = `Record status is ${s.recordStatus}; active verification cannot remain enabled.`;
+    }
+
+    if (reverifyReason) {
+      const resetStatus = hasValidApaarId ? "Pending" : "Not Submitted";
+      await Student.updateOne(
+        { id: s.id },
+        {
+          $set: {
+            consentGiven: false,
+            verifiedSnapshot: null,
+            status: "Active",
+            apaarVerification: {
+              ...(s.apaarVerification || {}),
+              status: resetStatus,
+              reviewedAt: null,
+              correctionNote: reverifyReason,
+              history: [
+                {
+                  id: createId("avh"),
+                  timestamp: now,
+                  status: resetStatus,
+                  note: reverifyReason,
+                },
+                ...(s.apaarVerification?.history || []),
+              ],
+            },
+            institutionVerification: {
+              status: resetStatus,
+              verifiedBy: null,
+              verifiedAt: null,
+              note: reverifyReason,
+            },
+            officialVerification: {
+              status: "Not Connected (Simulation Only)",
+              mode: "SIMULATED",
+              provider: "APAAR / NAD Official API (Not Connected)",
+              gatewayConfigured: false,
+              checkedAt: null,
+              note: "Reset during security integrity migration; official APAAR API not connected.",
+            },
+          },
+        }
+      );
+
+      const rev = await revokeActiveStudentTokens({
+        studentId: s.id,
+        actorName: "System Integrity Migration",
+        actorRole: "System",
+        reason: reverifyReason,
+      });
+      summary.tokensRevoked += rev.modifiedCount;
+      summary.reverificationRequired += 1;
+
+      await Notification.create({
+        id: createId("not"),
+        studentId: s.id,
+        category: "Security",
+        title: "Security Review: Re-verification Required",
+        message: `${reverifyReason} Existing academic records and institution links remain intact.`,
+        timestamp: now,
+        read: false,
+        sortOrder: Date.now(),
+      });
+
+      await appendAuditLog({
+        actorName: "System Integrity Migration",
+        actorRole: "System",
+        action: "SECURITY_MIGRATION_REVERIFY",
+        target: `${s.name} (${maskApaarId(s.apaarId)})`,
+        details: `${reverifyReason} Revoked ${rev.modifiedCount} active QR token(s).`,
+        instituteId: s.instituteId || null,
+        studentId: s.id,
+        isDemo: false,
+      });
+    } else {
+      const verifiedBy =
+        s.institutionVerification?.verifiedBy ||
+        `${inst?.name || "Institution"} Nodal Officer`;
+      const effectiveVerifiedAt =
+        s.institutionVerification?.verifiedAt ||
+        s.apaarVerification?.reviewedAt ||
+        now;
+      await Student.updateOne(
+        { id: s.id },
+        {
+          $set: {
+            verifiedSnapshot: buildVerifiedSnapshot(
+              s,
+              inst,
+              verifiedBy,
+              effectiveVerifiedAt
+            ),
+          },
+        }
+      );
+      summary.snapshotsBackfilled += 1;
+
+      if (activeTokens.length > 1) {
+        const rev = await revokeActiveStudentTokens({
+          studentId: s.id,
+          actorName: "System Integrity Migration",
+          actorRole: "System",
+          reason: "Revoked superseded older active QR token(s)",
+          keepTokens: [activeTokens[0].token],
+        });
+        summary.tokensRevoked += rev.modifiedCount;
+      }
+    }
+  }
+
+  return summary;
 }
 
 export async function seedIfEmpty() {
@@ -271,6 +573,7 @@ export async function resetDatabase() {
     VerificationHistory.deleteMany({}),
     VerificationToken.deleteMany({}),
     Notification.deleteMany({}),
+    ProfileCorrectionRequest.deleteMany({}),
     VerificationRequest.deleteMany({}),
     Document.deleteMany({}),
     AcademicRecord.deleteMany({}),

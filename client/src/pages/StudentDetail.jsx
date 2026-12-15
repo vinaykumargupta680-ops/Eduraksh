@@ -10,6 +10,10 @@ import {
   AlertCircle,
   BookOpen,
   Pencil,
+  Save,
+  FileEdit,
+  CheckCircle2,
+  XCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../components/common/DataTable";
@@ -20,7 +24,7 @@ import EditRecordModal from "../components/EditRecordModal";
 import { apaarApi } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import { useDynamic3D } from "../utils/useDynamic3D";
-import { deriveGrade, formatDate, maskApaarId } from "../utils/apaar";
+import { deriveGrade, formatDate, formatDateTime, maskApaarId } from "../utils/apaar";
 
 /**
  * College/Admin Student Detail page styled in the prominent Navy & Royal Blue 3D theme.
@@ -40,6 +44,16 @@ export default function StudentDetail() {
   const [generatingQr, setGeneratingQr] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [academicForm, setAcademicForm] = useState({
+    course: "",
+    branch: "",
+    enrollmentNo: "",
+    admissionYear: "",
+    university: "",
+    requiredCredits: "",
+  });
+  const [savingAcademic, setSavingAcademic] = useState(false);
+  const [reviewingCorrId, setReviewingCorrId] = useState(null);
 
   const canEditRecords =
     user?.role === "institute" ||
@@ -55,6 +69,17 @@ export default function StudentDetail() {
       .then((data) => {
         if (cancelled) return;
         setStudent(data);
+        setAcademicForm({
+          course: data.course || "",
+          branch: data.branch || "",
+          enrollmentNo: data.enrollmentNo || "",
+          admissionYear: data.admissionYear ? String(data.admissionYear) : "",
+          university: data.university || "",
+          requiredCredits:
+            data.requiredCredits !== null && data.requiredCredits !== undefined
+              ? String(data.requiredCredits)
+              : "",
+        });
         setToken(data.activeToken || null);
         setError("");
         setLoading(false);
@@ -70,6 +95,59 @@ export default function StudentDetail() {
       cancelled = true;
     };
   }, [id, refreshKey]);
+
+  const handleSaveAcademicProfile = async (e) => {
+    e.preventDefault();
+    setSavingAcademic(true);
+    try {
+      await apaarApi.updateStudentProfile(
+        id,
+        {
+          course: academicForm.course,
+          branch: academicForm.branch,
+          enrollmentNo: academicForm.enrollmentNo,
+          admissionYear: academicForm.admissionYear,
+          university: academicForm.university,
+          requiredCredits: academicForm.requiredCredits,
+        },
+        user
+      );
+      toast.success("Institution academic profile updated");
+      loadStudent();
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          err.message ||
+          "Could not update academic profile"
+      );
+    } finally {
+      setSavingAcademic(false);
+    }
+  };
+
+  const handleReviewCorrection = async (requestId, decision) => {
+    setReviewingCorrId(requestId);
+    try {
+      await apaarApi.reviewCorrectionRequest(
+        id,
+        requestId,
+        decision,
+        decision === "Approved"
+          ? "Verified and applied by institution officer"
+          : "Declined by institution officer"
+      );
+      toast.success(`Correction request ${decision.toLowerCase()}`);
+      loadStudent();
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          err.message ||
+          "Could not review correction request"
+      );
+    } finally {
+      setReviewingCorrId(null);
+    }
+  };
 
   const handleGenerateQr = async () => {
     setGeneratingQr(true);
@@ -283,6 +361,202 @@ export default function StudentDetail() {
                   </div>
                 </div>
               </div>
+
+              {canEditRecords && (
+                <form
+                  onSubmit={handleSaveAcademicProfile}
+                  className="v22-card animate-bento-in space-y-3 rounded-3xl p-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
+                        <GraduationCap className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-extrabold text-[#0B1D3A]">
+                          Institution-Controlled Academic Fields
+                        </h3>
+                        <p className="text-[11px] text-slate-500">
+                          Only linked institution officers or admins may update official course, branch, enrollment, or credit targets.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={savingAcademic}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-4 py-1.5 text-xs font-bold text-[#93C5FD] transition hover:bg-[#1E40AF] disabled:opacity-60"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      {savingAcademic ? "Saving..." : "Save Academic Fields"}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-slate-500">
+                        Course
+                      </label>
+                      <input
+                        type="text"
+                        value={academicForm.course}
+                        onChange={(e) =>
+                          setAcademicForm((p) => ({ ...p, course: e.target.value }))
+                        }
+                        className="mt-1 w-full rounded-xl border border-blue-950/15 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#0F254A] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-slate-500">
+                        Branch
+                      </label>
+                      <input
+                        type="text"
+                        value={academicForm.branch}
+                        onChange={(e) =>
+                          setAcademicForm((p) => ({ ...p, branch: e.target.value }))
+                        }
+                        className="mt-1 w-full rounded-xl border border-blue-950/15 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#0F254A] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-slate-500">
+                        Enrollment No
+                      </label>
+                      <input
+                        type="text"
+                        value={academicForm.enrollmentNo}
+                        onChange={(e) =>
+                          setAcademicForm((p) => ({
+                            ...p,
+                            enrollmentNo: e.target.value,
+                          }))
+                        }
+                        className="mt-1 w-full rounded-xl border border-blue-950/15 bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:border-[#0F254A] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-slate-500">
+                        University
+                      </label>
+                      <input
+                        type="text"
+                        value={academicForm.university}
+                        onChange={(e) =>
+                          setAcademicForm((p) => ({ ...p, university: e.target.value }))
+                        }
+                        className="mt-1 w-full rounded-xl border border-blue-950/15 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#0F254A] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-slate-500">
+                        Admission Year
+                      </label>
+                      <input
+                        type="number"
+                        value={academicForm.admissionYear}
+                        onChange={(e) =>
+                          setAcademicForm((p) => ({
+                            ...p,
+                            admissionYear: e.target.value,
+                          }))
+                        }
+                        className="mt-1 w-full rounded-xl border border-blue-950/15 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#0F254A] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-slate-500">
+                        Program Credits
+                      </label>
+                      <input
+                        type="number"
+                        value={academicForm.requiredCredits}
+                        onChange={(e) =>
+                          setAcademicForm((p) => ({
+                            ...p,
+                            requiredCredits: e.target.value,
+                          }))
+                        }
+                        placeholder="e.g. 160"
+                        className="mt-1 w-full rounded-xl border border-blue-950/15 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#0F254A] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </form>
+              )}
+
+              {canEditRecords && (student.correctionRequests || []).length > 0 && (
+                <div className="v22-card animate-bento-in space-y-3 rounded-3xl p-5">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
+                      <FileEdit className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-extrabold text-[#0B1D3A]">
+                        Student Correction Requests ({student.correctionRequests.length})
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Approve or reject student-submitted requests for profile or academic fields.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    {student.correctionRequests.map((reqItem) => (
+                      <div
+                        key={reqItem.id}
+                        className="v22-subcard flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold text-[#0B1D3A]">
+                            {(reqItem.requestedFields || []).join(", ")}:{" "}
+                            <span className="font-mono text-[#1D4ED8]">
+                              {Object.entries(reqItem.requestedValues || {})
+                                .map(([k, v]) => `${k} → ${v}`)
+                                .join(" · ")}
+                            </span>
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-600">
+                            Reason: {reqItem.reason} · Submitted {formatDateTime(reqItem.requestedAt)}
+                          </p>
+                        </div>
+
+                        {reqItem.status === "Pending" ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={reviewingCorrId === reqItem.id}
+                              onClick={() => handleReviewCorrection(reqItem.id, "Approved")}
+                              className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-3 py-1.5 text-[11px] font-bold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-50"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              disabled={reviewingCorrId === reqItem.id}
+                              onClick={() => handleReviewCorrection(reqItem.id, "Rejected")}
+                              className="inline-flex items-center gap-1 rounded-full bg-red-50 px-3 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                              Reject
+                            </button>
+                          </div>
+                        ) : (
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              reqItem.status === "Approved"
+                                ? "bg-blue-100 text-blue-800"
+                                : "bg-red-100 text-red-700"
+                            }`}
+                          >
+                            {reqItem.status}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <SectionBar
