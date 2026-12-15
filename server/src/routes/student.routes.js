@@ -26,12 +26,15 @@ import {
 } from "../services/studentService.js";
 import {
   ALLOWED_DOC_MIME_TYPES,
+  VALID_GRADES,
   calculateSgpa,
   createId,
+  deriveGrade,
   deriveResult,
   formatBytesLabel,
   isValidApaar,
   maskApaarId,
+  parseSubjectsInput,
 } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
@@ -328,27 +331,44 @@ router.post(
       const semester = String(req.body?.semester || "").trim();
       const marksNum = Number(req.body?.marks);
       const creditsNum = Number(req.body?.credits);
+      const subjects = parseSubjectsInput(req.body?.subjects);
 
-      if (!semester) {
-        throw new HttpError(400, "Semester is required");
+      if (!semester || semester.length > 80) {
+        throw new HttpError(400, "Semester is required (max 80 characters)");
       }
       if (Number.isNaN(marksNum) || marksNum < 0 || marksNum > 100) {
         throw new HttpError(400, "Marks must be between 0 and 100");
       }
-      if (Number.isNaN(creditsNum) || creditsNum <= 0) {
-        throw new HttpError(400, "Credits must be a positive number");
+      if (Number.isNaN(creditsNum) || creditsNum <= 0 || creditsNum > 40) {
+        throw new HttpError(400, "Credits must be between 1 and 40");
+      }
+
+      let sgpa = calculateSgpa(marksNum);
+      if (req.body?.sgpa !== undefined && req.body?.sgpa !== "") {
+        const sgpaNum = Number(req.body.sgpa);
+        if (Number.isNaN(sgpaNum) || sgpaNum < 0 || sgpaNum > 10) {
+          throw new HttpError(400, "SGPA must be between 0 and 10");
+        }
+        sgpa = sgpaNum.toFixed(2);
+      }
+
+      const rawGrade = req.body?.grade
+        ? String(req.body.grade).trim().toUpperCase()
+        : deriveGrade(marksNum);
+      if (!VALID_GRADES.includes(rawGrade)) {
+        throw new HttpError(400, "Grade must be one of O, A+, A, B+, B, C, D, P, F");
       }
 
       const recordDoc = await AcademicRecord.create({
         id: createId("rec"),
         studentId: student.id,
         semester,
+        subjects,
         marks: marksNum,
-        sgpa: req.body?.sgpa
-          ? Number(req.body.sgpa).toFixed(2)
-          : calculateSgpa(marksNum),
+        grade: rawGrade,
+        sgpa,
         credits: creditsNum,
-        result: deriveResult(marksNum),
+        result: deriveResult(marksNum, rawGrade),
         addedAt: new Date().toISOString(),
         sortOrder: Date.now(),
       });
@@ -360,7 +380,7 @@ router.post(
         actorRole: req.user.role === "admin" ? "Admin" : "Institute",
         action: "RECORD_ADDED",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
-        details: `Added ${newRecord.semester}: ${newRecord.marks}% (SGPA ${newRecord.sgpa}, ${newRecord.credits} credits)`,
+        details: `Added ${newRecord.semester}: ${newRecord.marks}% (Grade ${newRecord.grade}, SGPA ${newRecord.sgpa}, ${newRecord.credits} credits)`,
         instituteId: student.instituteId,
         studentId: student.id,
       });
@@ -372,7 +392,7 @@ router.post(
   }
 );
 
-// Update academic semester record
+// Update academic semester record (requires Institute/Admin + correction reason)
 router.patch(
   "/:id/records/:recordId",
   requireAuth,
@@ -397,6 +417,16 @@ router.patch(
         throw new HttpError(404, "Academic record not found");
       }
 
+      const correctionReason = String(
+        req.body?.correctionReason ?? req.body?.reason ?? ""
+      ).trim();
+      if (correctionReason.length < 5) {
+        throw new HttpError(
+          400,
+          "A correction reason (min 5 characters) is required when modifying a published academic record."
+        );
+      }
+
       const semester =
         req.body?.semester !== undefined
           ? String(req.body.semester || "").trim()
@@ -407,31 +437,58 @@ router.patch(
         req.body?.credits !== undefined
           ? Number(req.body.credits)
           : existing.credits;
+      const subjects =
+        req.body?.subjects !== undefined
+          ? parseSubjectsInput(req.body.subjects)
+          : existing.subjects || [];
 
-      if (!semester) {
-        throw new HttpError(400, "Semester is required");
+      if (!semester || semester.length > 80) {
+        throw new HttpError(400, "Semester is required (max 80 characters)");
       }
       if (Number.isNaN(marksNum) || marksNum < 0 || marksNum > 100) {
         throw new HttpError(400, "Marks must be between 0 and 100");
       }
-      if (Number.isNaN(creditsNum) || creditsNum <= 0) {
-        throw new HttpError(400, "Credits must be a positive number");
+      if (Number.isNaN(creditsNum) || creditsNum <= 0 || creditsNum > 40) {
+        throw new HttpError(400, "Credits must be between 1 and 40");
       }
 
-      const sgpa = req.body?.sgpa
-        ? Number(req.body.sgpa).toFixed(2)
-        : calculateSgpa(marksNum);
-      const result = deriveResult(marksNum);
+      let sgpa;
+      if (req.body?.sgpa !== undefined && req.body?.sgpa !== "") {
+        const sgpaNum = Number(req.body.sgpa);
+        if (Number.isNaN(sgpaNum) || sgpaNum < 0 || sgpaNum > 10) {
+          throw new HttpError(400, "SGPA must be between 0 and 10");
+        }
+        sgpa = sgpaNum.toFixed(2);
+      } else {
+        sgpa = calculateSgpa(marksNum);
+      }
+
+      const grade =
+        req.body?.grade !== undefined && String(req.body.grade).trim()
+          ? String(req.body.grade).trim().toUpperCase()
+          : deriveGrade(marksNum);
+      if (!VALID_GRADES.includes(grade)) {
+        throw new HttpError(400, "Grade must be one of O, A+, A, B+, B, C, D, P, F");
+      }
+
+      const result = deriveResult(marksNum, grade);
+      const now = new Date().toISOString();
 
       const updatedDoc = await AcademicRecord.findOneAndUpdate(
         { id: existing.id, studentId: student.id },
         {
           $set: {
             semester,
+            subjects,
             marks: marksNum,
+            grade,
             sgpa,
             credits: creditsNum,
             result,
+            correctionReason,
+            lastEditedAt: now,
+            lastEditedBy: req.user.name,
+            revisionCount: Number(existing.revisionCount || 0) + 1,
           },
         },
         { new: true }
@@ -439,12 +496,54 @@ router.patch(
 
       const updatedRecord = stripMongoMeta(updatedDoc);
 
+      const prevGrade = existing.grade || deriveGrade(existing.marks);
+      const prevSubjects = (existing.subjects || []).join(", ") || "—";
+      const nextSubjects = (updatedRecord.subjects || []).join(", ") || "—";
+      const prevSummary = `${existing.semester} | ${existing.marks}% | Grade ${prevGrade} | SGPA ${existing.sgpa} | ${existing.credits} cr | ${existing.result} | Subjects: ${prevSubjects}`;
+      const nextSummary = `${updatedRecord.semester} | ${updatedRecord.marks}% | Grade ${updatedRecord.grade} | SGPA ${updatedRecord.sgpa} | ${updatedRecord.credits} cr | ${updatedRecord.result} | Subjects: ${nextSubjects}`;
+
+      await Notification.create({
+        id: createId("not"),
+        studentId: student.id,
+        category: "Academics",
+        title: `Academic Record Updated: ${updatedRecord.semester}`,
+        message: `Modified by ${req.user.name} (${institute?.name || "College"}): ${updatedRecord.marks}% (Grade ${updatedRecord.grade}, SGPA ${updatedRecord.sgpa}, ${updatedRecord.credits} credits, ${updatedRecord.result}). Reason: ${correctionReason}`,
+        timestamp: now,
+        read: false,
+        sortOrder: Date.now(),
+      });
+
+      await pushStudentActivity(student.id, {
+        title: `Academic record corrected (${updatedRecord.semester})`,
+        detail: `SGPA ${existing.sgpa} -> ${updatedRecord.sgpa} (${existing.result} -> ${updatedRecord.result}) · Reason: ${correctionReason}`,
+        type: "academics",
+      });
+
+      // Keep student verification history synchronized with academic record revisions
+      const verificationEntry = {
+        id: createId("avh"),
+        timestamp: now,
+        status: student.apaarVerification?.status || "Not Submitted",
+        note: `Academic record updated (${updatedRecord.semester}: SGPA ${existing.sgpa} -> ${updatedRecord.sgpa}, Result ${existing.result} -> ${updatedRecord.result}). Reason: ${correctionReason}`,
+      };
+      await Student.updateOne(
+        { id: student.id },
+        {
+          $set: {
+            "apaarVerification.history": [
+              verificationEntry,
+              ...(student.apaarVerification?.history || []),
+            ],
+          },
+        }
+      );
+
       await appendAuditLog({
         actorName: req.user.name,
         actorRole: req.user.role === "admin" ? "Admin" : "Institute",
         action: "RECORD_UPDATED",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
-        details: `Updated ${updatedRecord.semester}: ${updatedRecord.marks}% (SGPA ${updatedRecord.sgpa}, ${updatedRecord.credits} credits)`,
+        details: `Reason: ${correctionReason} | Previous: [${prevSummary}] -> Updated: [${nextSummary}]`,
         instituteId: student.instituteId,
         studentId: student.id,
       });

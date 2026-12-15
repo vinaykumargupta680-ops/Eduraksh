@@ -196,6 +196,13 @@ router.get("/:token", async (req, res, next) => {
             records.length
           ).toFixed(2)
         : "N/A";
+    const failedSemesters = records.filter((r) => r.result === "Fail").length;
+    const amendedRecords = records
+      .filter((r) => Boolean(r.lastEditedAt))
+      .sort((a, b) =>
+        String(b.lastEditedAt).localeCompare(String(a.lastEditedAt))
+      );
+    const latestAmended = amendedRecords[0] || null;
 
     res.json({
       valid: true,
@@ -211,6 +218,14 @@ router.get("/:token", async (req, res, next) => {
       semestersCompleted: records.length,
       totalCredits,
       cgpa: avgSgpa,
+      failedSemesters,
+      apaarVerificationStatus:
+        student.apaarVerification?.status || "Not Submitted",
+      hasAmendedRecords: amendedRecords.length > 0,
+      lastRecordAmendedAt: latestAmended?.lastEditedAt || null,
+      recordAmendmentSummary: latestAmended
+        ? `${latestAmended.semester} updated (${latestAmended.correctionReason || "Academic revision"})`
+        : "",
       consentNote:
         "Data shared with student's consent · Demo / Simulated Verification",
     });

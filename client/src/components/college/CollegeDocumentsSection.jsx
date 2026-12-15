@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { FileCheck2, Check, AlertTriangle, Eye, Lock, X } from "lucide-react";
+import { FileCheck2, Check, AlertTriangle, Eye, Lock, X, Download } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
 import EmeraldModal from "../common/EmeraldModal";
+import api from "../../api/axios";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import { formatDate } from "../../utils/apaar";
@@ -204,9 +205,56 @@ export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
         }
       >
         {previewDoc && (
-          <div className="v22-subcard rounded-2xl p-4 text-xs leading-relaxed whitespace-pre-wrap text-slate-700">
-            {previewDoc.previewText ||
-              `Uploaded file: ${previewDoc.fileName}\nStatus: ${previewDoc.status}\nNote: ${previewDoc.note || "No review remarks yet."}`}
+          <div className="space-y-3">
+            {previewDoc.dataUrl && previewDoc.mimeType?.startsWith("image/") ? (
+              <img
+                src={previewDoc.dataUrl}
+                alt={previewDoc.title}
+                className="mx-auto max-h-72 rounded-2xl border border-[#BFDBFE] object-contain"
+              />
+            ) : (
+              <div className="v22-subcard rounded-2xl p-4 text-xs leading-relaxed whitespace-pre-wrap text-slate-700">
+                {previewDoc.previewText ||
+                  `Uploaded file: ${previewDoc.fileName}\nStatus: ${previewDoc.status}\nNote: ${previewDoc.note || "No review remarks yet."}`}
+              </div>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={async () => {
+                  if (previewDoc.dataUrl) {
+                    const a = document.createElement("a");
+                    a.href = previewDoc.dataUrl;
+                    a.download = previewDoc.fileName;
+                    a.click();
+                    return;
+                  }
+                  if (import.meta.env.VITE_USE_API === "true") {
+                    try {
+                      const res = await api.get(
+                        `/students/${previewDoc.studentId}/documents/${previewDoc.id}/file`,
+                        { responseType: "blob" }
+                      );
+                      const contentType = String(res.headers?.["content-type"] || "");
+                      const blobUrl = URL.createObjectURL(res.data);
+                      const a = document.createElement("a");
+                      a.href = blobUrl;
+                      a.download = contentType.startsWith("text/plain")
+                        ? `${previewDoc.fileName}.txt`
+                        : previewDoc.fileName;
+                      a.click();
+                      URL.revokeObjectURL(blobUrl);
+                    } catch {
+                      toast.error("Could not download student document");
+                    }
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-4 py-2 text-xs font-bold text-[#93C5FD] hover:bg-[#1E40AF]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download Uploaded File
+              </button>
+            </div>
           </div>
         )}
       </EmeraldModal>

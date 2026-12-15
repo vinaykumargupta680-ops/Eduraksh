@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
-import { BookOpen, Plus, GraduationCap, FileSpreadsheet } from "lucide-react";
+import { BookOpen, Plus, GraduationCap, FileSpreadsheet, Pencil } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
 import SectionBar from "../common/SectionBar";
 import EmeraldModal from "../common/EmeraldModal";
+import EditRecordModal from "../EditRecordModal";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
+import { deriveGrade, parseSubjectsInput } from "../../utils/apaar";
 
 /**
  * College Academic Records: manage campus student semester marksheets, calculate SGPA/credits,
@@ -15,10 +17,12 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
   const { user } = useAuth();
   const [courseFilter, setCourseFilter] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     studentId: students[0]?.id || "",
     semester: "Semester 4",
+    subjectsText: "",
     marks: "",
     credits: "24",
   });
@@ -39,6 +43,7 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
       filtered.flatMap((s) =>
         (s.records || []).map((r) => ({
           ...r,
+          studentId: s.id,
           studentName: s.name,
           course: s.course,
           branch: s.branch,
@@ -61,14 +66,16 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
         targetId,
         {
           semester: form.semester,
+          subjects: parseSubjectsInput(form.subjectsText),
           marks: Number(form.marks),
+          grade: deriveGrade(Number(form.marks)),
           credits: Number(form.credits),
         },
         user
       );
       toast.success("Semester academic record published");
       setModalOpen(false);
-      setForm((f) => ({ ...f, marks: "" }));
+      setForm((f) => ({ ...f, marks: "", subjectsText: "" }));
       onUpdated?.();
     } catch (err) {
       toast.error(err.message || "Could not publish record");
@@ -141,11 +148,35 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
         </div>
       ),
     },
-    { header: "Semester", key: "semester", accessor: "semester" },
     {
-      header: "Marks %",
+      header: "Semester & Subjects",
+      key: "semester",
+      render: (row) => (
+        <div>
+          <p className="font-semibold text-slate-900">
+            {row.semester}
+            {row.revisionCount > 0 && (
+              <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                Revised
+              </span>
+            )}
+          </p>
+          {row.subjects?.length > 0 && (
+            <p className="mt-0.5 max-w-xs truncate text-[11px] text-slate-500">
+              {row.subjects.join(", ")}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      header: "Marks / Grade",
       key: "marks",
-      render: (row) => <span className="font-semibold">{row.marks}%</span>,
+      render: (row) => (
+        <span className="font-semibold">
+          {row.marks}% ({row.grade || deriveGrade(row.marks)})
+        </span>
+      ),
     },
     {
       header: "SGPA",
@@ -166,6 +197,20 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
         >
           {row.result}
         </span>
+      ),
+    },
+    {
+      header: "Action",
+      key: "action",
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => setEditingRecord(row)}
+          className="inline-flex items-center gap-1 rounded-full bg-[#E2ECFB] px-3 py-1 text-xs font-bold text-[#0F254A] transition hover:bg-[#cde0f9]"
+        >
+          <Pencil className="h-3 w-3" />
+          Edit
+        </button>
       ),
     },
   ];
@@ -282,6 +327,19 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
             />
           </div>
 
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
+              Subjects (optional, comma-separated)
+            </label>
+            <input
+              type="text"
+              value={form.subjectsText}
+              onChange={(e) => setForm((f) => ({ ...f, subjectsText: e.target.value }))}
+              placeholder="e.g., Algorithms, Operating Systems, DBMS"
+              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
+            />
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
@@ -333,6 +391,15 @@ export default function CollegeAcademicsSection({ students = [], onUpdated }) {
           </div>
         </form>
       </EmeraldModal>
+
+      <EditRecordModal
+        isOpen={Boolean(editingRecord)}
+        onClose={() => setEditingRecord(null)}
+        studentId={editingRecord?.studentId}
+        studentName={editingRecord?.studentName}
+        record={editingRecord}
+        onSuccess={onUpdated}
+      />
     </div>
   );
 }

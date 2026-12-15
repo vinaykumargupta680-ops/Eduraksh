@@ -30,6 +30,7 @@ export default function V22Shell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const shellRef = useRef(null);
   const { user, logout } = useAuth();
+  const canResetDemo = user?.role === "admin" || user?.role === "aicte";
 
   useDynamic3D(shellRef);
 
@@ -137,17 +138,19 @@ export default function V22Shell({
           </nav>
 
           <div className="flex flex-col items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleResetDemo}
-              aria-label="Reset Demo Data"
-              className="group relative flex h-8 w-8 items-center justify-center rounded-full text-blue-100/70 transition hover:bg-white/10 hover:text-white"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#93C5FD]/35 bg-[#071328] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
-                Reset Demo Data
-              </span>
-            </button>
+            {canResetDemo && (
+              <button
+                type="button"
+                onClick={handleResetDemo}
+                aria-label="Reset Demo Data"
+                className="group relative flex h-8 w-8 items-center justify-center rounded-full text-blue-100/70 transition hover:bg-white/10 hover:text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="pointer-events-none absolute bottom-full left-12 z-50 mb-1 translate-y-1 whitespace-nowrap rounded-xl border border-[#93C5FD]/35 bg-[#071328] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100">
+                  Reset Demo Data
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={logout}
@@ -217,14 +220,16 @@ export default function V22Shell({
           </div>
 
           <div className="space-y-1 border-t border-white/10 pt-3">
-            <button
-              type="button"
-              onClick={handleResetDemo}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-blue-100/80 hover:bg-white/10"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Reset Demo
-            </button>
+            {canResetDemo && (
+              <button
+                type="button"
+                onClick={handleResetDemo}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-blue-100/80 hover:bg-white/10"
+              >
+                <RotateCcw className="h-4 w-4" />
+                Reset Demo
+              </button>
+            )}
             <button
               type="button"
               onClick={logout}

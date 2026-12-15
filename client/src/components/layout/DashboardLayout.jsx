@@ -65,7 +65,11 @@ export default function DashboardLayout({
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Navbar
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
-        onResetDemo={handleResetDemo}
+        onResetDemo={
+          user?.role === "admin" || user?.role === "aicte"
+            ? handleResetDemo
+            : undefined
+        }
       />
 
       <div className="mx-auto flex max-w-[1440px]">

@@ -45,8 +45,38 @@ export const calculateSgpa = (marks) => {
   return Math.min(10, Math.max(0, num / 10)).toFixed(2);
 };
 
-export const deriveResult = (marks) => {
+export const VALID_GRADES = ["O", "A+", "A", "B+", "B", "C", "D", "P", "F"];
+
+export const deriveGrade = (marks) => {
+  const num = Number(marks);
+  if (Number.isNaN(num)) return "B";
+  if (num >= 90) return "O";
+  if (num >= 80) return "A+";
+  if (num >= 70) return "A";
+  if (num >= 60) return "B+";
+  if (num >= 50) return "B";
+  if (num >= 45) return "C";
+  if (num >= 40) return "D";
+  return "F";
+};
+
+export const deriveResult = (marks, grade) => {
+  if (String(grade || "").trim().toUpperCase() === "F") return "Fail";
   const num = Number(marks);
   if (Number.isNaN(num)) return "Pending";
   return num >= 40 ? "Pass" : "Fail";
+};
+
+export const parseSubjectsInput = (raw) => {
+  if (Array.isArray(raw)) {
+    return raw.map((item) => String(item || "").trim()).filter(Boolean).slice(0, 20);
+  }
+  if (typeof raw === "string") {
+    return raw
+      .split(/[,\n]+/)
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .slice(0, 20);
+  }
+  return [];
 };

@@ -1263,6 +1263,41 @@ export const mockService = {
     return newRecord;
   },
 
+  async updateRecord(studentId, recordId, recordPayload, actor) {
+    await delay(280);
+    const store = readStore();
+    const student = store.students.find((s) => s.id === studentId);
+    if (!student) throw new Error("Student not found");
+    const rec = (student.records || []).find((r) => r.id === recordId);
+    if (!rec) throw new Error("Academic record not found");
+    const reason = String(recordPayload.correctionReason || "").trim();
+    if (reason.length < 5) throw new Error("Correction reason is required");
+
+    const marksNum = Number(recordPayload.marks ?? rec.marks);
+    const creditsNum = Number(recordPayload.credits ?? rec.credits);
+    const prevSummary = `${rec.semester}: ${rec.marks}% (SGPA ${rec.sgpa})`;
+    rec.semester = String(recordPayload.semester || rec.semester).trim();
+    if (recordPayload.subjects !== undefined) rec.subjects = recordPayload.subjects;
+    rec.marks = marksNum;
+    rec.grade = recordPayload.grade || rec.grade;
+    rec.sgpa = recordPayload.sgpa ? Number(recordPayload.sgpa).toFixed(2) : calculateSgpa(marksNum);
+    rec.credits = creditsNum;
+    rec.result = deriveResult(marksNum, rec.grade);
+    rec.correctionReason = reason;
+    rec.lastEditedAt = new Date().toISOString();
+    rec.revisionCount = Number(rec.revisionCount || 0) + 1;
+
+    appendAuditLog(store, {
+      actorName: actor?.name || "Institute Admin",
+      actorRole: actor?.role || "Institute",
+      action: "RECORD_UPDATED",
+      target: `${student.name} (XXXX-XXXX-${student.apaarId.slice(-4)})`,
+      details: `Reason: ${reason} | ${prevSummary} -> ${rec.semester}: ${rec.marks}% (SGPA ${rec.sgpa})`,
+    });
+    writeStore(store);
+    return rec;
+  },
+
   async generateVerificationToken(studentId, actor) {
     await delay(300);
     const store = readStore();

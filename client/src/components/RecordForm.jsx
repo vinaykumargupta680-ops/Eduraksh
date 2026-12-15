@@ -3,13 +3,19 @@ import { PlusCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../api/client";
 import { useAuth } from "../context/useAuth";
-import { calculateSgpa, deriveResult } from "../utils/apaar";
+import {
+  calculateSgpa,
+  deriveGrade,
+  deriveResult,
+  parseSubjectsInput,
+} from "../utils/apaar";
 
 /**
  * Form to append a semester academic record (V22 forest-emerald bento styling).
  */
 export default function RecordForm({ studentId, onSuccess }) {
   const [semester, setSemester] = useState("Semester 4");
+  const [subjectsText, setSubjectsText] = useState("");
   const [marks, setMarks] = useState("");
   const [credits, setCredits] = useState("22");
   const [submitting, setSubmitting] = useState(false);
@@ -33,11 +39,18 @@ export default function RecordForm({ studentId, onSuccess }) {
     try {
       const record = await apaarApi.addRecord(
         studentId,
-        { semester, marks: marksNum, credits: creditsNum },
+        {
+          semester,
+          subjects: parseSubjectsInput(subjectsText),
+          marks: marksNum,
+          grade: deriveGrade(marksNum),
+          credits: creditsNum,
+        },
         user
       );
       toast.success(`Added ${record.semester} record`);
       setMarks("");
+      setSubjectsText("");
       onSuccess?.(record);
     } catch (err) {
       toast.error(
@@ -116,6 +129,19 @@ export default function RecordForm({ studentId, onSuccess }) {
             className={inputClass}
           />
         </div>
+      </div>
+
+      <div className="mt-3.5">
+        <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
+          Subjects (Optional, comma-separated)
+        </label>
+        <input
+          type="text"
+          value={subjectsText}
+          onChange={(e) => setSubjectsText(e.target.value)}
+          placeholder="e.g. Data Structures, Operating Systems, DBMS"
+          className={inputClass}
+        />
       </div>
 
       <div className="v22-subcard mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-slate-700">

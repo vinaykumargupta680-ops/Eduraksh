@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Settings, KeyRound, LogOut, RotateCcw, Lock } from "lucide-react";
+import { Settings, KeyRound, LogOut, Lock } from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
@@ -46,16 +46,6 @@ export default function CollegeSettingsSection({ institute, onUpdated }) {
       toast.error(err.message || "Could not update password");
     } finally {
       setSavingPw(false);
-    }
-  };
-
-  const handleResetDemo = async () => {
-    try {
-      await apaarApi.resetDemo();
-      toast.success("Demo dataset reset to initial seed state");
-      onUpdated?.();
-    } catch (err) {
-      toast.error(err.message || "Could not reset demo data");
     }
   };
 
@@ -111,14 +101,6 @@ export default function CollegeSettingsSection({ institute, onUpdated }) {
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign Out
-            </button>
-            <button
-              type="button"
-              onClick={handleResetDemo}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-blue-950/10 bg-[#F3F6FB] px-4 py-2 text-xs font-bold text-[#0B1D3A] hover:bg-[#E8F0FC]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset Demo Data
             </button>
           </div>
         </div>

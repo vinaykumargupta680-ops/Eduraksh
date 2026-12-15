@@ -193,29 +193,56 @@ export default function Verify() {
                 </div>
 
                 {(data.semestersCompleted > 0 || data.cgpa !== "N/A") && (
-                  <div className="grid grid-cols-3 gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-center">
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase text-slate-500">
-                        Semesters
-                      </p>
-                      <p className="text-base font-bold text-slate-900">
-                        {data.semestersCompleted}
-                      </p>
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-3 gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-center">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase text-slate-500">
+                          Semesters
+                        </p>
+                        <p className="text-base font-bold text-slate-900">
+                          {data.semestersCompleted}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase text-slate-500">
+                          Avg SGPA
+                        </p>
+                        <p className="text-base font-bold text-blue-700">{data.cgpa}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase text-slate-500">
+                          Credits
+                        </p>
+                        <p className="text-base font-bold text-slate-900">
+                          {data.totalCredits}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase text-slate-500">
-                        Avg SGPA
-                      </p>
-                      <p className="text-base font-bold text-blue-700">{data.cgpa}</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase text-slate-500">
-                        Credits
-                      </p>
-                      <p className="text-base font-bold text-slate-900">
-                        {data.totalCredits}
-                      </p>
-                    </div>
+
+                    {(data.apaarVerificationStatus ||
+                      data.failedSemesters > 0 ||
+                      data.hasAmendedRecords) && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 text-[11px] text-slate-600">
+                        {data.apaarVerificationStatus && (
+                          <span>
+                            APAAR Status:{" "}
+                            <strong className="text-[#0F254A]">
+                              {data.apaarVerificationStatus}
+                            </strong>
+                          </span>
+                        )}
+                        {data.failedSemesters > 0 && (
+                          <span className="font-semibold text-rose-700">
+                            {data.failedSemesters} semester backlog(s)
+                          </span>
+                        )}
+                        {data.hasAmendedRecords && (
+                          <span className="font-medium text-amber-800">
+                            Updated: {data.recordAmendmentSummary || "Amended transcript"}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 

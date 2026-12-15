@@ -6,6 +6,7 @@ import { formatDateTime } from "../../utils/apaar";
 
 const categoryStyles = {
   APAAR: "bg-[#E8F0FC] text-[#0F254A] border-[#C7D8F4]",
+  Academics: "bg-indigo-50 text-indigo-800 border-indigo-200",
   Document: "bg-amber-50 text-amber-800 border-amber-200",
   College: "bg-slate-100 text-slate-700 border-slate-200",
 };

@@ -2,6 +2,7 @@ import { GraduationCap, Award, BookOpen, CheckCircle2, FileBadge } from "lucide-
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
 import SectionBar from "../common/SectionBar";
+import { deriveGrade } from "../../utils/apaar";
 
 /**
  * Academic Records view styled in Dashboard V22 mint & forest-emerald bento cards.
@@ -35,12 +36,37 @@ export default function StudentAcademicSection({ student }) {
     {
       header: "Semester",
       key: "semester",
-      render: (row) => <span className="font-semibold text-slate-900">{row.semester}</span>,
+      render: (row) => (
+        <div>
+          <span className="font-semibold text-slate-900">
+            {row.semester}
+            {row.revisionCount > 0 && (
+              <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                Revised
+              </span>
+            )}
+          </span>
+          {row.subjects?.length > 0 && (
+            <p className="mt-0.5 max-w-xs text-[11px] text-slate-500">
+              {row.subjects.join(", ")}
+            </p>
+          )}
+          {row.correctionReason && (
+            <p className="mt-0.5 text-[11px] text-amber-700">
+              Correction note: {row.correctionReason}
+            </p>
+          )}
+        </div>
+      ),
     },
     {
-      header: "Marks",
+      header: "Marks / Grade",
       key: "marks",
-      render: (row) => <span className="text-slate-700">{row.marks}%</span>,
+      render: (row) => (
+        <span className="text-slate-700">
+          {row.marks}% ({row.grade || deriveGrade(row.marks)})
+        </span>
+      ),
     },
     {
       header: "SGPA",

@@ -9,16 +9,18 @@ import {
   ShieldCheck,
   AlertCircle,
   BookOpen,
+  Pencil,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../components/common/DataTable";
 import QRCard from "../components/common/QRCard";
 import SectionBar from "../components/common/SectionBar";
 import RecordForm from "../components/RecordForm";
+import EditRecordModal from "../components/EditRecordModal";
 import { apaarApi } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import { useDynamic3D } from "../utils/useDynamic3D";
-import { formatDate, maskApaarId } from "../utils/apaar";
+import { deriveGrade, formatDate, maskApaarId } from "../utils/apaar";
 
 /**
  * College/Admin Student Detail page styled in the prominent Navy & Royal Blue 3D theme.
@@ -36,7 +38,13 @@ export default function StudentDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [generatingQr, setGeneratingQr] = useState(false);
+  const [editingRecord, setEditingRecord] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const canEditRecords =
+    user?.role === "institute" ||
+    user?.role === "admin" ||
+    user?.role === "aicte";
 
   const loadStudent = () => setRefreshKey((k) => k + 1);
 
@@ -83,17 +91,33 @@ export default function StudentDetail() {
       header: "Semester",
       key: "semester",
       render: (row) => (
-        <span className="font-semibold text-slate-900">{row.semester}</span>
+        <div>
+          <span className="font-semibold text-slate-900">
+            {row.semester}
+            {row.revisionCount > 0 && (
+              <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                Revised
+              </span>
+            )}
+          </span>
+          {row.subjects?.length > 0 && (
+            <p className="mt-0.5 max-w-xs truncate text-[11px] text-slate-500">
+              {row.subjects.join(", ")}
+            </p>
+          )}
+        </div>
       ),
     },
     {
-      header: "SGPA",
+      header: "SGPA / Grade",
       key: "sgpa",
       render: (row) => (
         <div>
           <span className="font-extrabold text-[#0F254A]">{row.sgpa}</span>
           {row.marks !== undefined && (
-            <span className="ml-2 text-xs text-slate-500">({row.marks}%)</span>
+            <span className="ml-2 text-xs text-slate-500">
+              ({row.marks}% · {row.grade || deriveGrade(row.marks)})
+            </span>
           )}
         </div>
       ),
@@ -114,6 +138,24 @@ export default function StudentDetail() {
         </span>
       ),
     },
+    ...(canEditRecords
+      ? [
+          {
+            header: "Action",
+            key: "action",
+            render: (row) => (
+              <button
+                type="button"
+                onClick={() => setEditingRecord(row)}
+                className="inline-flex items-center gap-1 rounded-full bg-[#E2ECFB] px-3 py-1 text-xs font-bold text-[#0F254A] transition hover:bg-[#cde0f9]"
+              >
+                <Pencil className="h-3 w-3" />
+                Edit
+              </button>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -244,7 +286,9 @@ export default function StudentDetail() {
                 />
               </div>
 
-              <RecordForm studentId={student.id} onSuccess={loadStudent} />
+              {canEditRecords && (
+                <RecordForm studentId={student.id} onSuccess={loadStudent} />
+              )}
             </div>
 
             <div className="lg:col-span-4">
@@ -260,6 +304,17 @@ export default function StudentDetail() {
           </div>
         )}
       </div>
+
+      {canEditRecords && student && (
+        <EditRecordModal
+          isOpen={Boolean(editingRecord)}
+          onClose={() => setEditingRecord(null)}
+          studentId={student.id}
+          studentName={student.name}
+          record={editingRecord}
+          onSuccess={loadStudent}
+        />
+      )}
     </div>
   );
 }
