@@ -13,6 +13,21 @@ const rawOrigins =
 
 const nodeEnv = (process.env.NODE_ENV || "development").trim().toLowerCase();
 
+const parsedOrigins = rawOrigins
+  .split(",")
+  .map((o) => o.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+if (nodeEnv !== "production") {
+  for (const origin of [...parsedOrigins]) {
+    if (origin.includes("localhost")) {
+      parsedOrigins.push(origin.replace("localhost", "127.0.0.1"));
+    } else if (origin.includes("127.0.0.1")) {
+      parsedOrigins.push(origin.replace("127.0.0.1", "localhost"));
+    }
+  }
+}
+
 export const env = {
   nodeEnv,
   port: Number(process.env.PORT || 5000),
@@ -22,10 +37,7 @@ export const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "12h",
   enableDemoReset:
     process.env.ALLOW_DEMO_RESET !== "false" && nodeEnv !== "production",
-  clientOrigins: rawOrigins
-    .split(",")
-    .map((o) => o.trim())
-    .filter(Boolean),
+  clientOrigins: [...new Set(parsedOrigins)],
   uploadDir: path.join(SERVER_ROOT, "uploads"),
   apaarGateway: {
     enabled: process.env.APAAR_GATEWAY_ENABLED === "true",

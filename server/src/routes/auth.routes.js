@@ -170,8 +170,11 @@ router.post("/register", registerLimiter, async (req, res, next) => {
     let instituteId = null;
     let studentId = null;
     let createdInstitution = null;
+    let newInstitutionId = null;
+    let newStudentId = null;
 
-    if (allowedRole === "institute") {
+    try {
+      if (allowedRole === "institute") {
       // Every newly registered college gets its own isolated pending institution record
       instituteId = createId("inst");
       const rawCode = String(req.body?.instituteCode || "")
@@ -228,6 +231,7 @@ router.post("/register", registerLimiter, async (req, res, next) => {
         note: "Self-registered via Login portal; awaiting Platform Admin approval.",
         sortOrder: Date.now(),
       });
+      newInstitutionId = instituteId;
 
       await appendAuditLog({
         actorName: name,
@@ -304,12 +308,14 @@ router.post("/register", registerLimiter, async (req, res, next) => {
         matchedPreEnrolled = await Student.findOne({
           instituteId: targetInst.id,
           enrollmentNo: requestedEnrollment,
+          isDemo: { $ne: true },
         }).lean();
       }
 
       if (!matchedPreEnrolled) {
         const byEmail = await Student.findOne({
           email: normalized,
+          isDemo: { $ne: true },
           ...(targetInst ? { instituteId: targetInst.id } : {}),
         }).lean();
         if (byEmail) {
@@ -414,6 +420,7 @@ router.post("/register", registerLimiter, async (req, res, next) => {
           recentActivity: [],
           sortOrder: Date.now(),
         });
+        newStudentId = studentId;
       }
     }
 
@@ -449,6 +456,15 @@ router.post("/register", registerLimiter, async (req, res, next) => {
       token,
       user: buildSafeSessionUser(createdUser, createdInstitution),
     });
+    } catch (innerErr) {
+      if (newStudentId) {
+        await Student.deleteOne({ id: newStudentId }).catch(() => {});
+      }
+      if (newInstitutionId) {
+        await Institution.deleteOne({ id: newInstitutionId }).catch(() => {});
+      }
+      throw innerErr;
+    }
   } catch (err) {
     next(err);
   }

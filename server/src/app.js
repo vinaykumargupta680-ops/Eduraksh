@@ -17,13 +17,15 @@ import verifyRouter from "./routes/verify.routes.js";
 export function createApp({ clientOrigins = env.clientOrigins } = {}) {
   const app = express();
 
+  const normalizedAllowed = clientOrigins.map((o) => o.replace(/\/+$/, ""));
   app.use(
     cors({
       origin(origin, callback) {
+        const cleanOrigin = origin ? origin.replace(/\/+$/, "") : origin;
         if (
-          !origin ||
-          clientOrigins.includes(origin) ||
-          clientOrigins.includes("*")
+          !cleanOrigin ||
+          normalizedAllowed.includes(cleanOrigin) ||
+          normalizedAllowed.includes("*")
         ) {
           return callback(null, true);
         }
