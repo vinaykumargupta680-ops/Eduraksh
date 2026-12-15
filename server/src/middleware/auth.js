@@ -12,6 +12,7 @@ export const buildSafeSessionUser = (user, institution = null) => ({
   role: user.role,
   instituteId: user.instituteId || null,
   studentId: user.studentId || null,
+  isDemo: Boolean(user.isDemo),
   ...(user.role === "institute"
     ? {
         institutionStatus: institution?.status || "pending",

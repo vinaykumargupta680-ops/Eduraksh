@@ -5,18 +5,6 @@ import SectionBar from "../common/SectionBar";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 
-const MONTHLY_TREND = [
-  { month: "Aug", verifications: 18 },
-  { month: "Sep", verifications: 29 },
-  { month: "Oct", verifications: 44 },
-  { month: "Nov", verifications: 63 },
-  { month: "Dec", verifications: 84 },
-];
-
-/**
- * Analytics & Reports: institution registration chart, completion %,
- * monthly capsule trends, course/branch stats, comparison table, and CSV/PDF export (V22 emerald theme).
- */
 export default function AdminAnalyticsSection({
   institutes = [],
   students = [],
@@ -25,12 +13,16 @@ export default function AdminAnalyticsSection({
 }) {
   const { user } = useAuth();
 
-  const totalStudents = Math.max(1, stats.totalStudents || students.length);
-  const completionPct = Math.round(
-    ((stats.verifiedStudents || 0) / totalStudents) * 100
-  );
+  const totalCount = stats.totalStudents ?? students.length;
+  const completionPct =
+    totalCount > 0
+      ? Math.round(((stats.verifiedStudents || 0) / totalCount) * 100)
+      : 0;
+  const monthlyTrend = Array.isArray(stats.monthlyVerificationTrend)
+    ? stats.monthlyVerificationTrend
+    : [];
   const maxInstStudents = Math.max(1, ...institutes.map((i) => i.studentsCount || 0));
-  const maxTrend = Math.max(1, ...MONTHLY_TREND.map((m) => m.verifications));
+  const maxTrend = Math.max(1, ...monthlyTrend.map((m) => m.verifications || 0));
 
   const totalTicks = 20;
   const filledTicks = Math.round((completionPct / 100) * totalTicks);
@@ -212,30 +204,39 @@ export default function AdminAnalyticsSection({
                 <TrendingUp className="h-4 w-4" />
               </span>
               <h3 className="text-base font-extrabold text-[#0B1D3A]">
-                Monthly Verification Trends (Demo)
+                Monthly Verification Trends (MongoDB Live)
               </h3>
             </div>
-            <div className="mt-4 flex h-32 items-end justify-around gap-3">
-              {MONTHLY_TREND.map((m, idx) => {
-                const pct = Math.max(15, Math.round((m.verifications / maxTrend) * 100));
-                return (
-                  <div key={m.month} className="flex flex-1 flex-col items-center gap-1.5">
-                    <span className="text-xs font-extrabold text-[#0B1D3A]">
-                      {m.verifications}
-                    </span>
-                    <div className="flex h-20 w-full max-w-[42px] items-end rounded-2xl bg-[#e3efe8] p-1 shadow-inner">
-                      <div
-                        className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${
-                          barGradients[idx % barGradients.length]
-                        } shadow-xs`}
-                        style={{ height: `${pct}%` }}
-                      />
+            {monthlyTrend.length === 0 ? (
+              <p className="mt-4 rounded-2xl bg-[#F7FAFE] p-4 text-center text-xs text-slate-500">
+                No verifications recorded yet in this scope.
+              </p>
+            ) : (
+              <div className="mt-4 flex h-32 items-end justify-around gap-3">
+                {monthlyTrend.map((m, idx) => {
+                  const pct =
+                    m.verifications === 0
+                      ? 8
+                      : Math.max(15, Math.round((m.verifications / maxTrend) * 100));
+                  return (
+                    <div key={m.month} className="flex flex-1 flex-col items-center gap-1.5">
+                      <span className="text-xs font-extrabold text-[#0B1D3A]">
+                        {m.verifications}
+                      </span>
+                      <div className="flex h-20 w-full max-w-[42px] items-end rounded-2xl bg-[#e3efe8] p-1 shadow-inner">
+                        <div
+                          className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${
+                            barGradients[idx % barGradients.length]
+                          } shadow-xs`}
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold text-slate-600">{m.month}</span>
                     </div>
-                    <span className="text-xs font-bold text-slate-600">{m.month}</span>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="v22-card rounded-3xl p-5">

@@ -15,7 +15,11 @@ import { useAuth } from "../../context/useAuth";
  * Admin Settings: profile summary, password update, prototype & safety disclosures,
  * session auto-logout status, sign out, and fictional demo store reset (V22 emerald theme).
  */
-export default function AdminSettingsSection({ onUpdated }) {
+export default function AdminSettingsSection({
+  integrations,
+  stats,
+  onUpdated,
+}) {
   const { user, logout } = useAuth();
   const [pwForm, setPwForm] = useState({
     currentPassword: "",
@@ -141,25 +145,46 @@ export default function AdminSettingsSection({ onUpdated }) {
             <div className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-amber-800" />
               <h3 className="text-sm font-bold text-[#462c0b]">
-                Prototype Governance Notice
+                Official APAAR &amp; AICTE API Readiness
               </h3>
             </div>
-            <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-[#5e3d12]">
-              <li>
-                • <strong>Proposed Hackathon Prototype:</strong> This AICTE Admin
-                Console demonstrates governance workflows and is not an official
-                AICTE or APAAR production system.
-              </li>
-              <li>
-                • <strong>Demo / Simulated Mode:</strong> Verification outcomes
-                reflect local simulated workflows rather than live ABC/APAAR
-                government APIs.
-              </li>
-              <li>
-                • <strong>Privacy Safeguard:</strong> APAAR identifiers remain
-                strictly masked across oversight tables and CSV exports.
-              </li>
-            </ul>
+            <div className="mt-2.5 space-y-2 text-xs text-[#5e3d12]">
+              <div className="rounded-2xl bg-white/75 px-3 py-2">
+                <p className="font-bold text-[#0B1D3A]">
+                  APAAR / DigiLocker Gateway:{" "}
+                  <span className="text-amber-700">
+                    {integrations?.apaarGateway?.configured
+                      ? "Configured"
+                      : "Not Connected (Simulation Only)"}
+                  </span>
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-600">
+                  {integrations?.apaarGateway?.reason ||
+                    "Configure APAAR_GATEWAY_ENABLED=true and official credentials in server/.env when authorized."}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white/75 px-3 py-2">
+                <p className="font-bold text-[#0B1D3A]">
+                  AICTE Registry API:{" "}
+                  <span className="text-amber-700">
+                    {integrations?.aicteRegistry?.configured
+                      ? "Configured"
+                      : "Not Connected (Simulation Only)"}
+                  </span>
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-600">
+                  {integrations?.aicteRegistry?.reason ||
+                    "Configure AICTE_API_ENABLED=true and official API key in server/.env when provisioned."}
+                </p>
+              </div>
+              {stats && (
+                <p className="text-[11px] font-semibold">
+                  • Separation Active: {stats.realStudents ?? 0} real student(s) &amp;{" "}
+                  {stats.realInstitutions ?? 0} real institution(s) tracked separately from{" "}
+                  {stats.demoStudents ?? 0} demo records.
+                </p>
+              )}
+            </div>
           </div>
         </div>
 

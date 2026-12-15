@@ -33,7 +33,29 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
 
   const institute = data?.institute;
   const students = useMemo(() => data?.students || [], [data?.students]);
+  const pendingStudentLinks = useMemo(
+    () => data?.pendingStudentLinks || [],
+    [data?.pendingStudentLinks]
+  );
   const isApproved = institute?.status === "approved";
+  const [linkBusyId, setLinkBusyId] = useState(null);
+
+  const handleLinkDecision = async (studentId, decision) => {
+    setLinkBusyId(studentId);
+    try {
+      await apaarApi.reviewStudentLinkRequest(institute.id, studentId, decision);
+      toast.success(
+        decision === "approve"
+          ? "Student account linked to your campus"
+          : "Student link request declined"
+      );
+      onUpdated?.();
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || "Could not update link request");
+    } finally {
+      setLinkBusyId(null);
+    }
+  };
 
   const courses = useMemo(
     () => [...new Set(students.map((s) => s.course).filter(Boolean))],
@@ -149,6 +171,57 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
 
   return (
     <div className="space-y-4">
+      {institute && pendingStudentLinks.length > 0 && (
+        <div className="animate-bento-in v22-card rounded-3xl border border-amber-200 bg-amber-50/70 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-extrabold text-[#0B1D3A]">
+                Pending Student Link Requests ({pendingStudentLinks.length})
+              </h3>
+              <p className="text-xs text-slate-600">
+                Verify enrollment details before linking self-registered students to your campus.
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 space-y-2">
+            {pendingStudentLinks.map((stu) => (
+              <div
+                key={stu.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200/80 bg-white px-4 py-2.5 text-xs"
+              >
+                <div>
+                  <p className="font-bold text-[#0B1D3A]">
+                    {stu.name}{" "}
+                    <span className="font-normal text-slate-500">({stu.email})</span>
+                  </p>
+                  <p className="font-mono text-[11px] text-slate-500">
+                    Enrollment: {stu.enrollmentNo || "—"} · APAAR: {stu.apaarId || "Not submitted"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!isApproved || linkBusyId === stu.id}
+                    onClick={() => handleLinkDecision(stu.id, "approve")}
+                    className="rounded-full bg-[#0F254A] px-3 py-1 font-bold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-50"
+                  >
+                    Approve Link
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!isApproved || linkBusyId === stu.id}
+                    onClick={() => handleLinkDecision(stu.id, "reject")}
+                    className="rounded-full border border-rose-200 px-3 py-1 font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                  >
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {institute && (
         <div
           className={`animate-bento-in flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium shadow-2xs ${
@@ -213,7 +286,7 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
             className="inline-flex items-center gap-1.5 rounded-full border border-[#0F254A]/15 bg-[#e6f3ec] px-4 py-2 text-xs font-bold text-[#0F254A] transition hover:bg-[#d4eadc]"
           >
             <Upload className="h-3.5 w-3.5" />
-            CSV Upload
+            CSV / Excel Upload
           </button>
           <button
             type="button"

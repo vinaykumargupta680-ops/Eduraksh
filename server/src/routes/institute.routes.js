@@ -10,15 +10,18 @@ import { Department } from "../models/Department.js";
 import { Institution } from "../models/Institution.js";
 import { Notification } from "../models/Notification.js";
 import { Student } from "../models/Student.js";
+import { User } from "../models/User.js";
 import { VerificationHistory } from "../models/VerificationHistory.js";
 import { VerificationRequest } from "../models/VerificationRequest.js";
 import {
   appendAuditLog,
+  buildMonthlyTrendCounts,
   buildSourceType,
   findStudentOrThrow,
   hydrateStudents,
   stripMongoMeta,
 } from "../services/studentService.js";
+import { getIntegrationStatus } from "../integrations/index.js";
 import { createId, maskApaarId } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
@@ -79,11 +82,19 @@ instituteDashboardRouter.get(
       );
 
       const studentIds = students.map((s) => s.id);
-      const verificationsCount = studentIds.length
-        ? await VerificationHistory.countDocuments({
+      const vhEntries = studentIds.length
+        ? await VerificationHistory.find({
             studentId: { $in: studentIds },
           })
-        : 0;
+            .select("verifiedAt")
+            .lean()
+        : [];
+      const verificationsCount = vhEntries.length;
+      const monthlyScanTrend = buildMonthlyTrendCounts(
+        vhEntries,
+        (v) => v.verifiedAt,
+        5
+      ).map((b) => ({ month: b.month, scans: b.count }));
 
       const verifiedStudents = students.filter(
         (s) => s.apaarVerification?.status === "Verified"
@@ -114,12 +125,17 @@ instituteDashboardRouter.get(
         enrollmentNo: s.enrollmentNo,
         course: s.course,
         branch: s.branch,
-        status: s.apaarVerification?.status || "Not Submitted",
+        status:
+          s.institutionVerification?.status ||
+          s.apaarVerification?.status ||
+          "Not Submitted",
+        institutionVerification: s.institutionVerification,
+        officialVerification: s.officialVerification,
         sourceType: s.sourceType || "Format Validation",
         submittedAt:
-          s.apaarVerification?.submittedAt || "2026-12-01T10:00:00.000Z",
-        reviewedAt: s.apaarVerification?.reviewedAt || null,
-        correctionNote: s.apaarVerification?.correctionNote || "",
+          s.apaarVerification?.submittedAt || null,
+        reviewedAt: s.institutionVerification?.verifiedAt || s.apaarVerification?.reviewedAt || null,
+        correctionNote: s.institutionVerification?.note || s.apaarVerification?.correctionNote || "",
       }));
 
       const verificationRequests = students.flatMap((s) =>
@@ -132,38 +148,51 @@ instituteDashboardRouter.get(
         }))
       );
 
-      const [departmentsRaw, announcementsRaw, auditLogsRaw] = await Promise.all([
-        Department.find({ instituteId: institute.id })
-          .sort({ sortOrder: -1 })
-          .lean(),
-        Announcement.find({
-          targetInstituteId:
-            institute.status === "approved"
-              ? { $in: ["all", institute.id] }
-              : institute.id,
-        })
-          .sort({ sortOrder: -1 })
-          .lean(),
-        AuditLog.find(
-          ["inst-1", "inst-2"].includes(institute.id)
-            ? {
-                $or: [
-                  { instituteId: institute.id },
-                  { instituteId: null },
-                  { instituteId: { $exists: false } },
-                ],
-              }
-            : { instituteId: institute.id }
-        )
-          .sort({ sortOrder: -1 })
-          .lean(),
-      ]);
+      const isSeededDemoInst = Boolean(institute.isDemo) || ["inst-1", "inst-2"].includes(institute.id);
+
+      const [departmentsRaw, announcementsRaw, auditLogsRaw, pendingLinkDocs] =
+        await Promise.all([
+          Department.find({ instituteId: institute.id })
+            .sort({ sortOrder: -1 })
+            .lean(),
+          Announcement.find({
+            targetInstituteId:
+              institute.status === "approved"
+                ? { $in: ["all", institute.id] }
+                : institute.id,
+            ...(isSeededDemoInst ? {} : { isDemo: { $ne: true } }),
+          })
+            .sort({ sortOrder: -1 })
+            .lean(),
+          AuditLog.find(
+            isSeededDemoInst
+              ? {
+                  $or: [
+                    { instituteId: institute.id },
+                    { instituteId: null },
+                    { instituteId: { $exists: false } },
+                  ],
+                }
+              : { instituteId: institute.id, isDemo: { $ne: true } }
+          )
+            .sort({ sortOrder: -1 })
+            .lean(),
+          Student.find({
+            pendingInstituteId: institute.id,
+            institutionLinkStatus: "pending_approval",
+          })
+            .sort({ sortOrder: -1 })
+            .lean(),
+        ]);
 
       const departments = departmentsRaw.map(stripMongoMeta);
       const announcements = announcementsRaw.map(stripMongoMeta);
+      const pendingStudentLinks = pendingLinkDocs.map((s) => ({
+        ...stripMongoMeta(s),
+        apaarId: s.apaarId ? maskApaarId(s.apaarId) : "",
+      }));
       const studentIdSet = new Set(studentIds);
       const studentNameList = students.map((s) => s.name).filter(Boolean);
-      const isSeededDemoInst = ["inst-1", "inst-2"].includes(institute.id);
       const auditLogs = auditLogsRaw
         .filter((log) => {
           if (log.instituteId) return log.instituteId === institute.id;
@@ -184,8 +213,10 @@ instituteDashboardRouter.get(
         documents,
         departments,
         verificationRequests,
+        pendingStudentLinks,
         announcements,
         auditLogs,
+        integrations: getIntegrationStatus(),
         stats: {
           totalStudents: students.length,
           verifiedStudents,
@@ -197,9 +228,11 @@ instituteDashboardRouter.get(
           verificationsDone: verificationsCount,
           qrScans: verificationsCount,
           departmentsCount: departments.length,
+          pendingLinkRequests: pendingStudentLinks.length,
           pendingRequests: verificationRequests.filter(
             (r) => r.status === "Pending"
           ).length,
+          monthlyScanTrend,
         },
       });
     } catch (err) {
@@ -223,6 +256,12 @@ institutesRouter.post(
         .lean();
       if (!inst) {
         throw new HttpError(404, "Institution not found");
+      }
+      if (req.user.role === "institute" && inst.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before broadcasting campus circulars."
+        );
       }
 
       const name = String(req.body?.name || "").trim();
@@ -355,6 +394,12 @@ institutesRouter.post(
       if (!inst) {
         throw new HttpError(404, "Institution not found");
       }
+      if (req.user.role === "institute" && inst.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before broadcasting campus circulars."
+        );
+      }
 
       const title = String(req.body?.title || "").trim();
       const message = String(req.body?.message || "").trim();
@@ -394,6 +439,7 @@ institutesRouter.post(
         sentBy: req.user.name || "College Admin",
         readCount: 0,
         totalRecipients: campusStudents.length,
+        isDemo: Boolean(inst.isDemo),
         sortOrder: Date.now(),
       });
 
@@ -406,6 +452,7 @@ institutesRouter.post(
         target: circular.targetLabel,
         details: circular.title,
         instituteId,
+        isDemo: Boolean(inst.isDemo),
       });
 
       res.status(201).json(circular);
@@ -431,6 +478,12 @@ institutesRouter.post(
       const { student, institute } = await findStudentOrThrow(studentId);
       if (student.instituteId !== instituteId) {
         throw new HttpError(403, "Student does not belong to this institution");
+      }
+      if (req.user.role === "institute" && institute?.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before creating verification requests."
+        );
       }
 
       const requestedAt = new Date().toISOString();
@@ -479,9 +532,123 @@ institutesRouter.post(
         details: reqItem.purpose,
         instituteId,
         studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       res.status(201).json(reqItem);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Approve or reject a student's campus linkage request
+institutesRouter.patch(
+  "/:instituteId/student-links/:studentId",
+  requireAuth,
+  requireRole("institute", "admin"),
+  requireInstituteScope(),
+  async (req, res, next) => {
+    try {
+      const { instituteId, studentId } = req.params;
+      const decision = String(req.body?.decision || "").trim().toLowerCase();
+      if (!["approve", "reject"].includes(decision)) {
+        throw new HttpError(400, "Decision must be approve or reject");
+      }
+
+      const inst = await Institution.findOne({ id: instituteId }).lean();
+      if (!inst) {
+        throw new HttpError(404, "Institution not found");
+      }
+      if (req.user.role === "institute" && inst.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before broadcasting campus circulars."
+        );
+      }
+      if (inst.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before approving student links."
+        );
+      }
+
+      const studentDoc = await Student.findOne({ id: studentId }).lean();
+      if (!studentDoc || studentDoc.pendingInstituteId !== instituteId) {
+        throw new HttpError(
+          404,
+          "No pending link request found for this student at your institution"
+        );
+      }
+
+      const now = new Date().toISOString();
+      if (decision === "approve") {
+        await Student.updateOne(
+          { id: studentId },
+          {
+            $set: {
+              instituteId,
+              pendingInstituteId: null,
+              institutionLinkStatus: "linked",
+              university: studentDoc.university || inst.university || "",
+            },
+          }
+        );
+        await User.updateOne(
+          { studentId },
+          { $set: { instituteId } }
+        );
+        await Notification.create({
+          id: createId("not"),
+          studentId,
+          category: "College",
+          title: `Campus link approved by ${inst.name}`,
+          message: `Your student account is now linked to ${inst.name} (${inst.code}).`,
+          timestamp: now,
+          read: false,
+          sortOrder: Date.now(),
+        });
+      } else {
+        await Student.updateOne(
+          { id: studentId },
+          {
+            $set: {
+              pendingInstituteId: null,
+              institutionLinkStatus: studentDoc.instituteId
+                ? "linked"
+                : "unlinked",
+            },
+          }
+        );
+        await Notification.create({
+          id: createId("not"),
+          studentId,
+          category: "College",
+          title: `Campus link declined by ${inst.name}`,
+          message:
+            "Please verify your enrollment details before submitting a link request.",
+          timestamp: now,
+          read: false,
+          sortOrder: Date.now(),
+        });
+      }
+
+      await appendAuditLog({
+        actorName: req.user.name,
+        actorRole: req.user.role === "admin" ? "Admin" : "Institute",
+        action:
+          decision === "approve"
+            ? "STUDENT_LINK_APPROVED"
+            : "STUDENT_LINK_REJECTED",
+        target: `${studentDoc.name} (${inst.code})`,
+        details: `${decision === "approve" ? "Linked" : "Rejected link for"} student ${studentDoc.name}`,
+        instituteId,
+        studentId,
+        isDemo: Boolean(inst.isDemo),
+      });
+
+      const { student: updated } = await findStudentOrThrow(studentId);
+      res.json(updated);
     } catch (err) {
       next(err);
     }

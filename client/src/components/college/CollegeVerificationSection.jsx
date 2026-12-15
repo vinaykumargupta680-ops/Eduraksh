@@ -102,17 +102,27 @@ export default function CollegeVerificationSection({ verificationItems = [], onU
       ),
     },
     {
-      header: "Status",
+      header: "Institution & Official API",
       key: "status",
-      render: (row) => (
-        <span
-          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-            statusBadge[row.status] || statusBadge["Not Submitted"]
-          }`}
-        >
-          {row.status}
-        </span>
-      ),
+      render: (row) => {
+        const instStatus = row.institutionVerification?.status || row.status || "Not Submitted";
+        const officialStatus =
+          row.officialVerification?.status || "Not Connected (Simulation Only)";
+        return (
+          <div className="flex flex-col gap-1">
+            <span
+              className={`inline-flex w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                statusBadge[instStatus] || statusBadge["Not Submitted"]
+              }`}
+            >
+              Inst: {instStatus}
+            </span>
+            <span className="inline-flex w-fit rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200">
+              Official: {officialStatus}
+            </span>
+          </div>
+        );
+      },
     },
     {
       header: "Campus Review",

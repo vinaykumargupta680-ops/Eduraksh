@@ -228,6 +228,19 @@ export default function StudentDetail() {
                       <p className="mt-0.5 font-mono text-sm font-bold text-[#f5c07a]">
                         APAAR ID: {maskApaarId(student.apaarId)}
                       </p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10.5px] font-bold">
+                        <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-white">
+                          Inst:{" "}
+                          {student.institutionVerification?.status ||
+                            student.apaarVerification?.status ||
+                            "Not Submitted"}
+                        </span>
+                        <span className="rounded-full bg-amber-300/20 px-2.5 py-0.5 text-[#f5c07a]">
+                          Official:{" "}
+                          {student.officialVerification?.status ||
+                            "Not Connected (Simulation Only)"}
+                        </span>
+                      </div>
                     </div>
                   </div>
 

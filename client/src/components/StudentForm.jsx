@@ -9,6 +9,8 @@ import { isValidApaar } from "../utils/apaar";
 const initialForm = {
   name: "",
   apaarId: "",
+  email: "",
+  enrollmentNo: "",
   dob: "",
   course: "B.Tech",
   branch: "",
@@ -139,6 +141,36 @@ export default function StudentForm({ isOpen, onClose, onSuccess }) {
               value={form.dob}
               onChange={handleChange}
               className={inputClass}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
+              Student Email (For Account Linking)
+            </label>
+            <input
+              type="email"
+              name="email"
+              value={form.email}
+              onChange={handleChange}
+              placeholder="student@college.edu.in"
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
+              Enrollment No. (Optional)
+            </label>
+            <input
+              type="text"
+              name="enrollmentNo"
+              value={form.enrollmentNo}
+              onChange={handleChange}
+              placeholder="Auto-generated if blank"
+              className={`${inputClass} font-mono`}
             />
           </div>
         </div>

@@ -3,6 +3,7 @@ import express from "express";
 import mongoose from "mongoose";
 import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { getIntegrationStatus } from "./integrations/index.js";
 import adminRouter from "./routes/admin.routes.js";
 import authRouter from "./routes/auth.routes.js";
 import demoRouter from "./routes/demo.routes.js";
@@ -41,6 +42,7 @@ export function createApp({ clientOrigins = env.clientOrigins } = {}) {
       ok: dbReady,
       service: "eduraksh-api",
       database: dbReady ? "connected" : "disconnected",
+      integrations: getIntegrationStatus(),
       timestamp: new Date().toISOString(),
     });
   });

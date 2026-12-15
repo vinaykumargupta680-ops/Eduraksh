@@ -14,17 +14,8 @@ import {
   Clock,
 } from "lucide-react";
 import { formatDateTime } from "../../utils/apaar";
+import { buildLiveCalendarWeek } from "../../utils/calendar";
 import Lazy3DStage from "../common/Lazy3DStage";
-
-const WEEK_DAYS = [
-  { day: "Mon", date: 7 },
-  { day: "Tue", date: 8 },
-  { day: "Wed", date: 9 },
-  { day: "Thu", date: 10 },
-  { day: "Fri", date: 11 },
-  { day: "Sat", date: 12 },
-  { day: "Sun", date: 13 },
-];
 
 const QUICK_JUMP = [
   { keywords: ["stud", "enroll", "add", "csv"], tab: "students" },
@@ -49,8 +40,10 @@ export default function CollegeOverviewSection({
   onOpenAddStudent,
   onOpenBulkUpload,
 }) {
-  const [selectedDay, setSelectedDay] = useState(13);
   const [weekOffset, setWeekOffset] = useState(0);
+  const calendarWeek = buildLiveCalendarWeek(weekOffset);
+  const [selectedIso, setSelectedIso] = useState("");
+  const activeIso = selectedIso || calendarWeek.todayIso;
   const [statsMode, setStatsMode] = useState("students"); // "students" | "docs"
   const [rightTab, setRightTab] = useState("docs");
   const [quickQuery, setQuickQuery] = useState("");
@@ -155,7 +148,9 @@ export default function CollegeOverviewSection({
               </h2>
 
               <p className="mt-1.5 text-xs font-medium leading-relaxed text-blue-100/85 sm:text-sm">
-                {institute.name} · {institute.city}, {institute.state}
+                {[institute.name, [institute.city, institute.state].filter(Boolean).join(", ")]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
 
               <div className="mt-4 flex flex-wrap items-center gap-2.5">
@@ -173,7 +168,7 @@ export default function CollegeOverviewSection({
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  CSV Upload
+                  CSV / Excel Upload
                 </button>
               </div>
             </div>
@@ -276,13 +271,13 @@ export default function CollegeOverviewSection({
               <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#E8EEF8]">
                 <div
                   className="rounded-full bg-[#0F254A] transition-all duration-500"
-                  style={{ width: `${Math.max(15, verifiedPct)}%` }}
+                  style={{ width: verifiedPct === 0 ? "0%" : `${Math.max(8, verifiedPct)}%` }}
                 />
               </div>
               <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#E8EEF8]">
                 <div
                   className="rounded-full bg-[#2563EB] transition-all duration-500"
-                  style={{ width: `${Math.max(15, docsPct)}%` }}
+                  style={{ width: docsPct === 0 ? "0%" : `${Math.max(8, docsPct)}%` }}
                 />
               </div>
             </div>
@@ -307,10 +302,10 @@ export default function CollegeOverviewSection({
 
             <div className="mt-4 flex h-24 items-end justify-around gap-3 px-1">
               {capsuleBars.map((bar) => {
-                const pct = Math.max(
-                  24,
-                  Math.min(100, Math.round((bar.value / maxCapsule) * 100))
-                );
+                const pct =
+                  bar.value === 0
+                    ? 8
+                    : Math.max(24, Math.min(100, Math.round((bar.value / maxCapsule) * 100)));
                 return (
                   <div
                     key={bar.label}
@@ -469,7 +464,7 @@ export default function CollegeOverviewSection({
       <div className="space-y-4 xl:col-span-4">
         <div className="animate-bento-in stagger-1 v22-card rounded-3xl p-5 hover:-translate-y-1">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-[#0B1D3A]">December, 2026</h3>
+            <h3 className="text-sm font-extrabold text-[#0B1D3A]">{calendarWeek.label}</h3>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -491,14 +486,13 @@ export default function CollegeOverviewSection({
           </div>
 
           <div className="mt-4 grid grid-cols-7 gap-0.5 text-center sm:gap-1">
-            {WEEK_DAYS.map((item) => {
-              const displayDate = Math.max(1, Math.min(31, item.date + weekOffset));
-              const active = selectedDay === displayDate;
+            {calendarWeek.days.map((item) => {
+              const active = activeIso === item.isoKey;
               return (
                 <button
-                  key={item.day}
+                  key={item.isoKey}
                   type="button"
-                  onClick={() => setSelectedDay(displayDate)}
+                  onClick={() => setSelectedIso(item.isoKey)}
                   className={`flex flex-col items-center rounded-full py-1.5 text-[10px] transition sm:py-2 sm:text-[11px] ${
                     active
                       ? "bg-[#0F254A] text-white shadow-sm"
@@ -506,7 +500,7 @@ export default function CollegeOverviewSection({
                   }`}
                 >
                   <span className="text-[10px] opacity-75">{item.day}</span>
-                  <span className="mt-1 font-extrabold">{displayDate}</span>
+                  <span className="mt-1 font-extrabold">{item.date}</span>
                 </button>
               );
             })}

@@ -91,6 +91,7 @@ const TAB_META = {
  */
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [dataScope, setDataScope] = useState("all"); // "all" | "real" | "demo"
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -106,7 +107,7 @@ export default function AdminDashboard() {
         ? new Promise((resolve) => setTimeout(resolve, 450))
         : Promise.resolve();
 
-    Promise.all([apaarApi.getAdminDashboard(), minWait])
+    Promise.all([apaarApi.getAdminDashboard(dataScope), minWait])
       .then(([res]) => {
         if (!cancelled) {
           setData(res);
@@ -123,7 +124,7 @@ export default function AdminDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, dataScope]);
 
   const navItems = useMemo(() => {
     const pendingInst = (data?.institutes || []).filter(
@@ -254,7 +255,13 @@ export default function AdminDashboard() {
           />
         );
       case "settings":
-        return <AdminSettingsSection onUpdated={loadData} />;
+        return (
+          <AdminSettingsSection
+            integrations={data.integrations}
+            stats={data.stats}
+            onUpdated={loadData}
+          />
+        );
       default:
         return <AdminOverviewSection data={data} onNavigate={setActiveTab} />;
     }
@@ -270,6 +277,39 @@ export default function AdminDashboard() {
       onResetComplete={loadData}
       noticeCount={noticeCount}
     >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#BFDBFE] bg-white/80 px-4 py-2 text-xs shadow-2xs backdrop-blur-xs">
+        <div className="flex flex-wrap items-center gap-2 text-[#0B1D3A]">
+          <span className="font-bold">Dataset Scope:</span>
+          {data?.stats && (
+            <span className="text-[11px] font-medium text-slate-600">
+              Registered ({data.stats.realInstitutions ?? 0} inst ·{" "}
+              {data.stats.realStudents ?? 0} stu) vs Demo ({data.stats.demoInstitutions ?? 0} inst ·{" "}
+              {data.stats.demoStudents ?? 0} stu)
+            </span>
+          )}
+        </div>
+        <div className="inline-flex rounded-full bg-[#EDF2FA] p-0.5 text-[11px] font-bold">
+          {[
+            { id: "all", label: "All Records" },
+            { id: "real", label: "Registered Only" },
+            { id: "demo", label: "Demo Sandbox" },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setDataScope(opt.id)}
+              className={`rounded-full px-3 py-1 transition ${
+                dataScope === opt.id
+                  ? "bg-[#0F254A] text-[#93C5FD]"
+                  : "text-slate-600 hover:text-[#0F254A]"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div key={activeTab} className="animate-tab-enter">
         {renderSection()}
       </div>

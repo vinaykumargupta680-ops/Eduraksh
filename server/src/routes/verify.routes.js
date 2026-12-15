@@ -141,6 +141,7 @@ router.get("/:token", async (req, res, next) => {
           details: "Verification blocked because student consent is turned OFF",
           instituteId: student.instituteId,
           studentId: student.id,
+          isDemo: Boolean(student.isDemo),
         });
       }
       throw new HttpError(
@@ -172,6 +173,7 @@ router.get("/:token", async (req, res, next) => {
         details: `Verified via token ${token}`,
         instituteId: student.instituteId,
         studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
       await pushStudentActivity(student.id, {
         title: "Public QR verification completed",
@@ -212,22 +214,42 @@ router.get("/:token", async (req, res, next) => {
       course: student.course,
       branch: student.branch,
       admissionYear: Number(student.admissionYear),
-      institute: institute?.name || "Demo Participating Institute",
-      instituteCode: institute?.code || "DEMO-INST",
+      institute:
+        institute?.name ||
+        (student.institutionLinkStatus === "unlinked"
+          ? "Self-Registered (No Linked Institution)"
+          : "Registered Participating Institute"),
+      instituteCode: institute?.code || "UNLINKED",
       verifiedAt,
       semestersCompleted: records.length,
       totalCredits,
       cgpa: avgSgpa,
       failedSemesters,
       apaarVerificationStatus:
-        student.apaarVerification?.status || "Not Submitted",
+        student.institutionVerification?.status ||
+        student.apaarVerification?.status ||
+        "Not Submitted",
+      institutionVerificationStatus:
+        student.institutionVerification?.status ||
+        student.apaarVerification?.status ||
+        "Not Submitted",
+      officialApaarStatus:
+        student.officialVerification?.status || "Not Connected (Simulation Only)",
+      officialApaarMode: student.officialVerification?.mode || "SIMULATED",
+      aicteStatus: institute
+        ? institute.status === "approved"
+          ? "Platform Admin Approved"
+          : institute.status
+        : "No Linked Institution",
+      officialAicteStatus:
+        institute?.aicteVerification?.status || "Not Connected (Simulation Only)",
       hasAmendedRecords: amendedRecords.length > 0,
       lastRecordAmendedAt: latestAmended?.lastEditedAt || null,
       recordAmendmentSummary: latestAmended
         ? `${latestAmended.semester} updated (${latestAmended.correctionReason || "Academic revision"})`
         : "",
       consentNote:
-        "Data shared with student's consent · Demo / Simulated Verification",
+        "Data shared with student's consent · Demo / Simulated Official APAAR Verification",
     });
   } catch (err) {
     next(err);

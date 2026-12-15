@@ -7,7 +7,15 @@ import {
   requireRole,
   requireStudentAccess,
 } from "../middleware/auth.js";
-import { handleDocumentUpload } from "../middleware/upload.js";
+import {
+  handleDocumentUpload,
+  handleSpreadsheetUpload,
+} from "../middleware/upload.js";
+import { apaarGateway } from "../integrations/index.js";
+import {
+  buildBulkTemplateXlsxBuffer,
+  parseSpreadsheetBuffer,
+} from "../utils/bulkImportParser.js";
 import { AcademicRecord } from "../models/AcademicRecord.js";
 import { Document } from "../models/Document.js";
 import { Institution } from "../models/Institution.js";
@@ -65,6 +73,10 @@ router.post(
       const name = String(payload.name || "").trim();
       const apaar = String(payload.apaarId || "").trim();
       const dob = String(payload.dob || "").trim();
+      const email = String(payload.email || "")
+        .trim()
+        .toLowerCase();
+      const requestedEnrollment = String(payload.enrollmentNo || "").trim();
       const course = String(payload.course || "").trim();
       const branch = String(payload.branch || "").trim();
       const admissionYear = Number(
@@ -79,10 +91,18 @@ router.post(
         throw new HttpError(400, "APAAR ID must be exactly 12 digits");
       }
 
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new HttpError(400, "Invalid student email format");
+      }
+
       const targetInstituteId =
         req.user.role === "institute"
-          ? req.user.instituteId || "inst-1"
-          : payload.instituteId || "inst-1";
+          ? req.user.instituteId
+          : String(payload.instituteId || req.user.instituteId || "").trim();
+
+      if (!targetInstituteId) {
+        throw new HttpError(403, "No institution assigned to this account");
+      }
 
       const instDoc = await Institution.findOne({
         id: targetInstituteId,
@@ -103,23 +123,44 @@ router.post(
         .select("id")
         .lean();
       if (existing) {
-        throw new HttpError(409, "Ye APAAR ID pehle se registered hai");
+        throw new HttpError(409, "This 12-digit APAAR ID is already registered");
       }
 
+      if (email) {
+        const dupEmail = await Student.findOne({ email }).select("id").lean();
+        if (dupEmail) {
+          throw new HttpError(
+            409,
+            "A student record with this email already exists"
+          );
+        }
+      }
+
+      const gatewayCheck = await apaarGateway.verifyApaarRecord({
+        apaarId: apaar,
+        name,
+        dob,
+      });
+
       const studentId = createId("stu");
-      const enrollmentNo = `${institute.code || "ER"}/${admissionYear}/${studentId.slice(-6).toUpperCase()}`;
-      const email = `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}.${studentId.slice(-4)}@eduraksh.edu.in`;
+      const enrollmentNo =
+        requestedEnrollment ||
+        `${institute.code || "ER"}/${admissionYear}/${studentId.slice(-6).toUpperCase()}`;
+      const nowIso = new Date().toISOString();
 
       const createdDoc = await Student.create({
         id: studentId,
         instituteId: targetInstituteId,
+        pendingInstituteId: null,
+        institutionLinkStatus: "linked",
+        isDemo: Boolean(institute.isDemo),
         name,
         apaarId: apaar,
         dob,
         gender: "",
         mobile: "",
         email,
-        university: institute.university || "Affiliated University",
+        university: institute.university || "",
         enrollmentNo,
         course,
         branch,
@@ -131,10 +172,24 @@ router.post(
         consentGiven: true,
         apaarVerification: {
           status: "Pending",
-          submittedAt: new Date().toISOString(),
+          submittedAt: nowIso,
           reviewedAt: null,
           correctionNote: "",
           history: [],
+        },
+        institutionVerification: {
+          status: "Pending",
+          verifiedBy: null,
+          verifiedAt: null,
+          note: "Enrolled by approved institution; awaiting nodal APAAR verification.",
+        },
+        officialVerification: {
+          status: gatewayCheck.officialStatus,
+          mode: gatewayCheck.simulated ? "SIMULATED" : "CONFIGURED_SANDBOX",
+          provider: "APAAR / NAD Official API (Not Connected)",
+          gatewayConfigured: Boolean(gatewayCheck.gatewayConfigured),
+          checkedAt: gatewayCheck.checkedAt,
+          note: gatewayCheck.note,
         },
         sortOrder: Date.now(),
       });
@@ -147,6 +202,7 @@ router.post(
         details: `Enrolled in ${course} - ${branch}`,
         instituteId: institute.id,
         studentId,
+        isDemo: Boolean(institute.isDemo),
       });
 
       const instMap = new Map([[institute.id, institute]]);
@@ -162,7 +218,223 @@ router.post(
   }
 );
 
-// Bulk CSV student import (must precede /:id)
+async function importBulkStudentRows({
+  rows,
+  targetInstituteId,
+  user,
+  sourceLabel = "Bulk Upload",
+}) {
+  if (!targetInstituteId) {
+    throw new HttpError(403, "No institution assigned to this account");
+  }
+  const instDoc = await Institution.findOne({ id: targetInstituteId }).lean();
+  if (!instDoc) {
+    throw new HttpError(404, "Target institute not found");
+  }
+  const institute = stripMongoMeta(instDoc);
+  if (institute.status !== "approved") {
+    throw new HttpError(
+      403,
+      `Institute "${institute.name}" is ${institute.status}. Platform Admin approval is required for bulk upload.`
+    );
+  }
+
+  const [existingApaars, existingEmails] = await Promise.all([
+    Student.find({ apaarId: { $ne: "" } }).select("apaarId").lean(),
+    Student.find({ email: { $ne: "" } }).select("email").lean(),
+  ]);
+  const seenApaar = new Set(existingApaars.map((s) => s.apaarId));
+  const seenEmail = new Set(existingEmails.map((s) => String(s.email).toLowerCase()));
+
+  const toInsert = [];
+  const skipped = [];
+  const nowIso = new Date().toISOString();
+  const baseSort = Date.now();
+  const officialStatus = apaarGateway.isConfigured()
+    ? "Pending Official Gateway"
+    : "Not Connected (Simulation Only)";
+
+  rows.forEach((row, idx) => {
+    const apaar = String(row.apaarId || "").trim();
+    const name = String(row.name || "").trim();
+    const email = String(row.email || "")
+      .trim()
+      .toLowerCase();
+    const rowEnrollment = String(row.enrollmentNo || "").trim();
+
+    if (!name || !isValidApaar(apaar)) {
+      skipped.push({ ...row, reason: "Invalid name or 12-digit APAAR ID" });
+      return;
+    }
+    if (seenApaar.has(apaar)) {
+      skipped.push({ ...row, reason: "Duplicate 12-digit APAAR ID already exists" });
+      return;
+    }
+    if (email && seenEmail.has(email)) {
+      skipped.push({ ...row, reason: "Student email already registered" });
+      return;
+    }
+
+    seenApaar.add(apaar);
+    if (email) seenEmail.add(email);
+
+    const studentId = createId("stu");
+    const admissionYear = Number(row.admissionYear) || new Date().getFullYear();
+    const course = String(row.course || "B.Tech").trim();
+    const branch = String(row.branch || "Computer Science").trim();
+    const dob = String(row.dob || "").trim();
+    const enrollmentNo =
+      rowEnrollment ||
+      `${institute.code || "ER"}/${admissionYear}/${studentId.slice(-6).toUpperCase()}`;
+
+    toInsert.push({
+      id: studentId,
+      instituteId: targetInstituteId,
+      pendingInstituteId: null,
+      institutionLinkStatus: "linked",
+      isDemo: Boolean(institute.isDemo),
+      name,
+      apaarId: apaar,
+      dob,
+      gender: "",
+      mobile: "",
+      email,
+      university: institute.university || "",
+      enrollmentNo,
+      course,
+      branch,
+      admissionYear,
+      photoUrl: "",
+      status: "Active",
+      recordStatus: "Active",
+      duplicateFlag: false,
+      consentGiven: true,
+      apaarVerification: {
+        status: "Pending",
+        submittedAt: nowIso,
+        reviewedAt: null,
+        correctionNote: "",
+        history: [],
+      },
+      institutionVerification: {
+        status: "Pending",
+        verifiedBy: null,
+        verifiedAt: null,
+        note: "Bulk-imported by approved institution; awaiting nodal verification.",
+      },
+      officialVerification: {
+        status: officialStatus,
+        mode: apaarGateway.isConfigured() ? "CONFIGURED_SANDBOX" : "SIMULATED",
+        provider: "APAAR / NAD Official API (Not Connected)",
+        gatewayConfigured: apaarGateway.isConfigured(),
+        checkedAt: nowIso,
+        note: "Simulated format verification during batch import; official APAAR API not connected.",
+      },
+      sortOrder: baseSort + (rows.length - idx),
+    });
+  });
+
+  let added = [];
+  if (toInsert.length > 0) {
+    const insertedDocs = await Student.insertMany(toInsert);
+    const instMap = new Map([[institute.id, institute]]);
+    added = await hydrateStudents(
+      insertedDocs.map((d) => d.toObject()),
+      instMap
+    );
+
+    await appendAuditLog({
+      actorName: user.name,
+      actorRole: user.role === "admin" ? "Admin" : "Institute",
+      action: "BULK_UPLOAD",
+      target: `${added.length} students imported`,
+      details: `${sourceLabel} at ${institute.code || targetInstituteId} (${skipped.length} skipped)`,
+      instituteId: targetInstituteId,
+      isDemo: Boolean(institute.isDemo),
+    });
+  }
+
+  return { added, skipped };
+}
+
+// Download bulk student CSV or Excel (.xlsx) template
+router.get(
+  "/bulk-template",
+  requireAuth,
+  requireRole("institute", "admin"),
+  async (req, res, next) => {
+    try {
+      const format = String(req.query.format || "xlsx").toLowerCase();
+      if (format === "csv") {
+        const csv =
+          "name,apaarId,email,enrollmentNo,dob,course,branch,admissionYear\n" +
+          "Nandini Kulkarni,901234560101,nandini.k@college.edu.in,INST/2025/001,2004-06-14,B.Tech,Computer Science & Engineering,2025\n" +
+          "Karthik Nair,901234560102,karthik.n@college.edu.in,INST/2025/002,2004-11-03,B.Tech,Electronics & Communication,2025\n";
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader(
+          "Content-Disposition",
+          'attachment; filename="eduraksh-bulk-students-template.csv"'
+        );
+        return res.send(csv);
+      }
+
+      const xlsxBuffer = await buildBulkTemplateXlsxBuffer();
+      res.setHeader(
+        "Content-Type",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      );
+      res.setHeader(
+        "Content-Disposition",
+        'attachment; filename="eduraksh-bulk-students-template.xlsx"'
+      );
+      return res.send(Buffer.from(xlsxBuffer));
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// Bulk CSV/Excel multipart file upload (must precede /:id)
+router.post(
+  "/bulk-upload",
+  requireAuth,
+  requireRole("institute", "admin"),
+  handleSpreadsheetUpload,
+  async (req, res, next) => {
+    try {
+      if (!req.file?.buffer) {
+        throw new HttpError(400, "Please upload a .csv or .xlsx spreadsheet file");
+      }
+      const rows = await parseSpreadsheetBuffer(
+        req.file.buffer,
+        req.file.originalname
+      );
+      if (!rows.length) {
+        throw new HttpError(
+          400,
+          "No student rows found in uploaded spreadsheet"
+        );
+      }
+
+      const targetInstituteId =
+        req.user.role === "institute"
+          ? req.user.instituteId
+          : String(req.body?.instituteId || req.user.instituteId || "").trim();
+
+      const result = await importBulkStudentRows({
+        rows,
+        targetInstituteId,
+        user: req.user,
+        sourceLabel: `Spreadsheet (${req.file.originalname})`,
+      });
+      res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Bulk JSON student import (must precede /:id)
 router.post(
   "/bulk",
   requireAuth,
@@ -172,105 +444,16 @@ router.post(
       const rows = Array.isArray(req.body?.students) ? req.body.students : [];
       const targetInstituteId =
         req.user.role === "institute"
-          ? req.user.instituteId || "inst-1"
-          : req.body?.instituteId || "inst-1";
+          ? req.user.instituteId
+          : String(req.body?.instituteId || req.user.instituteId || "").trim();
 
-      const instDoc = await Institution.findOne({
-        id: targetInstituteId,
-      }).lean();
-      if (!instDoc) {
-        throw new HttpError(404, "Target institute not found");
-      }
-      const institute = stripMongoMeta(instDoc);
-
-      if (institute.status !== "approved") {
-        throw new HttpError(
-          403,
-          `Institute "${institute.name}" is ${institute.status}. Platform Admin approval is required for bulk upload.`
-        );
-      }
-
-      const existingApaars = await Student.find({ apaarId: { $ne: "" } })
-        .select("apaarId")
-        .lean();
-      const seenApaar = new Set(existingApaars.map((s) => s.apaarId));
-
-      const toInsert = [];
-      const skipped = [];
-      const nowIso = new Date().toISOString();
-      const baseSort = Date.now();
-
-      rows.forEach((row, idx) => {
-        const apaar = String(row.apaarId || "").trim();
-        const name = String(row.name || "").trim();
-        if (!name || !isValidApaar(apaar)) {
-          skipped.push({ ...row, reason: "Invalid name or 12-digit APAAR ID" });
-          return;
-        }
-        if (seenApaar.has(apaar)) {
-          skipped.push({ ...row, reason: "Ye APAAR ID pehle se registered hai" });
-          return;
-        }
-        seenApaar.add(apaar);
-
-        const studentId = createId("stu");
-        const admissionYear = Number(row.admissionYear) || 2024;
-        const course = String(row.course || "B.Tech").trim();
-        const branch = String(row.branch || "Computer Science").trim();
-        const dob = String(row.dob || "2004-01-01").trim();
-        const enrollmentNo = `${institute.code || "ER"}/${admissionYear}/${studentId.slice(-6).toUpperCase()}`;
-        const email = `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}.${studentId.slice(-4)}@eduraksh.edu.in`;
-
-        toInsert.push({
-          id: studentId,
-          instituteId: targetInstituteId,
-          name,
-          apaarId: apaar,
-          dob,
-          gender: "",
-          mobile: "",
-          email,
-          university: institute.university || "Affiliated University",
-          enrollmentNo,
-          course,
-          branch,
-          admissionYear,
-          photoUrl: "",
-          status: "Active",
-          recordStatus: "Active",
-          duplicateFlag: false,
-          consentGiven: true,
-          apaarVerification: {
-            status: "Pending",
-            submittedAt: nowIso,
-            reviewedAt: null,
-            correctionNote: "",
-            history: [],
-          },
-          sortOrder: baseSort + (rows.length - idx),
-        });
+      const result = await importBulkStudentRows({
+        rows,
+        targetInstituteId,
+        user: req.user,
+        sourceLabel: "CSV/Excel upload",
       });
-
-      let added = [];
-      if (toInsert.length > 0) {
-        const insertedDocs = await Student.insertMany(toInsert);
-        const instMap = new Map([[institute.id, institute]]);
-        added = await hydrateStudents(
-          insertedDocs.map((d) => d.toObject()),
-          instMap
-        );
-
-        await appendAuditLog({
-          actorName: req.user.name,
-          actorRole: req.user.role === "admin" ? "Admin" : "Institute",
-          action: "BULK_UPLOAD",
-          target: `${added.length} students imported`,
-          details: `CSV upload at ${institute.code || targetInstituteId} (${skipped.length} skipped)`,
-          instituteId: targetInstituteId,
-        });
-      }
-
-      res.status(201).json({ added, skipped });
+      res.status(201).json(result);
     } catch (err) {
       next(err);
     }
@@ -293,6 +476,11 @@ router.get("/:id", requireAuth, requireStudentAccess(), async (req, res, next) =
 
     const activeTokenDoc = tokens.find((t) => new Date(t.expiresAt) > new Date());
     const verificationHistory = historyRaw.map(stripMongoMeta);
+    const pendingInstDoc = student.pendingInstituteId
+      ? await Institution.findOne({ id: student.pendingInstituteId })
+          .select("id name code status")
+          .lean()
+      : null;
     const exposedApaar =
       req.user.role === "student"
         ? student.apaarId
@@ -303,8 +491,16 @@ router.get("/:id", requireAuth, requireStudentAccess(), async (req, res, next) =
     res.json({
       ...student,
       apaarId: exposedApaar,
-      instituteName: institute?.name || "Unknown Institute",
-      instituteStatus: institute?.status || "approved",
+      instituteName:
+        institute?.name ||
+        (pendingInstDoc
+          ? `Link Pending: ${pendingInstDoc.name}`
+          : "Not Linked to an Institution"),
+      instituteStatus:
+        institute?.status ||
+        (student.instituteId ? "approved" : "unlinked"),
+      pendingInstituteName: pendingInstDoc?.name || "",
+      pendingInstituteCode: pendingInstDoc?.code || "",
       activeToken: activeTokenDoc?.token || null,
       verificationHistory,
     });
@@ -312,6 +508,131 @@ router.get("/:id", requireAuth, requireStudentAccess(), async (req, res, next) =
     next(err);
   }
 });
+
+// Request secure link between a student account and an approved institution
+router.post(
+  "/:id/link-institution",
+  requireAuth,
+  requireStudentAccess({ allowInstitute: false, allowAdmin: true }),
+  async (req, res, next) => {
+    try {
+      const { student } = await findStudentOrThrow(req.params.id);
+      const instituteIdInput = String(req.body?.instituteId || "").trim();
+      const instituteCodeInput = String(req.body?.instituteCode || "")
+        .trim()
+        .toUpperCase();
+      const enrollmentNo = String(
+        req.body?.enrollmentNo ?? student.enrollmentNo ?? ""
+      ).trim();
+      const apaarId = String(req.body?.apaarId ?? student.apaarId ?? "").trim();
+
+      if (!instituteIdInput && !instituteCodeInput) {
+        throw new HttpError(400, "Select an institution or enter its Campus Code");
+      }
+
+      if (apaarId && !isValidApaar(apaarId)) {
+        throw new HttpError(400, "APAAR ID must be exactly 12 numeric digits");
+      }
+
+      const instDoc = await Institution.findOne(
+        instituteIdInput ? { id: instituteIdInput } : { code: instituteCodeInput }
+      ).lean();
+      if (!instDoc) {
+        throw new HttpError(404, "Target institution was not found");
+      }
+      if (instDoc.status !== "approved") {
+        throw new HttpError(
+          403,
+          `Institution "${instDoc.name}" is ${instDoc.status} and cannot accept student link requests yet.`
+        );
+      }
+
+      if (
+        student.instituteId === instDoc.id &&
+        student.institutionLinkStatus === "linked"
+      ) {
+        throw new HttpError(400, "Your account is already linked to this institution");
+      }
+
+      if (
+        student.instituteId &&
+        student.instituteId !== instDoc.id &&
+        student.institutionLinkStatus === "linked" &&
+        req.user.role === "student"
+      ) {
+        throw new HttpError(
+          403,
+          "Your account is already linked to an institution. Contact Platform Admin to transfer."
+        );
+      }
+
+      if (apaarId) {
+        const dup = await Student.findOne({
+          id: { $ne: student.id },
+          apaarId,
+        })
+          .select("id")
+          .lean();
+        if (dup) {
+          throw new HttpError(
+            409,
+            "This 12-digit APAAR ID is already registered to another student."
+          );
+        }
+      }
+
+      const now = new Date().toISOString();
+      await Student.updateOne(
+        { id: student.id },
+        {
+          $set: {
+            pendingInstituteId: instDoc.id,
+            institutionLinkStatus: "pending_approval",
+            ...(enrollmentNo ? { enrollmentNo } : {}),
+            ...(apaarId ? { apaarId } : {}),
+          },
+        }
+      );
+
+      await pushStudentActivity(student.id, {
+        title: `Requested link to ${instDoc.name}`,
+        detail: `Enrollment: ${enrollmentNo || "Pending"} · Awaiting college approval`,
+        type: "profile",
+      });
+
+      await Notification.create({
+        id: createId("not"),
+        studentId: student.id,
+        category: "College",
+        title: "Institution link request submitted",
+        message: `Your request to link with ${instDoc.name} (${instDoc.code}) is awaiting campus review.`,
+        timestamp: now,
+        read: false,
+        sortOrder: Date.now(),
+      });
+
+      await appendAuditLog({
+        actorName: req.user.name,
+        actorRole: req.user.role === "admin" ? "Admin" : "Student",
+        action: "STUDENT_LINK_REQUESTED",
+        target: `${student.name} -> ${instDoc.code}`,
+        details: `Requested secure linkage with ${instDoc.name}`,
+        instituteId: instDoc.id,
+        studentId: student.id,
+        isDemo: Boolean(student.isDemo),
+      });
+
+      const { student: updated } = await findStudentOrThrow(student.id);
+      res.json({
+        ...updated,
+        pendingInstituteName: instDoc.name,
+        pendingInstituteCode: instDoc.code,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // Add academic semester record
 router.post(
@@ -383,6 +704,7 @@ router.post(
         details: `Added ${newRecord.semester}: ${newRecord.marks}% (Grade ${newRecord.grade}, SGPA ${newRecord.sgpa}, ${newRecord.credits} credits)`,
         instituteId: student.instituteId,
         studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       res.status(201).json(newRecord);
@@ -546,6 +868,7 @@ router.patch(
         details: `Reason: ${correctionReason} | Previous: [${prevSummary}] -> Updated: [${nextSummary}]`,
         instituteId: student.instituteId,
         studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       res.json(updatedRecord);
@@ -605,6 +928,7 @@ router.patch(
         details: `Student set verification sharing consent to ${consentGiven ? "ON" : "OFF"}`,
         instituteId: student.instituteId,
         studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       res.json({ consentGiven, status: nextStatus });
@@ -641,7 +965,7 @@ router.patch(
           .select("id")
           .lean();
         if (dup) {
-          throw new HttpError(409, "Ye APAAR ID pehle se registered hai");
+          throw new HttpError(409, "This 12-digit APAAR ID is already registered");
         }
       }
 
@@ -665,6 +989,10 @@ router.patch(
         }
       }
 
+      if (updates.email) {
+        updates.email = updates.email.toLowerCase();
+      }
+
       await Student.updateOne({ id: student.id }, { $set: updates });
       if (updates.name) {
         await User.updateOne(
@@ -675,7 +1003,7 @@ router.patch(
 
       await pushStudentActivity(student.id, {
         title: "Profile details updated",
-        detail: `Updated contact & academic identity profile (${updates.course || student.course})`,
+        detail: `Updated contact & academic identity profile (${updates.course || student.course || "Student"})`,
         type: "profile",
       });
 
@@ -692,6 +1020,7 @@ router.patch(
         details: "Student updated profile information",
         instituteId: student.instituteId,
         studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       const { student: updated } = await findStudentOrThrow(student.id);
@@ -723,10 +1052,16 @@ router.post(
         .select("id")
         .lean();
       if (dup) {
-        throw new HttpError(409, "Ye APAAR ID pehle se registered hai");
+        throw new HttpError(409, "This 12-digit APAAR ID is already registered");
       }
 
       const now = new Date().toISOString();
+      const gatewayCheck = await apaarGateway.verifyApaarRecord({
+        apaarId: cleaned,
+        name: student.name,
+        dob: student.dob,
+      });
+
       const nextVerification = {
         status: "Pending",
         submittedAt: now,
@@ -737,23 +1072,46 @@ router.post(
             id: createId("avh"),
             timestamp: now,
             status: "Pending",
-            note: `Demo / Simulated verification request submitted for ${maskApaarId(cleaned)}`,
+            note: `APAAR ID submitted for ${maskApaarId(cleaned)} (${gatewayCheck.officialStatus})`,
           },
           ...(student.apaarVerification?.history || []),
         ],
       };
 
+      const nextInstitutionVerification = {
+        status: "Pending",
+        verifiedBy: null,
+        verifiedAt: null,
+        note: "Submitted by student for campus verification.",
+      };
+
+      const nextOfficialVerification = {
+        status: gatewayCheck.officialStatus,
+        mode: gatewayCheck.simulated ? "SIMULATED" : "CONFIGURED_SANDBOX",
+        provider: "APAAR / NAD Official API (Not Connected)",
+        gatewayConfigured: Boolean(gatewayCheck.gatewayConfigured),
+        checkedAt: gatewayCheck.checkedAt,
+        note: gatewayCheck.note,
+      };
+
       await Student.updateOne(
         { id: student.id },
-        { $set: { apaarId: cleaned, apaarVerification: nextVerification } }
+        {
+          $set: {
+            apaarId: cleaned,
+            apaarVerification: nextVerification,
+            institutionVerification: nextInstitutionVerification,
+            officialVerification: nextOfficialVerification,
+          },
+        }
       );
 
       await Notification.create({
         id: createId("not"),
         studentId: student.id,
         category: "APAAR",
-        title: "APAAR verification request submitted (Demo / Simulated)",
-        message: `Your 12-digit APAAR ID ${maskApaarId(cleaned)} is queued for institute review.`,
+        title: "APAAR verification request submitted",
+        message: `Your 12-digit APAAR ID ${maskApaarId(cleaned)} is queued for institution review (Official API: ${gatewayCheck.officialStatus}).`,
         timestamp: now,
         read: false,
         sortOrder: Date.now(),
@@ -761,7 +1119,7 @@ router.post(
 
       await pushStudentActivity(student.id, {
         title: "Submitted APAAR verification request",
-        detail: "Status: Pending (Demo / Simulated)",
+        detail: `Institution: Pending · Official API: ${gatewayCheck.officialStatus}`,
         type: "apaar",
       });
 
@@ -770,10 +1128,17 @@ router.post(
         actorRole: req.user.role === "admin" ? "Admin" : "Student",
         action: "APAAR_VERIFY_SUBMITTED",
         target: `${student.name} (${maskApaarId(cleaned)})`,
-        details: "Submitted simulated APAAR verification request",
+        details: `Submitted APAAR verification request (${gatewayCheck.officialStatus})`,
+        instituteId: student.instituteId,
+        studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
-      res.json(nextVerification);
+      res.json({
+        ...nextVerification,
+        institutionVerification: nextInstitutionVerification,
+        officialVerification: nextOfficialVerification,
+      });
     } catch (err) {
       next(err);
     }
@@ -798,15 +1163,43 @@ router.patch(
       }
 
       const now = new Date().toISOString();
+      const gatewayCheck = await apaarGateway.verifyApaarRecord({
+        apaarId: student.apaarId,
+        name: student.name,
+        dob: student.dob,
+      });
       const computedNote =
         status === "Action Required" || status === "Rejected"
           ? correctionNote ||
             "Verify name spelling matches Class 12 certificate & re-submit."
           : "";
 
+      const officialStatus =
+        status === "Verified"
+          ? gatewayCheck.gatewayConfigured
+            ? "Officially Verified"
+            : "Simulated Verified"
+          : status === "Pending"
+            ? gatewayCheck.officialStatus
+            : status;
+
+      const nextOfficialVerification = {
+        status: officialStatus,
+        mode: gatewayCheck.simulated ? "SIMULATED" : "CONFIGURED_SANDBOX",
+        provider: "APAAR / NAD Official API (Not Connected)",
+        gatewayConfigured: Boolean(gatewayCheck.gatewayConfigured),
+        checkedAt: now,
+        note:
+          computedNote ||
+          `Official APAAR API check (${gatewayCheck.simulated ? "Demo / Simulated" : "Gateway"}): ${officialStatus}`,
+      };
+
       const nextVerification = {
         ...student.apaarVerification,
-        status,
+        status:
+          student.institutionVerification?.status === "Verified"
+            ? "Verified"
+            : status,
         reviewedAt: now,
         correctionNote: computedNote,
         history: [
@@ -816,7 +1209,7 @@ router.patch(
             status,
             note:
               correctionNote ||
-              `Demo / Simulated review status updated to ${status}`,
+              `Official API Simulation status updated to ${officialStatus} (Institution check remains independent)`,
           },
           ...(student.apaarVerification?.history || []),
         ],
@@ -824,24 +1217,30 @@ router.patch(
 
       await Student.updateOne(
         { id: student.id },
-        { $set: { apaarVerification: nextVerification } }
+        {
+          $set: {
+            apaarVerification: nextVerification,
+            officialVerification: nextOfficialVerification,
+          },
+        }
       );
 
       await Notification.create({
         id: createId("not"),
         studentId: student.id,
         category: "APAAR",
-        title: `APAAR status updated: ${status} (Demo)`,
+        title: `Official APAAR Simulation: ${officialStatus}`,
         message:
-          computedNote || `Simulated verification status changed to ${status}.`,
+          computedNote ||
+          `Simulated official APAAR check updated to ${officialStatus}. Institution verification status stays separate.`,
         timestamp: now,
         read: false,
         sortOrder: Date.now(),
       });
 
       await pushStudentActivity(student.id, {
-        title: `APAAR verification marked ${status}`,
-        detail: "Demo / Simulated status update",
+        title: `Official APAAR simulation marked ${officialStatus}`,
+        detail: "Simulated APAAR API check only — does not replace official API",
         type: "apaar",
       });
 
@@ -855,10 +1254,16 @@ router.patch(
               : "Student",
         action: "APAAR_STATUS_SIMULATED",
         target: student.name,
-        details: `Simulated APAAR status: ${status}`,
+        details: `Simulated Official APAAR status: ${officialStatus}`,
+        instituteId: student.instituteId,
+        studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
-      res.json(nextVerification);
+      res.json({
+        ...nextVerification,
+        officialVerification: nextOfficialVerification,
+      });
     } catch (err) {
       next(err);
     }
@@ -936,6 +1341,9 @@ router.post(
         action: "DOCUMENT_UPLOADED",
         target: newDoc.title,
         details: `${newDoc.fileName} (${newDoc.mimeType})`,
+        instituteId: student.instituteId,
+        studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       res.status(201).json(newDoc);
@@ -1027,6 +1435,9 @@ router.put(
         action: "DOCUMENT_REPLACED",
         target: existing.title,
         details: `Replaced with ${fileName}`,
+        instituteId: student.instituteId,
+        studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       res.json(stripMongoMeta(updatedDoc));
@@ -1124,6 +1535,9 @@ router.delete(
         action: "DOCUMENT_DELETED",
         target: existing.title,
         details: `Deleted ${existing.fileName}`,
+        instituteId: student.instituteId,
+        studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       res.json({ deletedId: existing.id });
@@ -1209,6 +1623,9 @@ router.patch(
         action: `REQUEST_${decision.toUpperCase()}`,
         target: existing.requesterName,
         details: `Consent ${decision} for fields: ${(existing.requestedFields || []).join(", ")}`,
+        instituteId: student.instituteId,
+        studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       res.json(stripMongoMeta(updatedDoc));
@@ -1294,6 +1711,9 @@ router.patch(
         action: "TWO_FACTOR_UPDATED",
         target: student.name,
         details: `Optional 2FA set to ${enabled ? "ON" : "OFF"}`,
+        instituteId: student.instituteId,
+        studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       res.json(security);

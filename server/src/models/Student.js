@@ -4,18 +4,25 @@ import { applyCleanJson } from "./schemaOptions.js";
 const studentSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
-    instituteId: { type: String, required: true, index: true },
+    instituteId: { type: String, default: null, index: true },
+    pendingInstituteId: { type: String, default: null, index: true },
+    institutionLinkStatus: {
+      type: String,
+      enum: ["linked", "pending_approval", "unlinked"],
+      default: "linked",
+    },
+    isDemo: { type: Boolean, default: false, index: true },
     name: { type: String, required: true, trim: true },
-    apaarId: { type: String, default: "", index: true },
+    apaarId: { type: String, default: "" },
     dob: { type: String, default: "" },
     gender: { type: String, default: "" },
     mobile: { type: String, default: "" },
-    email: { type: String, default: "" },
+    email: { type: String, default: "", lowercase: true, trim: true },
     university: { type: String, default: "" },
     enrollmentNo: { type: String, default: "" },
     course: { type: String, default: "" },
     branch: { type: String, default: "" },
-    admissionYear: { type: Number, default: 2024 },
+    admissionYear: { type: Number, default: () => new Date().getFullYear() },
     photoUrl: { type: String, default: "" },
     status: { type: String, default: "Active" },
     recordStatus: {
@@ -33,6 +40,26 @@ const studentSchema = new mongoose.Schema(
         reviewedAt: null,
         correctionNote: "",
         history: [],
+      }),
+    },
+    institutionVerification: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({
+        status: "Not Submitted",
+        verifiedBy: null,
+        verifiedAt: null,
+        note: "",
+      }),
+    },
+    officialVerification: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({
+        status: "Not Connected (Simulation Only)",
+        mode: "SIMULATED",
+        provider: "APAAR / NAD Official API (Not Connected)",
+        gatewayConfigured: false,
+        checkedAt: null,
+        note: "Simulated format verification only; official government APAAR API is not connected.",
       }),
     },
     schooling: {
@@ -53,6 +80,14 @@ const studentSchema = new mongoose.Schema(
 );
 
 applyCleanJson(studentSchema, ["sortOrder", "createdAt", "updatedAt"]);
+
+studentSchema.index(
+  { apaarId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { apaarId: { $type: "string", $gt: "" } },
+  }
+);
 
 export const Student =
   mongoose.models.Student || mongoose.model("Student", studentSchema);

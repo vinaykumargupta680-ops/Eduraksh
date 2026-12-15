@@ -60,3 +60,33 @@ export const handleDocumentUpload = (req, res, next) => {
     return next(err);
   });
 };
+
+const SPREADSHEET_EXTS = new Set([".csv", ".xlsx"]);
+
+const spreadsheetUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+  },
+  fileFilter(_req, file, cb) {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    if (!SPREADSHEET_EXTS.has(ext)) {
+      return cb(
+        new HttpError(
+          400,
+          "Only .csv or .xlsx Excel workbooks are supported for bulk import"
+        )
+      );
+    }
+    return cb(null, true);
+  },
+});
+
+export const handleSpreadsheetUpload = (req, res, next) =>
+  spreadsheetUpload.single("file")(req, res, (err) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      return next(new HttpError(400, "Spreadsheet size exceeds the 5 MB limit"));
+    }
+    return next(err);
+  });

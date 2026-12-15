@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { User, Camera, Save, AlertCircle, CheckCircle2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { User, Camera, Save, AlertCircle, CheckCircle2, Building2, Clock } from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
@@ -25,6 +25,54 @@ export default function StudentProfileSection({ student, onUpdated }) {
   });
   const [apaarError, setApaarError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [institutions, setInstitutions] = useState([]);
+  const [linkForm, setLinkForm] = useState({
+    instituteId: "",
+    instituteCode: "",
+    enrollmentNo: student.enrollmentNo || "",
+  });
+  const [linking, setLinking] = useState(false);
+
+  const isLinked =
+    Boolean(student.instituteId) && student.institutionLinkStatus !== "unlinked";
+  const isPendingLink = student.institutionLinkStatus === "pending_approval";
+
+  useEffect(() => {
+    if (isLinked && !isPendingLink) return undefined;
+    if (import.meta.env.VITE_USE_API !== "true") return undefined;
+    let active = true;
+    apaarApi
+      .getApprovedInstitutions()
+      .then((list) => {
+        if (active && Array.isArray(list)) setInstitutions(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isLinked, isPendingLink]);
+
+  const handleRequestLink = async () => {
+    if (!linkForm.instituteId && !linkForm.instituteCode.trim()) {
+      toast.error("Select an approved institution or enter its Campus Code");
+      return;
+    }
+    setLinking(true);
+    try {
+      await apaarApi.linkStudentInstitution(student.id, {
+        instituteId: linkForm.instituteId || undefined,
+        instituteCode: linkForm.instituteCode.trim() || undefined,
+        enrollmentNo: linkForm.enrollmentNo.trim() || undefined,
+        apaarId: form.apaarId || undefined,
+      });
+      toast.success("Institution link request submitted for college approval");
+      onUpdated?.();
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || "Could not submit link request");
+    } finally {
+      setLinking(false);
+    }
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -165,6 +213,70 @@ export default function StudentProfileSection({ student, onUpdated }) {
           </p>
         </div>
       </div>
+
+        {/* Institution Linking Banner / Request Card for Self-Registered Students */}
+        {(!student.instituteId || isPendingLink) && (
+          <div className="v22-card rounded-3xl border border-[#C7D8F4] bg-[#F5F8FD] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
+                  {isPendingLink ? <Clock className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#0B1D3A]">
+                    {isPendingLink
+                      ? `Pending Institution Approval (${student.pendingInstituteName || "Campus"})`
+                      : "Link Your Account to an Approved Institution"}
+                  </h3>
+                  <p className="text-xs text-slate-600">
+                    {isPendingLink
+                      ? "Your campus nodal officer must approve your link request before publishing institutional records."
+                      : "Select an approved institution or enter its campus code to link securely."}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {!isPendingLink && (
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
+                <select
+                  value={linkForm.instituteId}
+                  onChange={(e) =>
+                    setLinkForm((prev) => ({ ...prev, instituteId: e.target.value }))
+                  }
+                  className="rounded-2xl border border-blue-950/15 bg-white px-3 py-2 text-xs text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none sm:col-span-2"
+                >
+                  <option value="">Choose approved institution...</option>
+                  {institutions.map((inst) => (
+                    <option key={inst.id} value={inst.id}>
+                      {inst.name} ({inst.code}){inst.isDemo ? " · Demo" : ""}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={linkForm.instituteCode}
+                  onChange={(e) =>
+                    setLinkForm((prev) => ({
+                      ...prev,
+                      instituteCode: e.target.value.toUpperCase(),
+                    }))
+                  }
+                  placeholder="Or Campus Code"
+                  className="rounded-2xl border border-blue-950/15 bg-white px-3 py-2 font-mono text-xs text-[#0B1D3A] focus:border-[#1D4ED8] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={linking}
+                  onClick={handleRequestLink}
+                  className="rounded-full bg-[#0F254A] px-4 py-2 text-xs font-extrabold text-[#93C5FD] transition hover:bg-[#1E40AF] disabled:opacity-60"
+                >
+                  {linking ? "Sending..." : "Request Link"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
       {/* Bento Form Body */}
       <div className="animate-bento-in stagger-1 v22-card space-y-6 rounded-3xl p-4 sm:p-6">

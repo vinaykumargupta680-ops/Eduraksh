@@ -14,6 +14,7 @@ import {
 import toast from "react-hot-toast";
 import AmbientCanvas from "../components/auth/AmbientCanvas";
 import { demoCredentialsList } from "../utils/demoCredentials";
+import { apaarApi } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import { homeByRole } from "../utils/apaar";
 
@@ -55,6 +56,10 @@ export default function Login() {
 
   const [fullName, setFullName] = useState("");
   const [signupRole, setSignupRole] = useState("student");
+  const [signupInstituteId, setSignupInstituteId] = useState("");
+  const [signupInstitutionName, setSignupInstitutionName] = useState("");
+  const [signupEnrollmentNo, setSignupEnrollmentNo] = useState("");
+  const [approvedInstitutions, setApprovedInstitutions] = useState([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -82,6 +87,23 @@ export default function Login() {
       navigate(homeByRole[user.role] || "/institute/dashboard", { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
+
+  useEffect(() => {
+    if (authMode !== "signup" || signupRole !== "student") return undefined;
+    if (import.meta.env.VITE_USE_API !== "true") return undefined;
+    let active = true;
+    apaarApi
+      .getApprovedInstitutions()
+      .then((list) => {
+        if (active && Array.isArray(list)) {
+          setApprovedInstitutions(list);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [authMode, signupRole]);
 
   const firePulse = (x, y, strength = 1, burstNodes = false, comet = false) => {
     setPulseTrigger({
@@ -243,6 +265,14 @@ export default function Login() {
         email: cleanEmail,
         password,
         role: signupRole,
+        ...(signupRole === "student"
+          ? {
+              instituteId: signupInstituteId || undefined,
+              enrollmentNo: signupEnrollmentNo.trim() || undefined,
+            }
+          : {
+              instituteName: signupInstitutionName.trim() || undefined,
+            }),
       });
       if (
         createdUser.role === "institute" &&
@@ -573,6 +603,65 @@ export default function Login() {
                         </button>
                       ))}
                     </div>
+
+                    {signupRole === "student" ? (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="signupInstitutionSelect"
+                            className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
+                          >
+                            Institution
+                          </label>
+                          <select
+                            id="signupInstitutionSelect"
+                            value={signupInstituteId}
+                            onChange={(e) => setSignupInstituteId(e.target.value)}
+                            className="w-full rounded-xl border border-white bg-white/90 px-2.5 py-2 text-xs text-[#0F254A] shadow-[0_2px_8px_rgba(11,29,58,0.03)] focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                          >
+                            <option value="">Link later (self-registered)</option>
+                            {approvedInstitutions.map((inst) => (
+                              <option key={inst.id} value={inst.id}>
+                                {inst.name} ({inst.code}){inst.isDemo ? " · Demo" : ""}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="signupEnrollmentInput"
+                            className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
+                          >
+                            Enrollment No.
+                          </label>
+                          <input
+                            id="signupEnrollmentInput"
+                            type="text"
+                            value={signupEnrollmentNo}
+                            onChange={(e) => setSignupEnrollmentNo(e.target.value)}
+                            placeholder="Optional roll no."
+                            className="w-full rounded-xl border border-white bg-white/90 px-3 py-2 text-xs text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <label
+                          htmlFor="signupInstitutionNameInput"
+                          className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
+                        >
+                          College / Institution Name
+                        </label>
+                        <input
+                          id="signupInstitutionNameInput"
+                          type="text"
+                          value={signupInstitutionName}
+                          onChange={(e) => setSignupInstitutionName(e.target.value)}
+                          placeholder="e.g. National Engineering College"
+                          className="w-full rounded-xl border border-white bg-white/90 px-3 py-2 text-xs text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                        />
+                      </div>
+                    )}
                   </>
                 )}
 

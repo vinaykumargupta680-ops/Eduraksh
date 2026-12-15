@@ -27,4 +27,17 @@ export const env = {
     .map((o) => o.trim())
     .filter(Boolean),
   uploadDir: path.join(SERVER_ROOT, "uploads"),
+  apaarGateway: {
+    enabled: process.env.APAAR_GATEWAY_ENABLED === "true",
+    baseUrl: (process.env.APAAR_GATEWAY_BASE_URL || "").trim().replace(/\/+$/, ""),
+    clientId: (process.env.APAAR_CLIENT_ID || "").trim(),
+    clientSecret: (process.env.APAAR_CLIENT_SECRET || "").trim(),
+    timeoutMs: Math.max(2000, Number(process.env.APAAR_TIMEOUT_MS || 8000)),
+  },
+  aicteRegistry: {
+    enabled: process.env.AICTE_API_ENABLED === "true",
+    baseUrl: (process.env.AICTE_REGISTRY_BASE_URL || "").trim().replace(/\/+$/, ""),
+    apiKey: (process.env.AICTE_API_KEY || "").trim(),
+    timeoutMs: Math.max(2000, Number(process.env.AICTE_TIMEOUT_MS || 8000)),
+  },
 };

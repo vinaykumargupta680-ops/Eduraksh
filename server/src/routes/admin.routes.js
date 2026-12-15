@@ -15,11 +15,17 @@ import { User } from "../models/User.js";
 import { VerificationHistory } from "../models/VerificationHistory.js";
 import {
   appendAuditLog,
+  buildMonthlyTrendCounts,
   buildSourceType,
   findStudentOrThrow,
   hydrateStudents,
   stripMongoMeta,
 } from "../services/studentService.js";
+import {
+  aicteRegistry,
+  apaarGateway,
+  getIntegrationStatus,
+} from "../integrations/index.js";
 import { createId, isValidApaar, isValidEmail, maskApaarId } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
@@ -29,8 +35,15 @@ router.get(
   "/dashboard",
   requireAuth,
   requireRole("admin"),
-  async (_req, res, next) => {
+  async (req, res, next) => {
     try {
+      const requestedScope = String(req.query.scope || "all")
+        .trim()
+        .toLowerCase();
+      const scope = ["real", "demo"].includes(requestedScope)
+        ? requestedScope
+        : "all";
+
       const [
         usersRaw,
         instRaw,
@@ -42,31 +55,41 @@ router.get(
         User.find({}).sort({ createdAt: -1 }).lean(),
         Institution.find({}).sort({ sortOrder: -1 }).lean(),
         Student.find({}).sort({ sortOrder: -1 }).lean(),
-        VerificationHistory.find({}).select("studentId").lean(),
+        VerificationHistory.find({}).select("studentId verifiedAt").lean(),
         Announcement.find({}).sort({ sortOrder: -1 }).lean(),
         AuditLog.find({}).sort({ sortOrder: -1 }).lean(),
       ]);
 
-      const users = usersRaw.map(stripMongoMeta);
-      const rawInstitutes = instRaw.map(stripMongoMeta);
-      const instMap = new Map(rawInstitutes.map((i) => [i.id, i]));
+      const matchesScope = (item) => {
+        if (scope === "real") return !item?.isDemo;
+        if (scope === "demo") return Boolean(item?.isDemo);
+        return true;
+      };
 
-      const hydratedStudents = await hydrateStudents(studentDocs, instMap);
+      const allUsers = usersRaw.map(stripMongoMeta);
+      const allInstitutesRaw = instRaw.map(stripMongoMeta);
+      const instMap = new Map(allInstitutesRaw.map((i) => [i.id, i]));
+
+      const allHydratedStudents = await hydrateStudents(studentDocs, instMap);
 
       const apaarCounts = new Map();
-      for (const s of hydratedStudents) {
+      for (const s of allHydratedStudents) {
         if (s.apaarId) {
           apaarCounts.set(s.apaarId, (apaarCounts.get(s.apaarId) || 0) + 1);
         }
       }
 
-      const students = hydratedStudents.map((s) => {
+      const allStudents = allHydratedStudents.map((s) => {
         const inst = instMap.get(s.instituteId);
         return {
           ...s,
           sourceType: buildSourceType(s),
           apaarId: s.apaarId ? maskApaarId(s.apaarId) : "",
-          instituteName: inst?.name || "Unknown Institute",
+          instituteName:
+            inst?.name ||
+            (s.institutionLinkStatus === "unlinked"
+              ? "Unlinked Student Account"
+              : "Unknown Institute"),
           instituteCode: inst?.code || "—",
           potentialDuplicate:
             Boolean(s.duplicateFlag) ||
@@ -74,35 +97,47 @@ router.get(
         };
       });
 
+      const users = allUsers.filter(matchesScope);
+      const students = allStudents.filter(matchesScope);
+      const scopedStudentIds = new Set(students.map((s) => s.id));
+      const scopedVh = vhRaw.filter((v) => scopedStudentIds.has(v.studentId));
+
       const vhCountByStudent = new Map();
-      for (const v of vhRaw) {
+      for (const v of scopedVh) {
         vhCountByStudent.set(
           v.studentId,
           (vhCountByStudent.get(v.studentId) || 0) + 1
         );
       }
 
-      const institutes = rawInstitutes.map((inst) => {
-        const instStudents = students.filter((s) => s.instituteId === inst.id);
-        const verificationsCount = instStudents.reduce(
-          (sum, s) => sum + (vhCountByStudent.get(s.id) || 0),
-          0
-        );
-        const docsCount = instStudents.reduce(
-          (sum, s) => sum + (s.documents?.length || 0),
-          0
-        );
-        const verifiedStudentsCount = instStudents.filter(
-          (s) => s.apaarVerification?.status === "Verified"
-        ).length;
-        return {
-          ...inst,
-          studentsCount: instStudents.length,
-          verifiedStudentsCount,
-          verificationsCount,
-          docsCount,
-        };
-      });
+      const institutes = allInstitutesRaw
+        .filter(matchesScope)
+        .map((inst) => {
+          const instStudents = allStudents.filter(
+            (s) => s.instituteId === inst.id
+          );
+          const verificationsCount = instStudents.reduce(
+            (sum, s) => sum + (vhCountByStudent.get(s.id) || 0),
+            0
+          );
+          const docsCount = instStudents.reduce(
+            (sum, s) => sum + (s.documents?.length || 0),
+            0
+          );
+          const verifiedStudentsCount = instStudents.filter(
+            (s) =>
+              (s.institutionVerification?.status ||
+                s.apaarVerification?.status) === "Verified"
+          ).length;
+          return {
+            ...inst,
+            isDemo: Boolean(inst.isDemo),
+            studentsCount: instStudents.length,
+            verifiedStudentsCount,
+            verificationsCount,
+            docsCount,
+          };
+        });
 
       const allDocuments = [];
       for (const s of students) {
@@ -116,6 +151,7 @@ router.get(
             branch: s.branch,
             instituteId: s.instituteId,
             instituteName: s.instituteName,
+            isDemo: Boolean(s.isDemo),
           });
         }
       }
@@ -130,21 +166,36 @@ router.get(
         branch: s.branch,
         instituteId: s.instituteId,
         instituteName: s.instituteName,
-        status: s.apaarVerification?.status || "Not Submitted",
+        isDemo: Boolean(s.isDemo),
+        status:
+          s.institutionVerification?.status ||
+          s.apaarVerification?.status ||
+          "Not Submitted",
+        institutionVerification: s.institutionVerification,
+        officialVerification: s.officialVerification,
         sourceType: s.sourceType || "Format Validation",
-        submittedAt:
-          s.apaarVerification?.submittedAt || "2026-12-01T10:00:00.000Z",
-        reviewedAt: s.apaarVerification?.reviewedAt || null,
-        correctionNote: s.apaarVerification?.correctionNote || "",
+        submittedAt: s.apaarVerification?.submittedAt || null,
+        reviewedAt:
+          s.institutionVerification?.verifiedAt ||
+          s.apaarVerification?.reviewedAt ||
+          null,
+        correctionNote:
+          s.institutionVerification?.note ||
+          s.apaarVerification?.correctionNote ||
+          "",
         potentialDuplicate: s.potentialDuplicate,
         history: s.apaarVerification?.history || [],
       }));
 
       const verifiedStudents = students.filter(
-        (s) => s.apaarVerification?.status === "Verified"
+        (s) =>
+          (s.institutionVerification?.status ||
+            s.apaarVerification?.status) === "Verified"
       ).length;
       const pendingStudentRequests = students.filter(
-        (s) => s.apaarVerification?.status === "Pending"
+        (s) =>
+          (s.institutionVerification?.status ||
+            s.apaarVerification?.status) === "Pending"
       ).length;
       const pendingConsentReqs = students.reduce(
         (sum, s) =>
@@ -154,7 +205,9 @@ router.get(
         0
       );
       const rejectedOrAction = students.filter((s) =>
-        ["Rejected", "Action Required"].includes(s.apaarVerification?.status)
+        ["Rejected", "Action Required"].includes(
+          s.institutionVerification?.status || s.apaarVerification?.status
+        )
       ).length;
       const activeInstitutions = institutes.filter(
         (i) => i.status === "approved"
@@ -178,15 +231,27 @@ router.get(
         }))
       );
 
+      const announcements = announcementsRaw
+        .map(stripMongoMeta)
+        .filter(matchesScope);
+      const auditLogs = auditLogsRaw.map(stripMongoMeta).filter(matchesScope);
+      const monthlyVerificationTrend = buildMonthlyTrendCounts(
+        scopedVh,
+        (v) => v.verifiedAt,
+        5
+      ).map((b) => ({ month: b.month, verifications: b.count }));
+
       res.json({
+        scope,
         users,
         institutes,
         students,
         documents: allDocuments,
         verificationItems,
-        announcements: announcementsRaw.map(stripMongoMeta),
-        auditLogs: auditLogsRaw.map(stripMongoMeta),
+        announcements,
+        auditLogs,
         consentEvents,
+        integrations: getIntegrationStatus(),
         stats: {
           totalInstitutions: institutes.length,
           activeInstitutions,
@@ -200,7 +265,17 @@ router.get(
           docsCorrection,
           totalUsers: users.length,
           totalInstitutes: institutes.length,
-          totalVerifications: vhRaw.length,
+          totalVerifications: scopedVh.length,
+          monthlyVerificationTrend,
+          realUsers: allUsers.filter((u) => !u.isDemo).length,
+          demoUsers: allUsers.filter((u) => Boolean(u.isDemo)).length,
+          realInstitutions: allInstitutesRaw.filter((i) => !i.isDemo).length,
+          demoInstitutions: allInstitutesRaw.filter((i) => Boolean(i.isDemo))
+            .length,
+          realStudents: allStudents.filter((s) => !s.isDemo).length,
+          demoStudents: allStudents.filter((s) => Boolean(s.isDemo)).length,
+          realAuditLogs: auditLogsRaw.filter((l) => !l.isDemo).length,
+          demoAuditLogs: auditLogsRaw.filter((l) => Boolean(l.isDemo)).length,
         },
       });
     } catch (err) {
@@ -275,20 +350,27 @@ router.post(
         : "pending";
       const today = new Date().toISOString().slice(0, 10);
 
+      const aisheCode = String(
+        payload.aisheCode ||
+          `C-${Math.floor(91000 + Math.random() * 8000)}`
+      ).trim();
+      const aicteCheck = await aicteRegistry.verifyInstitutionAffiliation({
+        name,
+        code,
+        aisheCode,
+      });
+
       const createdDoc = await Institution.create({
         id: createId("inst"),
         name,
         code,
-        aisheCode: String(
-          payload.aisheCode ||
-            `C-${Math.floor(91000 + Math.random() * 8000)}`
-        ).trim(),
+        aisheCode,
         address: String(payload.address || "").trim(),
         city: String(payload.city || "").trim(),
         state: String(payload.state || "").trim(),
         university: String(payload.university || "").trim(),
         affiliation: String(
-          payload.affiliation || "AICTE Demo Onboarding"
+          payload.affiliation || "AICTE Local Onboarding Registry"
         ).trim(),
         nodalOfficer: {
           name: String(payload.nodalName || "").trim(),
@@ -299,6 +381,14 @@ router.post(
           phone: String(payload.nodalPhone || "").trim(),
         },
         status,
+        isDemo: false,
+        aicteVerification: {
+          status: aicteCheck.officialAicteStatus,
+          mode: aicteCheck.simulated ? "SIMULATED" : "CONFIGURED_SANDBOX",
+          aisheVerified: Boolean(aicteCheck.aisheVerified),
+          checkedAt: aicteCheck.checkedAt,
+          note: aicteCheck.note,
+        },
         submittedAt: today,
         approvedAt: status === "approved" ? today : null,
         rejectionReason: null,
@@ -361,6 +451,7 @@ router.patch(
         target: `${inst.name} (${inst.code})`,
         details: `Updated institution status to ${status}${note ? ` — ${note}` : ""}`,
         instituteId: inst.id,
+        isDemo: Boolean(inst.isDemo),
       });
 
       res.json(stripMongoMeta(updatedDoc));
@@ -466,9 +557,18 @@ router.patch(
   requireStudentAccess(),
   async (req, res, next) => {
     try {
-      const { student } = await findStudentOrThrow(req.params.studentId);
+      const { student, institute } = await findStudentOrThrow(req.params.studentId);
+      if (req.user.role === "institute" && institute?.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before verifying student records."
+        );
+      }
       const status = String(req.body?.status || "").trim();
       const note = String(req.body?.note || "").trim();
+      const track = String(req.body?.track || "institution")
+        .trim()
+        .toLowerCase();
 
       if (
         !["Pending", "Verified", "Action Required", "Rejected"].includes(status)
@@ -489,9 +589,67 @@ router.patch(
           ? note || "Please verify submitted documents and APAAR details."
           : "";
 
+      let nextInstitutionVerification = student.institutionVerification || {
+        status: student.apaarVerification?.status || "Not Submitted",
+        verifiedBy: null,
+        verifiedAt: null,
+        note: "",
+      };
+      let nextOfficialVerification = student.officialVerification || {
+        status: "Not Connected (Simulation Only)",
+        mode: "SIMULATED",
+        provider: "APAAR / NAD Official API (Not Connected)",
+        gatewayConfigured: false,
+        checkedAt: null,
+        note: "",
+      };
+
+      if (track === "institution" || track === "both") {
+        nextInstitutionVerification = {
+          status,
+          verifiedBy:
+            status === "Verified"
+              ? `${req.user.name} (${req.user.role === "admin" ? "Platform Admin" : institute?.name || "Institution"})`
+              : null,
+          verifiedAt: now,
+          note:
+            correctionNote ||
+            note ||
+            (status === "Verified"
+              ? "Verified at institution level."
+              : `Institution verification status set to ${status}`),
+        };
+      }
+
+      if (track === "official_simulated" || track === "both") {
+        const gatewayCheck = await apaarGateway.verifyApaarRecord({
+          apaarId: student.apaarId,
+          name: student.name,
+          dob: student.dob,
+        });
+        const officialStatus =
+          status === "Verified"
+            ? gatewayCheck.gatewayConfigured
+              ? "Officially Verified"
+              : "Simulated Verified"
+            : status === "Pending"
+              ? gatewayCheck.officialStatus
+              : status;
+        nextOfficialVerification = {
+          status: officialStatus,
+          mode: gatewayCheck.simulated ? "SIMULATED" : "CONFIGURED_SANDBOX",
+          provider: "APAAR / NAD Official API (Not Connected)",
+          gatewayConfigured: Boolean(gatewayCheck.gatewayConfigured),
+          checkedAt: now,
+          note:
+            note ||
+            `Official APAAR API check (${gatewayCheck.simulated ? "Simulated" : "Gateway"}): ${officialStatus}`,
+        };
+      }
+
       const nextVerification = {
         ...student.apaarVerification,
-        status,
+        status: nextInstitutionVerification.status || status,
         reviewedAt: now,
         correctionNote,
         history: [
@@ -501,14 +659,14 @@ router.patch(
             status,
             note:
               note ||
-              `Demo / Simulated review completed by ${req.user.name || "Authorized Reviewer"}`,
+              `${track === "official_simulated" ? "Official APAAR Simulation" : "Institution Review"} updated to ${status} by ${req.user.name || "Authorized Reviewer"}`,
           },
           ...(student.apaarVerification?.history || []),
         ],
       };
 
       const nextStudentStatus =
-        status === "Verified"
+        nextInstitutionVerification.status === "Verified"
           ? student.consentGiven
             ? "Verified"
             : "Consent Off"
@@ -519,6 +677,8 @@ router.patch(
         {
           $set: {
             apaarVerification: nextVerification,
+            institutionVerification: nextInstitutionVerification,
+            officialVerification: nextOfficialVerification,
             status: nextStudentStatus,
           },
         }
@@ -528,10 +688,15 @@ router.patch(
         id: createId("not"),
         studentId: student.id,
         category: "APAAR",
-        title: `APAAR Verification: ${status} (Demo / Simulated)`,
+        title:
+          track === "official_simulated"
+            ? `Official APAAR Simulation: ${nextOfficialVerification.status}`
+            : `Institution Verification: ${status}`,
         message:
           correctionNote ||
-          `Your verification status was updated to ${status} by an authorized reviewer.`,
+          (track === "official_simulated"
+            ? `Simulated official APAAR API status set to ${nextOfficialVerification.status}.`
+            : `Your institutional APAAR verification status was updated to ${status}.`),
         timestamp: now,
         read: false,
         sortOrder: Date.now(),
@@ -542,12 +707,17 @@ router.patch(
         actorRole: req.user.role === "admin" ? "Admin" : "Institute",
         action: "VERIFICATION_REVIEWED",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
-        details: `Marked Demo / Simulated APAAR status as ${status}`,
+        details: `${track === "official_simulated" ? "Official APAAR Simulation" : "Institution Verification"} marked as ${track === "official_simulated" ? nextOfficialVerification.status : status}`,
         instituteId: student.instituteId,
         studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
-      res.json(nextVerification);
+      res.json({
+        ...nextVerification,
+        institutionVerification: nextInstitutionVerification,
+        officialVerification: nextOfficialVerification,
+      });
     } catch (err) {
       next(err);
     }
@@ -562,7 +732,13 @@ router.patch(
   requireStudentAccess(),
   async (req, res, next) => {
     try {
-      const { student } = await findStudentOrThrow(req.params.studentId);
+      const { student, institute } = await findStudentOrThrow(req.params.studentId);
+      if (req.user.role === "institute" && institute?.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before reviewing uploaded documents."
+        );
+      }
       const doc = await Document.findOne({
         id: req.params.docId,
         studentId: student.id,
@@ -616,6 +792,7 @@ router.patch(
         details: `Document status set to ${status}`,
         instituteId: student.instituteId,
         studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       res.json(stripMongoMeta(updatedDoc));
@@ -662,6 +839,7 @@ router.post(
         sentBy: req.user.name || "Platform Admin",
         readCount: 0,
         totalRecipients: targetInst ? 1 : totalInstitutes,
+        isDemo: false,
         sortOrder: Date.now(),
       });
 
@@ -673,6 +851,8 @@ router.post(
         action: "ANNOUNCEMENT_SENT",
         target: item.targetLabel,
         details: `[${item.category}] ${item.title}`,
+        instituteId: targetInst ? targetInst.id : null,
+        isDemo: false,
       });
 
       res.status(201).json(item);
@@ -717,7 +897,10 @@ router.post(
       }
 
       const instituteId =
-        role === "institute" ? payload.instituteId || "inst-1" : null;
+        role === "institute" ? String(payload.instituteId || "").trim() : null;
+      if (role === "institute" && !instituteId) {
+        throw new HttpError(400, "Assigned institution is required for institute admins");
+      }
       if (instituteId) {
         const instExists = await Institution.findOne({ id: instituteId })
           .select("id")
@@ -737,6 +920,7 @@ router.post(
         instituteId,
         studentId: null,
         status: "Active",
+        isDemo: false,
         lastLogin: null,
       });
 
@@ -746,6 +930,8 @@ router.post(
         action: "ROLE_USER_ASSIGNED",
         target: `${name} (${role})`,
         details: `Assigned ${role} account ${email}`,
+        instituteId,
+        isDemo: false,
       });
 
       res.status(201).json(stripMongoMeta(createdDoc.toObject()));
@@ -773,6 +959,8 @@ router.post(
         action: "REPORT_EXPORTED",
         target: reportTitle,
         details: `Exported permitted summary report (${format})`,
+        instituteId: req.user.instituteId || null,
+        isDemo: Boolean(req.user.isDemo),
       });
 
       res.json({ logged: true });

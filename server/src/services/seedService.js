@@ -33,7 +33,9 @@ export async function insertSeedData() {
   const seed = createInitialSeedData();
   const demoPasswordHash = await bcrypt.hash("demo123", 10);
 
-  await Institution.insertMany(withDescendingOrder(seed.institutes));
+  await Institution.insertMany(
+    withDescendingOrder(seed.institutes).map((i) => ({ ...i, isDemo: true }))
+  );
 
   await User.insertMany(
     seed.users.map((u) => ({
@@ -45,6 +47,7 @@ export async function insertSeedData() {
       instituteId: u.instituteId || null,
       studentId: u.studentId || null,
       status: u.status || "Active",
+      isDemo: true,
       lastLogin: u.lastLogin || null,
     }))
   );
@@ -69,6 +72,25 @@ export async function insertSeedData() {
 
     studentDocs.push({
       ...studentCore,
+      isDemo: true,
+      institutionLinkStatus: "linked",
+      institutionVerification: {
+        status: studentCore.apaarVerification?.status || "Pending",
+        verifiedBy:
+          studentCore.apaarVerification?.status === "Verified"
+            ? "Demo Institute Review"
+            : null,
+        verifiedAt: studentCore.apaarVerification?.reviewedAt || null,
+        note: studentCore.apaarVerification?.correctionNote || "",
+      },
+      officialVerification: {
+        status: "Not Connected (Simulation Only)",
+        mode: "SIMULATED",
+        provider: "APAAR / NAD Official API (Not Connected)",
+        gatewayConfigured: false,
+        checkedAt: null,
+        note: "Demo seed record — official APAAR gateway is not connected.",
+      },
       sortOrder: Date.now() - idx,
     });
 
@@ -122,8 +144,33 @@ export async function insertSeedData() {
   await VerificationHistory.insertMany(
     withDescendingOrder(seed.verificationHistory)
   );
-  await AuditLog.insertMany(withDescendingOrder(seed.auditLogs));
-  await Announcement.insertMany(withDescendingOrder(seed.announcements));
+  await AuditLog.insertMany(
+    withDescendingOrder(seed.auditLogs).map((l) => ({ ...l, isDemo: true }))
+  );
+  await Announcement.insertMany(
+    withDescendingOrder(seed.announcements).map((a) => ({ ...a, isDemo: true }))
+  );
+}
+
+/**
+ * Safely marks seeded fictional demo IDs with `isDemo: true` without deleting or
+ * overwriting any real registered accounts or records.
+ */
+export async function tagSeededDemoRecords() {
+  const seed = createInitialSeedData();
+  const userIds = seed.users.map((u) => u.id);
+  const instIds = seed.institutes.map((i) => i.id);
+  const stuIds = seed.students.map((s) => s.id);
+  const logIds = seed.auditLogs.map((l) => l.id);
+  const annIds = seed.announcements.map((a) => a.id);
+
+  await Promise.all([
+    User.updateMany({ id: { $in: userIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
+    Institution.updateMany({ id: { $in: instIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
+    Student.updateMany({ id: { $in: stuIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
+    AuditLog.updateMany({ id: { $in: logIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
+    Announcement.updateMany({ id: { $in: annIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
+  ]);
 }
 
 export async function seedIfEmpty() {

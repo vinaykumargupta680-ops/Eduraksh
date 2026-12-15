@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import ExcelJS from "exceljs";
+import {
+  aicteRegistry,
+  apaarGateway,
+  getIntegrationStatus,
+} from "../src/integrations/index.js";
+import { buildMonthlyTrendCounts } from "../src/services/studentService.js";
+import {
+  buildBulkTemplateXlsxBuffer,
+  parseSpreadsheetBuffer,
+} from "../src/utils/bulkImportParser.js";
+
+describe("Eduraksh Official API Integrations, Excel/CSV Import & Dynamic Analytics", () => {
+  it("reports official APAAR and AICTE integrations as unconfigured / simulated by default", async () => {
+    assert.equal(apaarGateway.isConfigured(), false);
+    assert.equal(aicteRegistry.isConfigured(), false);
+
+    const status = getIntegrationStatus();
+    assert.equal(status.apaarGateway.mode, "SIMULATED");
+    assert.equal(status.aicteRegistry.mode, "SIMULATED");
+
+    const invalidCheck = await apaarGateway.verifyApaarRecord({ apaarId: "1234" });
+    assert.equal(invalidCheck.ok, false);
+    assert.equal(invalidCheck.formatValid, false);
+
+    const validSim = await apaarGateway.verifyApaarRecord({
+      apaarId: "901234567890",
+      name: "Demo Student",
+    });
+    assert.equal(validSim.ok, true);
+    assert.equal(validSim.simulated, true);
+    assert.equal(validSim.gatewayConfigured, false);
+    assert.equal(validSim.officialStatus, "Not Connected (Simulation Only)");
+
+    const instSim = await aicteRegistry.verifyInstitutionAffiliation({
+      name: "Test College",
+      code: "TEST-01",
+      aisheCode: "C-12345",
+    });
+    assert.equal(instSim.ok, true);
+    assert.equal(instSim.simulated, true);
+    assert.equal(instSim.officialAicteStatus, "Not Connected (Simulation Only)");
+  });
+
+  it("parses quoted CSV files and Excel .xlsx workbooks including template roundtrip", async () => {
+    const csvText =
+      'Full Name,"APAAR ID",Email,"Enrollment No",Course,Branch,Admission Year\n' +
+      '"Ananya, Rao",901234567111,ananya@univ.edu,UNIV/2025/01,B.Tech,"CSE, AI & ML",2025\n';
+    const csvRows = await parseSpreadsheetBuffer(
+      Buffer.from(csvText, "utf8"),
+      "students.csv"
+    );
+    assert.equal(csvRows.length, 1);
+    assert.equal(csvRows[0].name, "Ananya, Rao");
+    assert.equal(csvRows[0].apaarId, "901234567111");
+    assert.equal(csvRows[0].email, "ananya@univ.edu");
+    assert.equal(csvRows[0].branch, "CSE, AI & ML");
+
+    const templateBuf = await buildBulkTemplateXlsxBuffer();
+    const parsedTemplate = await parseSpreadsheetBuffer(
+      templateBuf,
+      "template.xlsx"
+    );
+    assert.equal(parsedTemplate.length, 2);
+    assert.equal(parsedTemplate[0].name, "Nandini Kulkarni");
+    assert.equal(parsedTemplate[0].apaarId, "901234560101");
+
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Batch");
+    ws.addRow(["Student Name", "APAAR ID", "Student Email", "Course", "Branch"]);
+    ws.addRow(["Devendra Joshi", "901234567222", "dev@col.edu", "M.Tech", "Cybersecurity"]);
+    const customBuf = await wb.xlsx.writeBuffer();
+    const parsedCustom = await parseSpreadsheetBuffer(customBuf, "batch.xlsx");
+    assert.equal(parsedCustom.length, 1);
+    assert.equal(parsedCustom[0].name, "Devendra Joshi");
+    assert.equal(parsedCustom[0].apaarId, "901234567222");
+    assert.equal(parsedCustom[0].course, "M.Tech");
+  });
+
+  it("computes dynamic 5-month trends from actual timestamp records without static numbers", () => {
+    const now = new Date();
+    const prevMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 10));
+    const records = [
+      { verifiedAt: now.toISOString() },
+      { verifiedAt: now.toISOString() },
+      { verifiedAt: prevMonth.toISOString() },
+    ];
+    const buckets = buildMonthlyTrendCounts(records, (r) => r.verifiedAt, 5);
+    assert.equal(buckets.length, 5);
+    assert.equal(buckets[4].count, 2);
+    assert.equal(buckets[3].count, 1);
+    assert.equal(buckets[0].count, 0);
+  });
+});

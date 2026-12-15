@@ -29,6 +29,7 @@ export async function appendAuditLog({
   details,
   instituteId = null,
   studentId = null,
+  isDemo = false,
 }) {
   const entry = {
     id: createId("log"),
@@ -40,6 +41,7 @@ export async function appendAuditLog({
     details,
     instituteId,
     studentId,
+    isDemo: Boolean(isDemo),
     sortOrder: Date.now(),
   };
   await AuditLog.create(entry);
@@ -85,14 +87,43 @@ export async function hydrateStudents(studentDocs, instituteMap) {
     const inst = instituteMap?.get(s.instituteId);
     const email =
       s.email ||
-      `${s.name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@eduraksh.edu.in`;
-    const university = s.university || inst?.university || "Affiliated University";
+      (s.isDemo
+        ? `${s.name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@eduraksh.edu.in`
+        : "");
+    const university = s.university || inst?.university || "";
     const enrollmentNo =
       s.enrollmentNo ||
-      `${inst?.code || "ER"}/${s.admissionYear || 2024}/${s.id.toUpperCase()}`;
+      (s.isDemo
+        ? `${inst?.code || "ER"}/${s.admissionYear || 2024}/${s.id.toUpperCase()}`
+        : "");
+    const apaarVerification = s.apaarVerification || {
+      status: s.apaarId ? "Pending" : "Not Submitted",
+      submittedAt: null,
+      reviewedAt: null,
+      correctionNote: "",
+      history: [],
+    };
+    const institutionVerification = s.institutionVerification || {
+      status: apaarVerification.status || (s.apaarId ? "Pending" : "Not Submitted"),
+      verifiedBy:
+        apaarVerification.status === "Verified" ? "Institution Nodal Cell" : null,
+      verifiedAt: apaarVerification.reviewedAt || null,
+      note: apaarVerification.correctionNote || "",
+    };
+    const officialVerification = s.officialVerification || {
+      status: "Not Connected (Simulation Only)",
+      mode: "SIMULATED",
+      provider: "APAAR / NAD Official API (Not Connected)",
+      gatewayConfigured: false,
+      checkedAt: null,
+      note: "Simulated format verification only; official APAAR government API credentials are not configured.",
+    };
 
     return {
       ...s,
+      isDemo: Boolean(s.isDemo),
+      institutionLinkStatus:
+        s.institutionLinkStatus || (s.instituteId ? "linked" : "unlinked"),
       email,
       university,
       enrollmentNo,
@@ -106,13 +137,9 @@ export async function hydrateStudents(studentDocs, instituteMap) {
       certificates: s.certificates || [],
       security: s.security || { twoFactorEnabled: false, accessActivity: [] },
       recentActivity: s.recentActivity || [],
-      apaarVerification: s.apaarVerification || {
-        status: s.apaarId ? "Pending" : "Not Submitted",
-        submittedAt: null,
-        reviewedAt: null,
-        correctionNote: "",
-        history: [],
-      },
+      apaarVerification,
+      institutionVerification,
+      officialVerification,
     };
   });
 }
@@ -181,9 +208,69 @@ export async function pushStudentAccessActivity(
   );
 }
 
-export const buildSourceType = (student) =>
-  isValidApaar(student.apaarId)
+export const buildSourceType = (student) => {
+  if (student.officialVerification?.status === "Officially Verified") {
+    return "Official APAAR API";
+  }
+  if (student.institutionVerification?.status === "Verified") {
+    return student.officialVerification?.status === "Simulated Verified"
+      ? "Institution Verified + Demo Sim"
+      : "Institution Verified";
+  }
+  return isValidApaar(student.apaarId)
     ? student.apaarVerification?.status === "Verified"
       ? "Demo / Simulated"
       : "Format Validation"
     : "Format Validation";
+};
+
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/**
+ * Dynamically aggregates document counts across the trailing `monthsBack` calendar months
+ * based on MongoDB ISO timestamp fields (no hardcoded static trend arrays).
+ */
+export function buildMonthlyTrendCounts(items = [], dateExtractor, monthsBack = 5) {
+  const now = new Date();
+  const buckets = [];
+  const keyToBucket = new Map();
+
+  for (let offset = monthsBack - 1; offset >= 0; offset -= 1) {
+    const dt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1));
+    const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
+    const entry = {
+      monthKey: key,
+      month: MONTH_NAMES[dt.getUTCMonth()],
+      count: 0,
+    };
+    buckets.push(entry);
+    keyToBucket.set(key, entry);
+  }
+
+  for (const item of items) {
+    const rawDate = dateExtractor(item);
+    if (!rawDate) continue;
+    const parsed = new Date(rawDate);
+    if (Number.isNaN(parsed.getTime())) continue;
+    const key = `${parsed.getUTCFullYear()}-${String(parsed.getUTCMonth() + 1).padStart(2, "0")}`;
+    const bucket = keyToBucket.get(key);
+    if (bucket) {
+      bucket.count += 1;
+    }
+  }
+
+  return buckets;
+}

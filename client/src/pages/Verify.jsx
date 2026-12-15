@@ -219,28 +219,49 @@ export default function Verify() {
                       </div>
                     </div>
 
-                    {(data.apaarVerificationStatus ||
+                    {(data.institutionVerificationStatus ||
+                      data.officialApaarStatus ||
+                      data.apaarVerificationStatus ||
                       data.failedSemesters > 0 ||
                       data.hasAmendedRecords) && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 text-[11px] text-slate-600">
-                        {data.apaarVerificationStatus && (
+                      <div className="space-y-1.5 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5 text-[11px] text-slate-600">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span>
-                            APAAR Status:{" "}
+                            Institution Status:{" "}
                             <strong className="text-[#0F254A]">
-                              {data.apaarVerificationStatus}
+                              {data.institutionVerificationStatus ||
+                                data.apaarVerificationStatus ||
+                                "Not Submitted"}
                             </strong>
                           </span>
-                        )}
-                        {data.failedSemesters > 0 && (
-                          <span className="font-semibold text-rose-700">
-                            {data.failedSemesters} semester backlog(s)
+                          <span>
+                            Official APAAR API:{" "}
+                            <strong className="text-amber-800">
+                              {data.officialApaarStatus ||
+                                "Not Connected (Simulation Only)"}
+                            </strong>
                           </span>
-                        )}
-                        {data.hasAmendedRecords && (
-                          <span className="font-medium text-amber-800">
-                            Updated: {data.recordAmendmentSummary || "Amended transcript"}
-                          </span>
-                        )}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          {data.aicteStatus && (
+                            <span>
+                              Institute Onboarding:{" "}
+                              <strong className="text-[#0F254A]">
+                                {data.aicteStatus}
+                              </strong>
+                            </span>
+                          )}
+                          {data.failedSemesters > 0 && (
+                            <span className="font-semibold text-rose-700">
+                              {data.failedSemesters} semester backlog(s)
+                            </span>
+                          )}
+                          {data.hasAmendedRecords && (
+                            <span className="font-medium text-amber-800">
+                              Updated: {data.recordAmendmentSummary || "Amended transcript"}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>

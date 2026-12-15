@@ -55,6 +55,13 @@ export default function StudentVerificationSection({ student, onUpdated }) {
     history: [],
     correctionNote: "",
   };
+  const institutionVerification = student.institutionVerification || {
+    status: verification.status || "Not Submitted",
+  };
+  const officialVerification = student.officialVerification || {
+    status: "Not Connected (Simulation Only)",
+    mode: "SIMULATED",
+  };
   const currentStyle = statusStyles[verification.status] || statusStyles["Not Submitted"];
   const StatusIcon = currentStyle.icon;
 
@@ -123,11 +130,14 @@ export default function StudentVerificationSection({ student, onUpdated }) {
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider opacity-75">
-                Current APAAR Request Status
+                APAAR Verification Status (Dual Track)
               </p>
-              <div className="mt-1 flex flex-wrap items-center gap-2.5">
+              <div className="mt-1 flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-3 py-0.5 text-xs font-bold ${currentStyle.pill}`}>
-                  {verification.status}
+                  Institution: {institutionVerification.status}
+                </span>
+                <span className="rounded-full border border-amber-300/70 bg-amber-50 px-3 py-0.5 text-xs font-bold text-amber-900">
+                  Official API: {officialVerification.status}
                 </span>
                 <span className="font-mono text-xs font-semibold">
                   ID: {maskApaarId(student.apaarId)}

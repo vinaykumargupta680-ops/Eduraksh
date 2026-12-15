@@ -27,6 +27,18 @@ export const apaarApi = {
     return (await getMockService()).register(payload);
   },
 
+  async getApprovedInstitutions() {
+    if (USE_REAL_API) {
+      const res = await api.get("/auth/institutions");
+      return res.data?.institutions || [];
+    }
+    const mock = await getMockService();
+    if (typeof mock.getApprovedInstitutions === "function") {
+      return mock.getApprovedInstitutions();
+    }
+    return [];
+  },
+
   async getMe() {
     if (USE_REAL_API) {
       const res = await api.get("/auth/me");
@@ -60,6 +72,51 @@ export const apaarApi = {
       return res.data;
     }
     return (await getMockService()).bulkAddStudents(rows, actor);
+  },
+
+  async bulkUploadSpreadsheetFile(file) {
+    if (USE_REAL_API) {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await api.post("/students/bulk-upload", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      return res.data;
+    }
+    throw new Error("Multipart Excel upload requires real API mode");
+  },
+
+  async downloadBulkTemplate(format = "xlsx") {
+    if (USE_REAL_API) {
+      const res = await api.get("/students/bulk-template", {
+        params: { format },
+        responseType: "blob",
+      });
+      return res.data;
+    }
+    return null;
+  },
+
+  async linkStudentInstitution(studentId, payload) {
+    if (USE_REAL_API) {
+      const res = await api.post(
+        `/students/${studentId}/link-institution`,
+        payload
+      );
+      return res.data;
+    }
+    throw new Error("Institution linking requires real API mode");
+  },
+
+  async reviewStudentLinkRequest(instituteId, studentId, decision) {
+    if (USE_REAL_API) {
+      const res = await api.patch(
+        `/institutes/${instituteId}/student-links/${studentId}`,
+        { decision }
+      );
+      return res.data;
+    }
+    throw new Error("Link approval requires real API mode");
   },
 
   async getStudentById(studentId) {
@@ -269,9 +326,11 @@ export const apaarApi = {
     return (await getMockService()).toggleTwoFactor(studentId, enabled, actor);
   },
 
-  async getAdminDashboard() {
+  async getAdminDashboard(scope = "all") {
     if (USE_REAL_API) {
-      const res = await api.get("/admin/dashboard");
+      const res = await api.get("/admin/dashboard", {
+        params: scope && scope !== "all" ? { scope } : undefined,
+      });
       return res.data;
     }
     return (await getMockService()).getAdminDashboardData();
@@ -401,11 +460,18 @@ export const apaarApi = {
     );
   },
 
-  async adminUpdateVerificationStatus(studentId, status, note, actor) {
+  async adminUpdateVerificationStatus(
+    studentId,
+    status,
+    note,
+    actor,
+    track = "institution"
+  ) {
     if (USE_REAL_API) {
       const res = await api.patch(`/admin/verification/${studentId}`, {
         status,
         note,
+        track,
       });
       return res.data;
     }

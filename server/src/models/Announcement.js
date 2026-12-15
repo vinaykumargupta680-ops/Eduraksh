@@ -13,6 +13,7 @@ const announcementSchema = new mongoose.Schema(
     sentBy: { type: String, required: true },
     readCount: { type: Number, default: 0 },
     totalRecipients: { type: Number, default: 0 },
+    isDemo: { type: Boolean, default: false, index: true },
     sortOrder: { type: Number, default: () => Date.now(), index: true },
   },
   { timestamps: true }

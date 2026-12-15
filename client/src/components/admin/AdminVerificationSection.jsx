@@ -53,7 +53,7 @@ export default function AdminVerificationSection({
     ["Rejected", "Action Required"].includes(v.status)
   ).length;
 
-  const handleReview = async (item, nextStatus) => {
+  const handleReview = async (item, nextStatus, track = "institution") => {
     setBusyId(item.studentId);
     try {
       await apaarApi.adminUpdateVerificationStatus(
@@ -62,9 +62,14 @@ export default function AdminVerificationSection({
         nextStatus === "Action Required"
           ? "Check student enrollment & document clarity before re-submission."
           : "",
-        user
+        user,
+        track
       );
-      toast.success(`Demo verification updated: ${item.studentName} -> ${nextStatus}`);
+      toast.success(
+        track === "official_simulated"
+          ? `Official APAAR Simulation updated: ${item.studentName} -> ${nextStatus}`
+          : `Institution verification updated: ${item.studentName} -> ${nextStatus}`
+      );
       onUpdated?.();
     } catch (err) {
       toast.error(err.message || "Could not update verification status");
@@ -118,17 +123,27 @@ export default function AdminVerificationSection({
       ),
     },
     {
-      header: "Status",
+      header: "Dual Verification Status",
       key: "status",
-      render: (row) => (
-        <span
-          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-            statusBadge[row.status] || statusBadge["Not Submitted"]
-          }`}
-        >
-          {row.status}
-        </span>
-      ),
+      render: (row) => {
+        const instStatus = row.institutionVerification?.status || row.status || "Not Submitted";
+        const officialStatus =
+          row.officialVerification?.status || "Not Connected (Simulation Only)";
+        return (
+          <div className="flex flex-col gap-1">
+            <span
+              className={`inline-flex w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                statusBadge[instStatus] || statusBadge["Not Submitted"]
+              }`}
+            >
+              Inst: {instStatus}
+            </span>
+            <span className="inline-flex w-fit rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200">
+              Official: {officialStatus}
+            </span>
+          </div>
+        );
+      },
     },
     {
       header: "Reviewer Action",
@@ -139,13 +154,22 @@ export default function AdminVerificationSection({
             <button
               type="button"
               disabled={busyId === row.studentId}
-              onClick={() => handleReview(row, "Verified")}
+              onClick={() => handleReview(row, "Verified", "institution")}
               className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-2.5 py-1 text-xs font-semibold text-[#93C5FD] hover:bg-[#1D4ED8] disabled:opacity-50"
             >
               <Check className="h-3 w-3" />
-              Verify
+              Verify Inst
             </button>
           )}
+          <button
+            type="button"
+            disabled={busyId === row.studentId}
+            onClick={() => handleReview(row, "Verified", "official_simulated")}
+            title="Runs simulated Official APAAR API check only"
+            className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
+          >
+            Sim Official
+          </button>
           <button
             type="button"
             disabled={busyId === row.studentId}

@@ -4,18 +4,6 @@ import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
 import { maskApaarId } from "../../utils/apaar";
 
-const MONTHLY_SCAN_TREND = [
-  { month: "Aug", scans: 12 },
-  { month: "Sep", scans: 19 },
-  { month: "Oct", scans: 27 },
-  { month: "Nov", scans: 38 },
-  { month: "Dec", scans: 49 },
-];
-
-/**
- * College Reports & Analytics: APAAR verification completion meter, course breakdown,
- * monthly scan trend capsule chart, and CSV/PDF export with masked APAAR IDs.
- */
 export default function CollegeAnalyticsSection({
   institute,
   students = [],
@@ -23,24 +11,14 @@ export default function CollegeAnalyticsSection({
   onExported,
 }) {
   const { user } = useAuth();
-  const totalStudents = Math.max(1, stats.totalStudents || students.length);
-  const completionPct = Math.round(
-    ((stats.verifiedStudents || 0) / totalStudents) * 100
-  );
-  const totalScans = Number(stats.qrScans ?? stats.verificationsDone ?? 0);
-  const scanTrend =
-    totalScans === 0
-      ? [
-          { month: "Aug", scans: 0 },
-          { month: "Sep", scans: 0 },
-          { month: "Oct", scans: 0 },
-          { month: "Nov", scans: 0 },
-          { month: "Dec", scans: 0 },
-        ]
-      : [
-          ...MONTHLY_SCAN_TREND.slice(0, 4),
-          { month: "Dec", scans: totalScans },
-        ];
+  const totalCount = stats.totalStudents ?? students.length;
+  const completionPct =
+    totalCount > 0
+      ? Math.round(((stats.verifiedStudents || 0) / totalCount) * 100)
+      : 0;
+  const scanTrend = Array.isArray(stats.monthlyScanTrend)
+    ? stats.monthlyScanTrend
+    : [];
   const totalTicks = 20;
   const filledTicks = Math.round((completionPct / 100) * totalTicks);
   const maxTrend = Math.max(1, ...scanTrend.map((m) => m.scans));
@@ -181,33 +159,39 @@ export default function CollegeAnalyticsSection({
               <TrendingUp className="h-4 w-4" />
             </span>
             <h3 className="text-base font-extrabold text-[#0B1D3A]">
-              Monthly Campus QR Verifications (Demo)
+              Monthly Campus QR Verifications (MongoDB Live)
             </h3>
           </div>
-          <div className="mt-6 flex h-44 items-end justify-around gap-3">
-            {scanTrend.map((m, idx) => {
-              const pct =
-                m.scans === 0
-                  ? 8
-                  : Math.max(15, Math.round((m.scans / maxTrend) * 100));
-              return (
-                <div key={m.month} className="flex flex-1 flex-col items-center gap-2">
-                  <span className="text-xs font-extrabold text-[#0B1D3A]">
-                    {m.scans}
-                  </span>
-                  <div className="flex h-32 w-full max-w-[46px] items-end rounded-2xl bg-[#e3efe8] p-1 shadow-inner">
-                    <div
-                      className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${
-                        barGradients[idx % barGradients.length]
-                      } shadow-xs`}
-                      style={{ height: `${pct}%` }}
-                    />
+          {scanTrend.length === 0 ? (
+            <p className="mt-6 rounded-2xl bg-[#F7FAFE] p-6 text-center text-xs text-slate-500">
+              No verification scans recorded yet.
+            </p>
+          ) : (
+            <div className="mt-6 flex h-44 items-end justify-around gap-3">
+              {scanTrend.map((m, idx) => {
+                const pct =
+                  m.scans === 0
+                    ? 8
+                    : Math.max(15, Math.round((m.scans / maxTrend) * 100));
+                return (
+                  <div key={m.month} className="flex flex-1 flex-col items-center gap-2">
+                    <span className="text-xs font-extrabold text-[#0B1D3A]">
+                      {m.scans}
+                    </span>
+                    <div className="flex h-32 w-full max-w-[46px] items-end rounded-2xl bg-[#e3efe8] p-1 shadow-inner">
+                      <div
+                        className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${
+                          barGradients[idx % barGradients.length]
+                        } shadow-xs`}
+                        style={{ height: `${pct}%` }}
+                      />
+                    </div>
+                    <span className="text-xs font-bold text-slate-600">{m.month}</span>
                   </div>
-                  <span className="text-xs font-bold text-slate-600">{m.month}</span>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>

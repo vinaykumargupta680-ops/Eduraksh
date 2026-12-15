@@ -6,7 +6,6 @@ import {
   signAuthToken,
 } from "../middleware/auth.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
-import { Notification } from "../models/Notification.js";
 import { Institution } from "../models/Institution.js";
 import { Student } from "../models/Student.js";
 import { User } from "../models/User.js";
@@ -16,7 +15,8 @@ import {
   pushStudentActivity,
   stripMongoMeta,
 } from "../services/studentService.js";
-import { createId, isValidEmail } from "../utils/apaar.js";
+import { createId, isValidApaar, isValidEmail } from "../utils/apaar.js";
+import { aicteRegistry } from "../integrations/index.js";
 import { HttpError } from "../utils/httpError.js";
 
 const router = Router();
@@ -33,6 +33,28 @@ const registerLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 25,
   message: "Too many registration attempts. Please try again later.",
+});
+
+router.get("/institutions", async (_req, res, next) => {
+  try {
+    const docs = await Institution.find({ status: "approved" })
+      .select("id name code city state university isDemo")
+      .sort({ isDemo: 1, sortOrder: -1 })
+      .lean();
+    res.json({
+      institutions: docs.map((inst) => ({
+        id: inst.id,
+        name: inst.name,
+        code: inst.code,
+        city: inst.city || "",
+        state: inst.state || "",
+        university: inst.university || "",
+        isDemo: Boolean(inst.isDemo),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.post("/login", loginLimiter, async (req, res, next) => {
@@ -88,6 +110,7 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       details: `Signed into ${user.role} workspace`,
       instituteId: user.instituteId || null,
       studentId: user.studentId || null,
+      isDemo: Boolean(user.isDemo),
     });
 
     if (user.studentId) {
@@ -169,18 +192,22 @@ router.post("/register", registerLimiter, async (req, res, next) => {
         String(req.body?.instituteName || "").trim() ||
         `${name} Institute of Technology`;
 
+      const aicteCheck = await aicteRegistry.verifyInstitutionAffiliation({
+        name: instName,
+        code: uniqueCode,
+        aisheCode: String(req.body?.aisheCode || `AISHE-${uniqueCode}`).trim(),
+      });
+
       createdInstitution = await Institution.create({
         id: instituteId,
         name: instName,
         code: uniqueCode,
-        aisheCode: `DEMO-${uniqueCode}`,
+        aisheCode: String(req.body?.aisheCode || `AISHE-${uniqueCode}`).trim(),
         address: String(req.body?.address || "Campus Address Pending").trim(),
-        city: String(req.body?.city || "Demo City").trim(),
-        state: String(req.body?.state || "Demo State").trim(),
-        university: String(
-          req.body?.university || "Affiliated Technical University"
-        ).trim(),
-        affiliation: "AICTE Demo Registry",
+        city: String(req.body?.city || "").trim(),
+        state: String(req.body?.state || "").trim(),
+        university: String(req.body?.university || "").trim(),
+        affiliation: "Pending Platform Admin & AICTE Verification",
         nodalOfficer: {
           name,
           designation: "College Nodal Officer",
@@ -188,6 +215,14 @@ router.post("/register", registerLimiter, async (req, res, next) => {
           phone: String(req.body?.phone || "").trim(),
         },
         status: "pending",
+        isDemo: false,
+        aicteVerification: {
+          status: aicteCheck.officialAicteStatus,
+          mode: aicteCheck.simulated ? "SIMULATED" : "CONFIGURED_SANDBOX",
+          aisheVerified: Boolean(aicteCheck.aisheVerified),
+          checkedAt: aicteCheck.checkedAt,
+          note: aicteCheck.note,
+        },
         submittedAt: now,
         approvedAt: null,
         note: "Self-registered via Login portal; awaiting Platform Admin approval.",
@@ -201,89 +236,185 @@ router.post("/register", registerLimiter, async (req, res, next) => {
         target: `${instName} (${uniqueCode})`,
         details: "Submitted new college onboarding request via portal signup",
         instituteId,
+        isDemo: false,
       });
     }
 
     if (allowedRole === "student") {
       let targetInst = null;
-      if (req.body?.instituteId) {
-        targetInst = await Institution.findOne({
-          id: String(req.body.instituteId).trim(),
-        }).lean();
+      const requestedInstId = String(req.body?.instituteId || "").trim();
+      const requestedInstCode = String(req.body?.instituteCode || "")
+        .trim()
+        .toUpperCase();
+      const requestedApaar = String(req.body?.apaarId || "").trim();
+      const requestedEnrollment = String(req.body?.enrollmentNo || "").trim();
+      const requestedCourse = String(req.body?.course || "").trim();
+      const requestedBranch = String(req.body?.branch || "").trim();
+      const requestedDob = String(req.body?.dob || "").trim();
+
+      if (requestedApaar && !isValidApaar(requestedApaar)) {
+        throw new HttpError(400, "APAAR ID must be exactly 12 numeric digits");
+      }
+
+      if (requestedInstId || requestedInstCode) {
+        targetInst = await Institution.findOne(
+          requestedInstId ? { id: requestedInstId } : { code: requestedInstCode }
+        ).lean();
         if (!targetInst) {
           throw new HttpError(404, "Selected institution was not found");
         }
+        if (targetInst.status !== "approved") {
+          throw new HttpError(
+            403,
+            `Institution "${targetInst.name}" is ${targetInst.status} and cannot accept student links yet.`
+          );
+        }
       }
-      const defaultInst =
-        targetInst ||
-        (await Institution.findOne({ id: "inst-1" }).lean()) ||
-        (await Institution.findOne({ status: "approved" }).lean());
 
-      instituteId = defaultInst?.id || "inst-1";
-      studentId = createId("stu");
-      const enrollmentNo = `${defaultInst?.code || "ER"}/${new Date().getFullYear()}/${studentId.slice(-6).toUpperCase()}`;
+      // Check if an approved college pre-enrolled this student (by APAAR, email, or enrollmentNo within target campus)
+      let matchedPreEnrolled = null;
+      if (requestedApaar) {
+        matchedPreEnrolled = await Student.findOne({ apaarId: requestedApaar }).lean();
+        if (matchedPreEnrolled) {
+          const alreadyClaimed = await User.findOne({
+            studentId: matchedPreEnrolled.id,
+          })
+            .select("id")
+            .lean();
+          if (alreadyClaimed) {
+            throw new HttpError(
+              409,
+              "This 12-digit APAAR ID is already registered to another student account."
+            );
+          }
+          if (
+            targetInst &&
+            matchedPreEnrolled.instituteId &&
+            matchedPreEnrolled.instituteId !== targetInst.id
+          ) {
+            throw new HttpError(
+              403,
+              "This APAAR ID is enrolled under a different institution."
+            );
+          }
+        }
+      }
 
-      await Student.create({
-        id: studentId,
-        instituteId,
-        name,
-        apaarId: "",
-        dob: "",
-        gender: "",
-        mobile: "",
-        email: normalized,
-        university: defaultInst?.university || "Delhi Technical University",
-        enrollmentNo,
-        course: "B.Tech",
-        branch: "Computer Science & Engineering",
-        admissionYear: new Date().getFullYear(),
-        photoUrl: "",
-        status: "Active",
-        recordStatus: "Active",
-        duplicateFlag: false,
-        consentGiven: true,
-        apaarVerification: {
-          status: "Not Submitted",
-          submittedAt: null,
-          reviewedAt: null,
-          correctionNote: "",
-          history: [],
-        },
-        security: {
-          twoFactorEnabled: false,
-          accessActivity: [
-            {
-              id: createId("act"),
-              device: "Account Registration",
-              location: "Web Portal",
-              timestamp: now,
-              status: "Success",
-            },
-          ],
-        },
-        recentActivity: [
+      if (!matchedPreEnrolled && targetInst && requestedEnrollment) {
+        matchedPreEnrolled = await Student.findOne({
+          instituteId: targetInst.id,
+          enrollmentNo: requestedEnrollment,
+        }).lean();
+      }
+
+      if (!matchedPreEnrolled) {
+        const byEmail = await Student.findOne({
+          email: normalized,
+          ...(targetInst ? { instituteId: targetInst.id } : {}),
+        }).lean();
+        if (byEmail) {
+          matchedPreEnrolled = byEmail;
+        }
+      }
+
+      if (matchedPreEnrolled) {
+        const existingOwner = await User.findOne({
+          studentId: matchedPreEnrolled.id,
+        })
+          .select("id")
+          .lean();
+        if (existingOwner) {
+          throw new HttpError(
+            409,
+            "An account is already linked to this institution enrollment record."
+          );
+        }
+        if (
+          requestedApaar &&
+          matchedPreEnrolled.apaarId &&
+          matchedPreEnrolled.apaarId !== requestedApaar
+        ) {
+          throw new HttpError(
+            403,
+            "Provided APAAR ID does not match the college-issued student record."
+          );
+        }
+        studentId = matchedPreEnrolled.id;
+        instituteId = matchedPreEnrolled.instituteId || targetInst?.id || null;
+        await Student.updateOne(
+          { id: studentId },
           {
-            id: createId("ra"),
-            timestamp: now,
-            title: "Student workspace created",
-            detail: "Submit your 12-digit APAAR ID to start verification",
-            type: "profile",
-          },
-        ],
-        sortOrder: Date.now(),
-      });
+            $set: {
+              email: matchedPreEnrolled.email || normalized,
+              institutionLinkStatus: instituteId ? "linked" : "unlinked",
+              isDemo: false,
+            },
+          }
+        );
+      } else {
+        instituteId = targetInst?.id || null;
+        studentId = createId("stu");
+        const initialVerifyStatus = requestedApaar ? "Pending" : "Not Submitted";
 
-      await Notification.create({
-        id: createId("not"),
-        studentId,
-        category: "APAAR",
-        title: "Welcome to Eduraksh APAAR Portal",
-        message:
-          "Complete your profile and submit your 12-digit APAAR ID for campus verification.",
-        timestamp: now,
-        read: false,
-        sortOrder: Date.now(),
-      });
+        await Student.create({
+          id: studentId,
+          instituteId,
+          pendingInstituteId: null,
+          institutionLinkStatus: instituteId ? "linked" : "unlinked",
+          isDemo: false,
+          name,
+          apaarId: requestedApaar,
+          dob: requestedDob,
+          gender: "",
+          mobile: "",
+          email: normalized,
+          university: targetInst?.university || "",
+          enrollmentNo: requestedEnrollment,
+          course: requestedCourse,
+          branch: requestedBranch,
+          admissionYear: new Date().getFullYear(),
+          photoUrl: "",
+          status: "Active",
+          recordStatus: "Active",
+          duplicateFlag: false,
+          consentGiven: true,
+          apaarVerification: {
+            status: initialVerifyStatus,
+            submittedAt: requestedApaar ? now : null,
+            reviewedAt: null,
+            correctionNote: "",
+            history: [],
+          },
+          institutionVerification: {
+            status: initialVerifyStatus,
+            verifiedBy: null,
+            verifiedAt: null,
+            note: "",
+          },
+          officialVerification: {
+            status: "Not Connected (Simulation Only)",
+            mode: "SIMULATED",
+            provider: "APAAR / NAD Official API (Not Connected)",
+            gatewayConfigured: false,
+            checkedAt: null,
+            note: "Simulated validation only; official APAAR API is not connected.",
+          },
+          security: {
+            twoFactorEnabled: false,
+            accessActivity: [
+              {
+                id: createId("act"),
+                device: "Account Registration",
+                location: "Web Portal",
+                timestamp: now,
+                status: "Success",
+              },
+            ],
+          },
+          recentActivity: [],
+          sortOrder: Date.now(),
+        });
+      }
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -296,6 +427,7 @@ router.post("/register", registerLimiter, async (req, res, next) => {
       instituteId,
       studentId,
       status: "Active",
+      isDemo: false,
       lastLogin: now,
     });
 
@@ -309,6 +441,7 @@ router.post("/register", registerLimiter, async (req, res, next) => {
       details: `Created new ${allowedRole} account via Login portal`,
       instituteId,
       studentId,
+      isDemo: false,
     });
 
     const token = signAuthToken(createdUser);

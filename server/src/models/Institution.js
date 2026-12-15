@@ -39,6 +39,17 @@ const institutionSchema = new mongoose.Schema(
     submittedAt: { type: String, required: true },
     approvedAt: { type: String, default: null },
     rejectionReason: { type: String, default: null },
+    isDemo: { type: Boolean, default: false, index: true },
+    aicteVerification: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({
+        status: "Not Connected (Simulation Only)",
+        mode: "SIMULATED",
+        aisheVerified: false,
+        checkedAt: null,
+        note: "Local Eduraksh Admin onboarding review only; official AICTE API not configured.",
+      }),
+    },
     sortOrder: { type: Number, default: () => Date.now(), index: true },
   },
   { timestamps: true }

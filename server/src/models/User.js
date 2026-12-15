@@ -26,6 +26,7 @@ const userSchema = new mongoose.Schema(
       enum: ["Active", "Suspended"],
       default: "Active",
     },
+    isDemo: { type: Boolean, default: false, index: true },
     lastLogin: { type: String, default: null },
   },
   { timestamps: true }
