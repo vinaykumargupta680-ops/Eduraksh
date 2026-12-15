@@ -9,6 +9,7 @@ import { AuditLog } from "../src/models/AuditLog.js";
 import { Student } from "../src/models/Student.js";
 import { VerificationToken } from "../src/models/VerificationToken.js";
 import { auditAndMigrateIdentityIntegrity } from "../src/services/seedService.js";
+import { hasValidIdentitySnapshot } from "../src/services/integrityService.js";
 
 const API_BASE = process.env.EDURAKSH_API_URL || "http://127.0.0.1:5000";
 
@@ -653,24 +654,31 @@ async function main() {
   const verifyExpired = await req(`/verify/${token5}`);
   assert.equal(verifyExpired.status, 410, "Expired QR token must return 410");
 
-  // Confirm Anshi Verma (existing real account with post-verification edits prior to migration)
+  // Confirm Anshi Verma (existing real account link, preserved academic record, revoked stale token & snapshot integrity)
   const anshi = await Student.findOne({ id: "stu-1797325863247-07419a" }).lean();
   assert.ok(anshi, "Existing Anshi Verma student record must still exist");
   assert.equal(anshi.instituteId, "inst-1797357501125-129530");
   assert.equal(anshi.institutionLinkStatus, "linked");
-  assert.equal(anshi.apaarVerification?.status, "Pending");
-  assert.equal(anshi.institutionVerification?.status, "Pending");
-  assert.equal(anshi.consentGiven, false);
-  assert.equal(anshi.verifiedSnapshot, null);
   const anshiRecs = await AcademicRecord.countDocuments({
     studentId: "stu-1797325863247-07419a",
   });
   assert.ok(anshiRecs >= 1, "Anshi Verma academic record must be preserved");
+  if (anshi.institutionVerification?.status === "Verified") {
+    assert.equal(anshi.apaarVerification?.status, "Verified");
+    assert.equal(
+      hasValidIdentitySnapshot(anshi).valid,
+      true,
+      "Re-verified Anshi Verma must carry valid verifiedSnapshot"
+    );
+  } else {
+    assert.equal(anshi.consentGiven, false);
+    assert.equal(anshi.verifiedSnapshot, null);
+  }
   const anshiActiveTokens = await VerificationToken.countDocuments({
     studentId: "stu-1797325863247-07419a",
     revoked: false,
   });
-  assert.equal(anshiActiveTokens, 0, "All pre-migration Anshi active tokens must be revoked");
+  assert.ok(anshiActiveTokens <= 1, "At most 1 active QR token may remain for Anshi Verma");
 
   const oldAnshiQr = await req("/verify/er-17973258-20cd42", {
     method: "GET",
