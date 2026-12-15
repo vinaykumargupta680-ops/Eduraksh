@@ -190,7 +190,7 @@ export default function StudentDetail() {
               </h1>
               <p className="hidden text-xs font-medium text-slate-600 sm:block">
                 {student
-                  ? `${student.course} · ${student.branch}`
+                  ? `${student.course || "Not Provided"} · ${student.branch || "Not Provided"}`
                   : "Inspect verified student records and issue APAAR QR"}
               </p>
             </div>
@@ -262,7 +262,7 @@ export default function StudentDetail() {
                       <GraduationCap className="h-3.5 w-3.5" /> Course &amp; Branch
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-white">
-                      {student.course} · {student.branch}
+                      {student.course || "Not Provided"} · {student.branch || "Not Provided"}
                     </p>
                   </div>
                   <div className="rounded-2xl bg-white/10 px-3.5 py-2.5">
@@ -270,7 +270,7 @@ export default function StudentDetail() {
                       <Building2 className="h-3.5 w-3.5" /> Institute
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-white">
-                      {student.instituteName}
+                      {student.instituteName || "Institution Not Linked"}
                     </p>
                   </div>
                   <div className="rounded-2xl bg-white/10 px-3.5 py-2.5">
@@ -278,7 +278,7 @@ export default function StudentDetail() {
                       <Calendar className="h-3.5 w-3.5" /> Admission / DOB
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-white">
-                      Batch {student.admissionYear} · {formatDate(student.dob)}
+                      Batch {student.admissionYear || "Not Provided"} · {formatDate(student.dob)}
                     </p>
                   </div>
                 </div>
@@ -310,6 +310,8 @@ export default function StudentDetail() {
                 token={token}
                 studentName={student.name}
                 consentGiven={student.consentGiven}
+                qrEligible={student.qrEligible !== false}
+                qrEligibilityReason={student.qrEligibilityReason || ""}
                 onGenerate={handleGenerateQr}
                 generating={generatingQr}
               />

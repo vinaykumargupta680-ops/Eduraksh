@@ -82,7 +82,7 @@ const TAB_META = {
   settings: {
     title: "Settings & Governance Notice",
     subtitle:
-      "Manage admin credentials, session security, and fictional prototype controls.",
+      "Manage admin credentials, session security, and integration status controls.",
   },
 };
 
@@ -183,11 +183,12 @@ export default function AdminDashboard() {
 
     switch (activeTab) {
       case "dashboard":
-        return <AdminOverviewSection data={data} onNavigate={setActiveTab} />;
+        return <AdminOverviewSection data={data} dataScope={dataScope} onNavigate={setActiveTab} />;
       case "institutions":
         return (
           <AdminInstitutionsSection
             institutes={data.institutes}
+            dataScope={dataScope}
             onUpdated={loadData}
           />
         );
@@ -204,6 +205,7 @@ export default function AdminDashboard() {
           <AdminVerificationSection
             verificationItems={data.verificationItems}
             institutes={data.institutes}
+            dataScope={dataScope}
             onUpdated={loadData}
           />
         );
@@ -212,6 +214,7 @@ export default function AdminDashboard() {
           <AdminAcademicsSection
             students={data.students}
             documents={data.documents}
+            dataScope={dataScope}
             onUpdated={loadData}
           />
         );
@@ -221,6 +224,7 @@ export default function AdminDashboard() {
             institutes={data.institutes}
             students={data.students}
             stats={data.stats}
+            dataScope={dataScope}
             onExported={loadData}
           />
         );
@@ -242,6 +246,7 @@ export default function AdminDashboard() {
           <AdminNotificationsSection
             institutes={data.institutes}
             announcements={data.announcements}
+            dataScope={dataScope}
             onUpdated={loadData}
           />
         );
@@ -259,11 +264,12 @@ export default function AdminDashboard() {
           <AdminSettingsSection
             integrations={data.integrations}
             stats={data.stats}
+            dataScope={dataScope}
             onUpdated={loadData}
           />
         );
       default:
-        return <AdminOverviewSection data={data} onNavigate={setActiveTab} />;
+        return <AdminOverviewSection data={data} dataScope={dataScope} onNavigate={setActiveTab} />;
     }
   };
 
@@ -271,6 +277,13 @@ export default function AdminDashboard() {
     <AdminShell
       title={meta.title}
       subtitle={meta.subtitle}
+      badgeLabel={
+        dataScope === "demo"
+          ? "Demo Sandbox"
+          : dataScope === "real"
+            ? "Registered Scope"
+            : "Admin Console"
+      }
       items={navItems}
       activeId={activeTab}
       onSelect={setActiveTab}

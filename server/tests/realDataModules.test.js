@@ -6,7 +6,10 @@ import {
   apaarGateway,
   getIntegrationStatus,
 } from "../src/integrations/index.js";
-import { buildMonthlyTrendCounts } from "../src/services/studentService.js";
+import {
+  buildMonthlyTrendCounts,
+  isStudentQrEligible,
+} from "../src/services/studentService.js";
 import {
   buildBulkTemplateXlsxBuffer,
   parseSpreadsheetBuffer,
@@ -92,5 +95,50 @@ describe("Eduraksh Official API Integrations, Excel/CSV Import & Dynamic Analyti
     assert.equal(buckets[4].count, 2);
     assert.equal(buckets[3].count, 1);
     assert.equal(buckets[0].count, 0);
+  });
+
+  it("locks QR sharing for real students until linked to approved institute and verified", () => {
+    const approvedInst = { id: "inst-real", status: "approved" };
+    const pendingInst = { id: "inst-pend", status: "pending" };
+
+    const unlinked = {
+      id: "s1",
+      isDemo: false,
+      instituteId: null,
+      institutionLinkStatus: "unlinked",
+      institutionVerification: { status: "Not Submitted" },
+      apaarVerification: { status: "Not Submitted" },
+    };
+    assert.equal(isStudentQrEligible(unlinked, null).eligible, false);
+
+    const linkedUnverified = {
+      id: "s2",
+      isDemo: false,
+      instituteId: "inst-real",
+      institutionLinkStatus: "linked",
+      institutionVerification: { status: "Pending" },
+      apaarVerification: { status: "Pending" },
+    };
+    assert.equal(isStudentQrEligible(linkedUnverified, approvedInst).eligible, false);
+
+    const linkedPendingCampus = {
+      id: "s3",
+      isDemo: false,
+      instituteId: "inst-pend",
+      institutionLinkStatus: "linked",
+      institutionVerification: { status: "Verified" },
+      apaarVerification: { status: "Verified" },
+    };
+    assert.equal(isStudentQrEligible(linkedPendingCampus, pendingInst).eligible, false);
+
+    const eligibleReal = {
+      id: "s4",
+      isDemo: false,
+      instituteId: "inst-real",
+      institutionLinkStatus: "linked",
+      institutionVerification: { status: "Verified" },
+      apaarVerification: { status: "Pending" },
+    };
+    assert.equal(isStudentQrEligible(eligibleReal, approvedInst).eligible, true);
   });
 });

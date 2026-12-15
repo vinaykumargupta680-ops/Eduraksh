@@ -2,13 +2,18 @@ import mongoose from "mongoose";
 import { createApp } from "./app.js";
 import { connectDatabase } from "./config/db.js";
 import { env } from "./config/env.js";
-import { seedIfEmpty, tagSeededDemoRecords } from "./services/seedService.js";
+import {
+  repairLeakedDemoDefaults,
+  seedIfEmpty,
+  tagSeededDemoRecords,
+} from "./services/seedService.js";
 
 async function startServer() {
   try {
     await connectDatabase(env.mongodbUri);
     const seeded = await seedIfEmpty();
     await tagSeededDemoRecords();
+    await repairLeakedDemoDefaults();
     if (seeded) {
       console.log("Database was empty — inserted fictional Eduraksh demo data.");
     }

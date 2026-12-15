@@ -29,6 +29,7 @@ import {
   appendAuditLog,
   findStudentOrThrow,
   hydrateStudents,
+  isStudentQrEligible,
   pushStudentActivity,
   stripMongoMeta,
 } from "../services/studentService.js";
@@ -82,6 +83,11 @@ router.post(
       const admissionYear = Number(
         payload.admissionYear || new Date().getFullYear()
       );
+      const parsedReqCredits = Number(payload.requiredCredits);
+      const requiredCredits =
+        Number.isFinite(parsedReqCredits) && parsedReqCredits > 0
+          ? parsedReqCredits
+          : null;
 
       if (!name || !course || !branch) {
         throw new HttpError(400, "Student name, course, and branch are required");
@@ -165,11 +171,12 @@ router.post(
         course,
         branch,
         admissionYear,
+        requiredCredits,
         photoUrl: "",
         status: "Active",
         recordStatus: "Active",
         duplicateFlag: false,
-        consentGiven: true,
+        consentGiven: Boolean(institute.isDemo),
         apaarVerification: {
           status: "Pending",
           submittedAt: nowIso,
@@ -280,8 +287,17 @@ async function importBulkStudentRows({
 
     const studentId = createId("stu");
     const admissionYear = Number(row.admissionYear) || new Date().getFullYear();
-    const course = String(row.course || "B.Tech").trim();
-    const branch = String(row.branch || "Computer Science").trim();
+    const course = String(
+      row.course || (institute.isDemo ? "B.Tech" : "")
+    ).trim();
+    const branch = String(
+      row.branch || (institute.isDemo ? "Computer Science" : "")
+    ).trim();
+    const parsedRowCredits = Number(row.requiredCredits);
+    const requiredCredits =
+      Number.isFinite(parsedRowCredits) && parsedRowCredits > 0
+        ? parsedRowCredits
+        : null;
     const dob = String(row.dob || "").trim();
     const enrollmentNo =
       rowEnrollment ||
@@ -304,11 +320,12 @@ async function importBulkStudentRows({
       course,
       branch,
       admissionYear,
+      requiredCredits,
       photoUrl: "",
       status: "Active",
       recordStatus: "Active",
       duplicateFlag: false,
-      consentGiven: true,
+      consentGiven: Boolean(institute.isDemo),
       apaarVerification: {
         status: "Pending",
         submittedAt: nowIso,
@@ -495,7 +512,7 @@ router.get("/:id", requireAuth, requireStudentAccess(), async (req, res, next) =
         institute?.name ||
         (pendingInstDoc
           ? `Link Pending: ${pendingInstDoc.name}`
-          : "Not Linked to an Institution"),
+          : "Institution Not Linked"),
       instituteStatus:
         institute?.status ||
         (student.instituteId ? "approved" : "unlinked"),
@@ -885,8 +902,14 @@ router.patch(
   requireStudentAccess({ allowInstitute: false, allowAdmin: true }),
   async (req, res, next) => {
     try {
-      const { student } = await findStudentOrThrow(req.params.id);
+      const { student, institute } = await findStudentOrThrow(req.params.id);
       const consentGiven = Boolean(req.body?.consentGiven);
+      if (consentGiven && !student.isDemo) {
+        const eligibility = isStudentQrEligible(student, institute);
+        if (!eligibility.eligible) {
+          throw new HttpError(403, eligibility.reason);
+        }
+      }
       const nextStatus = consentGiven ? "Verified" : "Consent Off";
       const now = new Date().toISOString();
 
@@ -991,6 +1014,19 @@ router.patch(
 
       if (updates.email) {
         updates.email = updates.email.toLowerCase();
+      }
+      if (
+        patch.requiredCredits !== undefined &&
+        (req.user.role === "admin" || req.user.role === "institute")
+      ) {
+        const parsedCredits =
+          patch.requiredCredits === "" || patch.requiredCredits === null
+            ? null
+            : Number(patch.requiredCredits);
+        updates.requiredCredits =
+          Number.isFinite(parsedCredits) && parsedCredits > 0
+            ? parsedCredits
+            : null;
       }
 
       await Student.updateOne({ id: student.id }, { $set: updates });
@@ -1153,6 +1189,12 @@ router.patch(
   async (req, res, next) => {
     try {
       const { student } = await findStudentOrThrow(req.params.id);
+      if (!student.isDemo && req.user.role === "student") {
+        throw new HttpError(
+          403,
+          "Demo APAAR simulation is disabled for registered student accounts. Submit your 12-digit APAAR ID for institution verification."
+        );
+      }
       const status = String(req.body?.status || "").trim();
       const correctionNote = String(req.body?.correctionNote || "").trim();
 
@@ -1321,7 +1363,10 @@ router.post(
         note: "Uploaded by student; awaiting college review",
         lockedByCollege: false,
         previewText:
-          body.previewText || `${type} — ${fileName} (Fictional Demo Upload)`,
+          body.previewText ||
+          (student.isDemo
+            ? `${type} — ${fileName} (Fictional Demo Upload)`
+            : `${type} — ${fileName}`),
         dataUrl: body.dataUrl || "",
         storagePath: file ? file.path : "",
         sortOrder: Date.now(),

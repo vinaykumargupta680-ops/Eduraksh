@@ -8,6 +8,7 @@ import { VerificationHistory } from "../models/VerificationHistory.js";
 import { VerificationToken } from "../models/VerificationToken.js";
 import {
   appendAuditLog,
+  isStudentQrEligible,
   pushStudentAccessActivity,
   pushStudentActivity,
   stripMongoMeta,
@@ -47,6 +48,15 @@ router.post(
           403,
           "Forbidden: student belongs to a different institution"
         );
+      }
+
+      const instDoc = student.instituteId
+        ? await Institution.findOne({ id: student.instituteId }).lean()
+        : null;
+      const institute = stripMongoMeta(instDoc);
+      const eligibility = isStudentQrEligible(student, institute);
+      if (!eligibility.eligible) {
+        throw new HttpError(403, eligibility.reason);
       }
 
       const shortId = student.id.replace(/^stu-/, "").slice(0, 8);
@@ -119,6 +129,11 @@ router.get("/:token", async (req, res, next) => {
         403,
         "Verification Failed: Institute accreditation is not active"
       );
+    }
+
+    const eligibility = isStudentQrEligible(student, institute);
+    if (!eligibility.eligible) {
+      throw new HttpError(403, `Verification Failed: ${eligibility.reason}`);
     }
 
     if (!student.consentGiven) {
@@ -208,17 +223,23 @@ router.get("/:token", async (req, res, next) => {
 
     res.json({
       valid: true,
-      verificationMode: "DEMO_SIMULATED",
+      isDemo: Boolean(student.isDemo),
+      verificationMode:
+        student.officialVerification?.mode === "CONFIGURED_SANDBOX"
+          ? "SANDBOX"
+          : student.isDemo
+            ? "DEMO_SIMULATED"
+            : "INSTITUTION_ONLY",
       name: student.name,
       apaarId: maskApaarId(student.apaarId),
-      course: student.course,
-      branch: student.branch,
+      course: student.course || "Not Provided",
+      branch: student.branch || "Not Provided",
       admissionYear: Number(student.admissionYear),
       institute:
         institute?.name ||
-        (student.institutionLinkStatus === "unlinked"
-          ? "Self-Registered (No Linked Institution)"
-          : "Registered Participating Institute"),
+        (student.institutionLinkStatus === "pending_approval"
+          ? "Institution Link Pending"
+          : "Institution Not Linked"),
       instituteCode: institute?.code || "UNLINKED",
       verifiedAt,
       semestersCompleted: records.length,
@@ -240,7 +261,7 @@ router.get("/:token", async (req, res, next) => {
         ? institute.status === "approved"
           ? "Platform Admin Approved"
           : institute.status
-        : "No Linked Institution",
+        : "Institution Not Linked",
       officialAicteStatus:
         institute?.aicteVerification?.status || "Not Connected (Simulation Only)",
       hasAmendedRecords: amendedRecords.length > 0,
@@ -248,8 +269,9 @@ router.get("/:token", async (req, res, next) => {
       recordAmendmentSummary: latestAmended
         ? `${latestAmended.semester} updated (${latestAmended.correctionReason || "Academic revision"})`
         : "",
-      consentNote:
-        "Data shared with student's consent · Demo / Simulated Official APAAR Verification",
+      consentNote: student.isDemo
+        ? "Data shared with student's consent · Demo / Simulated Official APAAR Verification"
+        : "Data shared with student's consent · Institution Verified Record (Official APAAR & AICTE APIs Not Connected)",
     });
   } catch (err) {
     next(err);

@@ -61,7 +61,9 @@ export default function CollegeSettingsSection({ institute, onUpdated }) {
               College Portal Settings
             </h2>
             <p className="text-xs font-medium text-slate-600">
-              Manage campus login credentials, session policy, and demo state.
+              {institute?.isDemo
+                ? "Manage campus login credentials, session policy, and demo state."
+                : "Manage campus login credentials and auto-logout session policy."}
             </p>
           </div>
         </div>
@@ -128,7 +130,7 @@ export default function CollegeSettingsSection({ institute, onUpdated }) {
               onChange={(e) =>
                 setPwForm((f) => ({ ...f, currentPassword: e.target.value }))
               }
-              placeholder="Default demo password: demo123"
+              placeholder={institute?.isDemo ? "Default demo password: demo123" : "Enter current password"}
               className="w-full rounded-2xl border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2.5 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>

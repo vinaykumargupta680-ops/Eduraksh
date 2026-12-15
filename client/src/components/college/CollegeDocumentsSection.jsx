@@ -19,7 +19,11 @@ const docBadge = {
  * College Document Verification: inspect student-uploaded PDF/JPG/PNG vault files,
  * preview metadata/image, and mark Verified (locked) or Correction Needed.
  */
-export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
+export default function CollegeDocumentsSection({
+  documents = [],
+  isDemo = false,
+  onUpdated,
+}) {
   const { user } = useAuth();
   const [statusFilter, setStatusFilter] = useState("all");
   const [previewDoc, setPreviewDoc] = useState(null);
@@ -42,7 +46,9 @@ export default function CollegeDocumentsSection({ documents = [], onUpdated }) {
         doc.id,
         status,
         status === "Verified"
-          ? "Verified & locked by College Admission Cell (Demo / Simulated)."
+          ? isDemo
+            ? "Verified & locked by College Admission Cell (Demo / Simulated)."
+            : "Verified & locked by College Admission Cell."
           : status === "Rejected"
             ? "Document rejected during campus verification; please upload a valid record."
             : "Document unclear or incomplete; please upload a clear scan.",

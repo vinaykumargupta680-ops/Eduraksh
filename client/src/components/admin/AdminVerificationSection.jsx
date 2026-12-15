@@ -21,6 +21,7 @@ const statusBadge = {
 export default function AdminVerificationSection({
   verificationItems = [],
   institutes = [],
+  dataScope = "all",
   onUpdated,
 }) {
   const { user } = useAuth();
@@ -201,10 +202,9 @@ export default function AdminVerificationSection({
       <div className="animate-bento-in flex items-start gap-2.5 rounded-2xl border border-[#BFDBFE] bg-[#E4EEFC]/90 px-4 py-3 text-xs font-medium text-[#0B1D3A] shadow-2xs backdrop-blur-xs">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]" />
         <div>
-          <strong>Source Distinction:</strong>{" "}
-          <span className="font-semibold">Format Validation</span> checks 12-digit numeric structure;{" "}
-          <span className="font-semibold">Demo / Simulated</span> reflects prototype reviewer decisions;{" "}
-          <span className="font-semibold">Official APAAR API</span> is disabled in this hackathon prototype.
+          <strong>Integration &amp; Verification Scope:</strong>{" "}
+          <span className="font-semibold">Institution Verification</span> reflects campus/admin review decisions;{" "}
+          <span className="font-semibold">Official APAAR API &amp; AICTE Registry</span> are not connected in this environment (simulation only).
         </div>
       </div>
 
@@ -213,7 +213,7 @@ export default function AdminVerificationSection({
         {[
           { label: "Total Requests", val: total, icon: ShieldCheck, cls: "text-[#0B1D3A]", badge: "bg-[#E2ECFB] text-[#0F254A]" },
           { label: "Pending", val: pending, icon: Clock, cls: "text-amber-800", badge: "bg-amber-100 text-amber-800" },
-          { label: "Completed (Demo)", val: completed, icon: Check, cls: "text-blue-800", badge: "bg-blue-100 text-blue-800" },
+          { label: dataScope === "demo" ? "Completed (Demo)" : "Verified Profiles", val: completed, icon: Check, cls: "text-blue-800", badge: "bg-blue-100 text-blue-800" },
           { label: "Rejected / Action", val: rejected, icon: AlertTriangle, cls: "text-rose-800", badge: "bg-rose-100 text-rose-800" },
         ].map((k) => {
           const Icon = k.icon;

@@ -113,11 +113,20 @@ export default function StudentVerificationSection({ student, onUpdated }) {
 
   return (
     <div className="space-y-4">
-      {/* Prototype Disclaimer Banner */}
+      {/* Integration / Prototype Disclaimer Banner */}
       <div className="animate-bento-in flex items-start gap-3 rounded-2xl border border-[#C7D8F4]/80 bg-[#E8F0FC]/70 px-4 py-3 text-xs text-[#0B1D3A] backdrop-blur-md">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0F254A]" />
         <div>
-          <strong className="font-bold">Demo / Simulated Verification:</strong> Format validation and status checks below demonstrate the end-to-end hackathon workflow and do not connect to live government APAAR servers.
+          {student.isDemo ? (
+            <>
+              <strong className="font-bold">Demo / Simulated Verification:</strong> Format validation and status checks below demonstrate the end-to-end hackathon workflow and do not connect to live government APAAR or AICTE servers.
+            </>
+          ) : (
+            <>
+              <strong className="font-bold">Official APAAR &amp; AICTE APIs Not Connected:</strong>{" "}
+              Identity and APAAR validation in this environment are verified exclusively by your linked institution&apos;s nodal officer. Live government APAAR / NAD and AICTE integrations are not active.
+            </>
+          )}
         </div>
       </div>
 
@@ -174,7 +183,9 @@ export default function StudentVerificationSection({ student, onUpdated }) {
           </h3>
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          Validates 12-digit numeric format before creating a simulated verification request.
+          {student.isDemo
+            ? "Validates 12-digit numeric format before creating a simulated verification request."
+            : "Validates 12-digit numeric format and queues your request for linked institution verification (Official APAAR API not connected)."}
         </p>
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-start">
@@ -206,25 +217,27 @@ export default function StudentVerificationSection({ student, onUpdated }) {
           </button>
         </div>
 
-        {/* Demo Status Simulator Pills */}
-        <div className="mt-5 border-t border-slate-100 pt-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Demo Status Simulator (For Judge Walkthrough)
-          </p>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {["Pending", "Verified", "Action Required", "Rejected"].map((st) => (
-              <button
-                key={st}
-                type="button"
-                disabled={submitting}
-                onClick={() => handleSimulateStatus(st)}
-                className="rounded-full border border-blue-950/10 bg-[#F3F6FB] px-3.5 py-1.5 text-xs font-semibold text-[#0F254A] transition hover:bg-[#0F254A] hover:text-white disabled:opacity-50"
-              >
-                Simulate {st}
-              </button>
-            ))}
+        {/* Demo Status Simulator Pills (Demo accounts only) */}
+        {student.isDemo && (
+          <div className="mt-5 border-t border-slate-100 pt-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Demo Status Simulator (For Judge Walkthrough)
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {["Pending", "Verified", "Action Required", "Rejected"].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleSimulateStatus(st)}
+                  className="rounded-full border border-blue-950/10 bg-[#F3F6FB] px-3.5 py-1.5 text-xs font-semibold text-[#0F254A] transition hover:bg-[#0F254A] hover:text-white disabled:opacity-50"
+                >
+                  Simulate {st}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </form>
 
       {/* Verification History */}

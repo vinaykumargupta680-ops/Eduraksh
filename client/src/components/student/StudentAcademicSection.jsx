@@ -101,8 +101,8 @@ export default function StudentAcademicSection({ student }) {
     },
     {
       label: "Credits Earned",
-      value: totalCredits,
-      sub: `${student.course} · ${student.branch}`,
+      value: student.requiredCredits > 0 ? `${totalCredits} / ${student.requiredCredits}` : totalCredits,
+      sub: `${student.course || "Not Provided"} · ${student.branch || "Not Provided"}`,
       icon: GraduationCap,
       iconBg: "bg-[#E8F0FC] text-[#0F254A]",
     },
@@ -202,8 +202,10 @@ export default function StudentAcademicSection({ student }) {
                 type="button"
                 onClick={() =>
                   handleDownloadStatement(`${student.name}-transcript-summary`, [
-                    "Eduraksh APAAR Academic Statement (Demo / Simulated)",
-                    `Student: ${student.name} | Course: ${student.course} (${student.branch})`,
+                    student.isDemo
+                      ? "Eduraksh APAAR Academic Statement (Demo / Simulated)"
+                      : "Eduraksh Academic Statement (Institution Record · Official APAAR & AICTE APIs Not Connected)",
+                    `Student: ${student.name} | Course: ${student.course || "Not Provided"} (${student.branch || "Not Provided"})`,
                     `Enrollment: ${student.enrollmentNo || "—"} | Average SGPA: ${avgSgpa}`,
                     "",
                     ...records.map(
@@ -279,7 +281,9 @@ export default function StudentAcademicSection({ student }) {
                   type="button"
                   onClick={() =>
                     handleDownloadStatement(cert.title, [
-                      "Eduraksh Demo Academic Certificate",
+                      student.isDemo
+                        ? "Eduraksh Demo Academic Certificate"
+                        : "Eduraksh Institution Academic Certificate (Official APAAR API Not Connected)",
                       `Title: ${cert.title}`,
                       `Recipient: ${student.name}`,
                       `Issuer: ${cert.issuer}`,
@@ -288,7 +292,7 @@ export default function StudentAcademicSection({ student }) {
                   }
                   className="w-full rounded-full bg-[#0F254A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] sm:w-auto sm:self-start"
                 >
-                  Download Demo Certificate
+                  {student.isDemo ? "Download Demo Certificate" : "Download Certificate"}
                 </button>
               </div>
             ))}

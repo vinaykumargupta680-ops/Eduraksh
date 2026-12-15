@@ -28,7 +28,7 @@ const emptyForm = {
   city: "",
   state: "",
   university: "",
-  affiliation: "AICTE Demo Registry",
+  affiliation: "AICTE Onboarding Review",
   nodalName: "",
   nodalDesignation: "Nodal Officer",
   nodalEmail: "",
@@ -263,7 +263,10 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
             <div className="flex justify-between gap-3 rounded-2xl bg-[#F7FAFE] px-3.5 py-2.5">
               <dt className="text-slate-500">Affiliation</dt>
               <dd className="text-right font-semibold text-slate-800">
-                {selectedInst.university} ({selectedInst.affiliation || "Demo"})
+                {selectedInst.university} (
+                {selectedInst.affiliation ||
+                  (selectedInst.isDemo ? "Demo" : "Platform Onboarded")}
+                )
               </dd>
             </div>
             <div className="flex justify-between gap-3 rounded-2xl bg-[#F7FAFE] px-3.5 py-2.5">
@@ -297,7 +300,7 @@ export default function AdminInstitutionsSection({ institutes = [], onUpdated })
         disabled={saving}
         icon={Building2}
         maxWidth="max-w-xl"
-        title="Onboard Participating Institution (Demo)"
+        title="Onboard Participating Institution"
         subtitle="Register campus credentials and nodal officer contact details"
       >
         <form onSubmit={handleOnboard} className="space-y-3.5 text-sm">

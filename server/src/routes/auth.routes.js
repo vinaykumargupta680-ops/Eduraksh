@@ -255,6 +255,11 @@ router.post("/register", registerLimiter, async (req, res, next) => {
       const requestedCourse = String(req.body?.course || "").trim();
       const requestedBranch = String(req.body?.branch || "").trim();
       const requestedDob = String(req.body?.dob || "").trim();
+      const parsedReqCredits = Number(req.body?.requiredCredits);
+      const requiredCredits =
+        Number.isFinite(parsedReqCredits) && parsedReqCredits > 0
+          ? parsedReqCredits
+          : null;
 
       if (requestedApaar && !isValidApaar(requestedApaar)) {
         throw new HttpError(400, "APAAR ID must be exactly 12 numeric digits");
@@ -379,11 +384,12 @@ router.post("/register", registerLimiter, async (req, res, next) => {
           course: requestedCourse,
           branch: requestedBranch,
           admissionYear: new Date().getFullYear(),
+          requiredCredits,
           photoUrl: "",
           status: "Active",
           recordStatus: "Active",
           duplicateFlag: false,
-          consentGiven: true,
+          consentGiven: false,
           apaarVerification: {
             status: initialVerifyStatus,
             submittedAt: requestedApaar ? now : null,

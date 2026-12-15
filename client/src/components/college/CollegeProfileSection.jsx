@@ -15,6 +15,7 @@ export default function CollegeProfileSection({ institute, stats, onUpdated }) {
     city: institute?.city || "",
     state: institute?.state || "",
     university: institute?.university || "",
+    defaultProgramCredits: institute?.defaultProgramCredits ?? "",
     nodalName: institute?.nodalOfficer?.name || "",
     nodalDesignation: institute?.nodalOfficer?.designation || "",
     nodalEmail: institute?.nodalOfficer?.email || "",
@@ -144,6 +145,22 @@ export default function CollegeProfileSection({ institute, stats, onUpdated }) {
               required
               value={form.state}
               onChange={(e) => setForm((f) => ({ ...f, state: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-slate-600">
+              Default Program Credits (Optional)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={400}
+              value={form.defaultProgramCredits}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, defaultProgramCredits: e.target.value }))
+              }
+              placeholder="e.g. 160"
               className={inputCls}
             />
           </div>

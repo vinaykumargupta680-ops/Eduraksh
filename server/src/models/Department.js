@@ -11,6 +11,7 @@ const departmentSchema = new mongoose.Schema(
     coordinatorEmail: { type: String, default: "" },
     facultyCount: { type: Number, default: 8, min: 1 },
     programs: { type: [String], default: [] },
+    requiredCredits: { type: Number, default: null },
     sortOrder: { type: Number, default: () => Date.now(), index: true },
   },
   { timestamps: true }

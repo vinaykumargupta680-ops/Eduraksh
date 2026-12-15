@@ -21,6 +21,7 @@ const docStatusBadge = {
 export default function AdminAcademicsSection({
   students = [],
   documents = [],
+  dataScope = "all",
   onUpdated,
 }) {
   const { user } = useAuth();
@@ -69,7 +70,9 @@ export default function AdminAcademicsSection({
           ? "Scan is incomplete or unreadable; please upload a clearer PDF/JPG/PNG."
           : status === "Rejected"
             ? "Document rejected during compliance review; please submit a valid document."
-            : "Document verified by authorized reviewer (Demo / Simulated).",
+            : doc.isDemo || dataScope === "demo"
+              ? "Document verified by authorized reviewer (Demo / Simulated)."
+              : "Document verified by authorized reviewer.",
         user
       );
       toast.success(`${doc.title} marked ${status}`);

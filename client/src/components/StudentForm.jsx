@@ -12,9 +12,10 @@ const initialForm = {
   email: "",
   enrollmentNo: "",
   dob: "",
-  course: "B.Tech",
+  course: "",
   branch: "",
   admissionYear: new Date().getFullYear().toString(),
+  requiredCredits: "",
 };
 
 /**
@@ -208,19 +209,37 @@ export default function StudentForm({ isOpen, onClose, onSuccess }) {
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
-            Branch / Specialization
-          </label>
-          <input
-            type="text"
-            name="branch"
-            required
-            value={form.branch}
-            onChange={handleChange}
-            placeholder="e.g. Computer Science & Engineering"
-            className={inputClass}
-          />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
+              Branch / Specialization
+            </label>
+            <input
+              type="text"
+              name="branch"
+              required
+              value={form.branch}
+              onChange={handleChange}
+              placeholder="e.g. Computer Science & Engineering"
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
+              Program Credits (Optional)
+            </label>
+            <input
+              type="number"
+              name="requiredCredits"
+              min={1}
+              max={400}
+              value={form.requiredCredits}
+              onChange={handleChange}
+              placeholder="e.g. 160"
+              className={inputClass}
+            />
+          </div>
         </div>
 
         <div className="flex items-center justify-end gap-2.5 border-t border-blue-950/10 pt-4">

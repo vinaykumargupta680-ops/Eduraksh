@@ -42,7 +42,7 @@ const SECTION_META = {
   },
   verification: {
     title: "APAAR ID Verification",
-    subtitle: "Validate 12-digit APAAR ID format and track simulated verification requests",
+    subtitle: "Validate 12-digit APAAR ID format and track verification requests (Official APAAR API not connected)",
   },
   academics: {
     title: "Academic Records",
@@ -120,6 +120,13 @@ export default function StudentDashboard() {
 
   const handleToggleConsent = async () => {
     if (!student || togglingConsent) return;
+    if (!student.consentGiven && student.qrEligible === false) {
+      toast.error(
+        student.qrEligibilityReason ||
+          "Complete institution linking and identity verification before enabling QR sharing."
+      );
+      return;
+    }
     setTogglingConsent(true);
     const nextValue = !student.consentGiven;
     try {
@@ -267,6 +274,8 @@ export default function StudentDashboard() {
                     token={token}
                     studentName={student.name}
                     consentGiven={student.consentGiven}
+                    qrEligible={student.qrEligible !== false}
+                    qrEligibilityReason={student.qrEligibilityReason || ""}
                     onGenerate={handleGenerateQr}
                     generating={generatingQr}
                     title="My Verification QR Code"
@@ -286,7 +295,10 @@ export default function StudentDashboard() {
                             QR Data-Sharing Consent
                           </h3>
                           <p className="mt-0.5 text-xs text-slate-500">
-                            The QR stores only a verification token — never raw documents or full sensitive numbers.
+                            {student.qrEligible === false
+                              ? student.qrEligibilityReason ||
+                                "Locked until your institution link and identity verification are completed."
+                              : "The QR stores only a verification token — never raw documents or full sensitive numbers."}
                           </p>
                         </div>
                       </div>
@@ -295,9 +307,12 @@ export default function StudentDashboard() {
                         type="button"
                         role="switch"
                         aria-checked={student.consentGiven}
-                        disabled={togglingConsent}
+                        disabled={
+                          togglingConsent ||
+                          (!student.consentGiven && student.qrEligible === false)
+                        }
                         onClick={handleToggleConsent}
-                        className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition disabled:opacity-60 ${
+                        className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${
                           student.consentGiven
                             ? "bg-[#0F254A] text-[#93C5FD] hover:bg-[#1E40AF]"
                             : "bg-slate-200 text-slate-700 hover:bg-slate-300"
@@ -305,9 +320,11 @@ export default function StudentDashboard() {
                       >
                         {togglingConsent
                           ? "Updating..."
-                          : student.consentGiven
-                            ? "Consent: ON"
-                            : "Consent: OFF"}
+                          : student.qrEligible === false
+                            ? "QR Locked"
+                            : student.consentGiven
+                              ? "Consent: ON"
+                              : "Consent: OFF"}
                       </button>
                     </div>
                   </div>

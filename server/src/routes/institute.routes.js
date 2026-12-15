@@ -44,9 +44,17 @@ instituteDashboardRouter.get(
         throw new HttpError(403, "Forbidden: outside your institution scope");
       }
 
-      const requestedId = isAdmin
-        ? queryInstituteId || req.user.instituteId || "inst-1"
+      let requestedId = isAdmin
+        ? queryInstituteId || req.user.instituteId
         : req.user.instituteId;
+
+      if (isAdmin && !requestedId) {
+        const firstInst = await Institution.findOne({ status: "approved" })
+          .sort({ sortOrder: -1 })
+          .select("id")
+          .lean();
+        requestedId = firstInst?.id || "";
+      }
 
       if (!requestedId) {
         throw new HttpError(403, "No institution assigned to this account");
@@ -252,7 +260,7 @@ institutesRouter.post(
     try {
       const { instituteId } = req.params;
       const inst = await Institution.findOne({ id: instituteId })
-        .select("id")
+        .select("id status")
         .lean();
       if (!inst) {
         throw new HttpError(404, "Institution not found");
@@ -260,7 +268,7 @@ institutesRouter.post(
       if (req.user.role === "institute" && inst.status !== "approved") {
         throw new HttpError(
           403,
-          "Platform Admin approval is required before broadcasting campus circulars."
+          "Platform Admin approval is required before managing departments."
         );
       }
 
@@ -283,6 +291,12 @@ institutesRouter.post(
             .map((p) => p.trim())
             .filter(Boolean);
 
+      const parsedDeptCredits = Number(req.body?.requiredCredits);
+      const requiredCredits =
+        Number.isFinite(parsedDeptCredits) && parsedDeptCredits > 0
+          ? parsedDeptCredits
+          : null;
+
       const created = await Department.create({
         id: createId("dept"),
         instituteId,
@@ -292,6 +306,7 @@ institutesRouter.post(
         coordinatorEmail,
         facultyCount,
         programs,
+        requiredCredits,
         sortOrder: Date.now(),
       });
 
@@ -351,6 +366,17 @@ institutesRouter.patch(
         ).trim(),
       };
 
+      const parsedDefaultCredits =
+        payload.defaultProgramCredits === "" ||
+        payload.defaultProgramCredits === null ||
+        payload.defaultProgramCredits === undefined
+          ? inst.defaultProgramCredits ?? null
+          : Number(payload.defaultProgramCredits);
+      const nextDefaultCredits =
+        Number.isFinite(parsedDefaultCredits) && parsedDefaultCredits > 0
+          ? parsedDefaultCredits
+          : null;
+
       const updatedDoc = await Institution.findOneAndUpdate(
         { id: instituteId },
         {
@@ -360,6 +386,7 @@ institutesRouter.patch(
             city: nextCity,
             state: nextState,
             university: nextUniversity,
+            defaultProgramCredits: nextDefaultCredits,
             nodalOfficer: nextNodal,
           },
         },
@@ -559,12 +586,6 @@ institutesRouter.patch(
       const inst = await Institution.findOne({ id: instituteId }).lean();
       if (!inst) {
         throw new HttpError(404, "Institution not found");
-      }
-      if (req.user.role === "institute" && inst.status !== "approved") {
-        throw new HttpError(
-          403,
-          "Platform Admin approval is required before broadcasting campus circulars."
-        );
       }
       if (inst.status !== "approved") {
         throw new HttpError(

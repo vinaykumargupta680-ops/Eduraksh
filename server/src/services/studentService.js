@@ -1,5 +1,6 @@
 import { AcademicRecord } from "../models/AcademicRecord.js";
 import { AuditLog } from "../models/AuditLog.js";
+import { Department } from "../models/Department.js";
 import { Document } from "../models/Document.js";
 import { Institution } from "../models/Institution.js";
 import { Notification } from "../models/Notification.js";
@@ -48,24 +49,131 @@ export async function appendAuditLog({
   return stripMongoMeta(entry);
 }
 
+export function isStudentQrEligible(student, institute) {
+  if (!student) {
+    return { eligible: false, reason: "Student record not found." };
+  }
+  if (student.isDemo) {
+    if (institute && institute.status !== "approved") {
+      return {
+        eligible: false,
+        reason: "Demo institution status is not approved.",
+      };
+    }
+    return { eligible: true, reason: "" };
+  }
+
+  if (
+    student.recordStatus === "Restricted" ||
+    student.recordStatus === "Inactive"
+  ) {
+    return {
+      eligible: false,
+      reason:
+        "Academic record is restricted or inactive. Contact your institution nodal office.",
+    };
+  }
+
+  if (
+    !student.instituteId ||
+    student.institutionLinkStatus !== "linked"
+  ) {
+    return {
+      eligible: false,
+      reason:
+        student.institutionLinkStatus === "pending_approval"
+          ? "QR sharing stays locked until your institution approves your link request and identity verification."
+          : "Link your account to an approved institution and complete identity verification to unlock QR sharing.",
+    };
+  }
+
+  if (!institute || institute.status !== "approved") {
+    return {
+      eligible: false,
+      reason:
+        "Your linked institution is awaiting Platform Admin approval before QR sharing can be enabled.",
+    };
+  }
+
+  const instVerified = student.institutionVerification?.status === "Verified";
+  const apaarVerified = student.apaarVerification?.status === "Verified";
+  if (!instVerified && !apaarVerified) {
+    return {
+      eligible: false,
+      reason:
+        "Identity / APAAR verification must be approved by your institution before enabling QR sharing.",
+    };
+  }
+
+  return { eligible: true, reason: "" };
+}
+
+function resolveRequiredCredits(student, inst, instDepartments = []) {
+  const direct = Number(student?.requiredCredits);
+  if (Number.isFinite(direct) && direct > 0) return direct;
+
+  if (instDepartments.length > 0) {
+    const branchKey = String(student?.branch || "")
+      .trim()
+      .toLowerCase();
+    const courseKey = String(student?.course || "")
+      .trim()
+      .toLowerCase();
+
+    const matchedDept = instDepartments.find((dept) => {
+      const credits = Number(dept?.requiredCredits);
+      if (!Number.isFinite(credits) || credits <= 0) return false;
+      const dName = String(dept.name || "").trim().toLowerCase();
+      const dCode = String(dept.code || "").trim().toLowerCase();
+      const programs = Array.isArray(dept.programs)
+        ? dept.programs.map((p) => String(p).trim().toLowerCase())
+        : [];
+      return (
+        (branchKey && (dName.includes(branchKey) || branchKey.includes(dName) || dCode === branchKey)) ||
+        (courseKey && programs.some((p) => p === courseKey || courseKey.includes(p)))
+      );
+    });
+    if (matchedDept) return Number(matchedDept.requiredCredits);
+  }
+
+  const instDefault = Number(inst?.defaultProgramCredits);
+  if (Number.isFinite(instDefault) && instDefault > 0) return instDefault;
+
+  return student?.isDemo ? 160 : null;
+}
+
 export async function hydrateStudents(studentDocs, instituteMap) {
   if (!studentDocs.length) return [];
   const studentIds = studentDocs.map((s) => s.id);
+  const instIds = [
+    ...new Set(studentDocs.map((s) => s.instituteId).filter(Boolean)),
+  ];
 
-  const [records, documents, requests, notifications] = await Promise.all([
-    AcademicRecord.find({ studentId: { $in: studentIds } })
-      .sort({ sortOrder: 1 })
-      .lean(),
-    Document.find({ studentId: { $in: studentIds } })
-      .sort({ sortOrder: -1 })
-      .lean(),
-    VerificationRequest.find({ studentId: { $in: studentIds } })
-      .sort({ sortOrder: -1 })
-      .lean(),
-    Notification.find({ studentId: { $in: studentIds } })
-      .sort({ sortOrder: -1 })
-      .lean(),
-  ]);
+  const [records, documents, requests, notifications, departments] =
+    await Promise.all([
+      AcademicRecord.find({ studentId: { $in: studentIds } })
+        .sort({ sortOrder: 1 })
+        .lean(),
+      Document.find({ studentId: { $in: studentIds } })
+        .sort({ sortOrder: -1 })
+        .lean(),
+      VerificationRequest.find({ studentId: { $in: studentIds } })
+        .sort({ sortOrder: -1 })
+        .lean(),
+      Notification.find({ studentId: { $in: studentIds } })
+        .sort({ sortOrder: -1 })
+        .lean(),
+      instIds.length
+        ? Department.find({ instituteId: { $in: instIds } }).lean()
+        : Promise.resolve([]),
+    ]);
+
+  const deptByInst = new Map();
+  for (const dept of departments) {
+    const clean = stripMongoMeta(dept);
+    if (!deptByInst.has(clean.instituteId)) deptByInst.set(clean.instituteId, []);
+    deptByInst.get(clean.instituteId).push(clean);
+  }
 
   const groupBy = (items) => {
     const map = new Map();
@@ -119,6 +227,13 @@ export async function hydrateStudents(studentDocs, instituteMap) {
       note: "Simulated format verification only; official APAAR government API credentials are not configured.",
     };
 
+    const instDepartments = inst ? deptByInst.get(inst.id) || [] : [];
+    const requiredCredits = resolveRequiredCredits(s, inst, instDepartments);
+    const eligibility = isStudentQrEligible(s, inst);
+    const effectiveConsentGiven = eligibility.eligible
+      ? Boolean(s.consentGiven)
+      : false;
+
     return {
       ...s,
       isDemo: Boolean(s.isDemo),
@@ -127,6 +242,10 @@ export async function hydrateStudents(studentDocs, instituteMap) {
       email,
       university,
       enrollmentNo,
+      requiredCredits,
+      consentGiven: effectiveConsentGiven,
+      qrEligible: eligibility.eligible,
+      qrEligibilityReason: eligibility.reason,
       records: recMap.get(s.id) || [],
       documents: docMap.get(s.id) || [],
       verificationRequests: reqMap.get(s.id) || [],

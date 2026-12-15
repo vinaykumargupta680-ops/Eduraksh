@@ -21,6 +21,7 @@ export default function StudentShell({
       brandIcon={ShieldCheck}
       title={title}
       subtitle={subtitle}
+      badgeLabel={student?.isDemo ? "Demo Sandbox" : "Student Portal"}
       items={items}
       activeId={activeId}
       onSelect={onSelect}

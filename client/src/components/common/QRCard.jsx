@@ -11,6 +11,8 @@ export default function QRCard({
   token,
   studentName,
   consentGiven = true,
+  qrEligible = true,
+  qrEligibilityReason = "",
   onGenerate,
   generating = false,
   title = "APAAR Verification QR",
@@ -99,7 +101,7 @@ export default function QRCard({
           <button
             type="button"
             onClick={onGenerate}
-            disabled={generating}
+            disabled={generating || !qrEligible}
             className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-60 ${
               isEmerald
                 ? "rounded-full bg-[#0F254A] hover:bg-[#1E40AF]"
@@ -107,22 +109,48 @@ export default function QRCard({
             }`}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${generating ? "animate-spin" : ""}`} />
-            {generating
-              ? "Generating..."
-              : token
-                ? "Regenerate QR"
-                : "Generate Verification QR"}
+            {!qrEligible
+              ? "QR Locked"
+              : generating
+                ? "Generating..."
+                : token
+                  ? "Regenerate QR"
+                  : "Generate Verification QR"}
           </button>
         )}
       </div>
 
-      {!consentGiven && (
+      {!qrEligible && (
+        <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+          <strong>QR Sharing Locked:</strong>{" "}
+          {qrEligibilityReason ||
+            "Link your account to an approved institution and complete identity verification to unlock QR code sharing."}
+        </div>
+      )}
+
+      {qrEligible && !consentGiven && (
         <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           Student sharing consent is currently <strong>OFF</strong>. Anyone scanning this QR will see verification blocked until consent is enabled.
         </div>
       )}
 
-      {token ? (
+      {!qrEligible ? (
+        <div
+          className={`mt-5 border border-dashed px-4 py-8 text-center ${
+            isEmerald
+              ? "rounded-3xl border-amber-200 bg-amber-50/40"
+              : "rounded-xl border-amber-200 bg-amber-50/40"
+          }`}
+        >
+          <QrCode className="mx-auto h-9 w-9 text-amber-500" />
+          <p className="mt-2 text-sm font-semibold text-slate-800">
+            QR Pass Unavailable Until Verified
+          </p>
+          <p className="mt-1 text-xs text-slate-600">
+            Complete institution linking and identity verification first.
+          </p>
+        </div>
+      ) : token ? (
         <div className="mt-5 flex flex-col items-center">
           <div
             ref={svgWrapperRef}

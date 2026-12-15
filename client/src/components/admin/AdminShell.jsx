@@ -7,6 +7,7 @@ import V22Shell from "../common/V22Shell";
 export default function AdminShell({
   title,
   subtitle,
+  badgeLabel = "Admin Console",
   items,
   activeId,
   onSelect,
@@ -20,7 +21,7 @@ export default function AdminShell({
       brandIcon={ShieldCheck}
       title={title}
       subtitle={subtitle}
-      badgeLabel="Demo / Simulated"
+      badgeLabel={badgeLabel}
       items={items}
       activeId={activeId}
       onSelect={onSelect}

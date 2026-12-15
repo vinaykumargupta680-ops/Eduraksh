@@ -9,7 +9,7 @@ const studentSchema = new mongoose.Schema(
     institutionLinkStatus: {
       type: String,
       enum: ["linked", "pending_approval", "unlinked"],
-      default: "linked",
+      default: "unlinked",
     },
     isDemo: { type: Boolean, default: false, index: true },
     name: { type: String, required: true, trim: true },
@@ -23,6 +23,7 @@ const studentSchema = new mongoose.Schema(
     course: { type: String, default: "" },
     branch: { type: String, default: "" },
     admissionYear: { type: Number, default: () => new Date().getFullYear() },
+    requiredCredits: { type: Number, default: null },
     photoUrl: { type: String, default: "" },
     status: { type: String, default: "Active" },
     recordStatus: {
@@ -31,7 +32,7 @@ const studentSchema = new mongoose.Schema(
       default: "Active",
     },
     duplicateFlag: { type: Boolean, default: false },
-    consentGiven: { type: Boolean, default: true },
+    consentGiven: { type: Boolean, default: false },
     apaarVerification: {
       type: mongoose.Schema.Types.Mixed,
       default: () => ({

@@ -28,6 +28,7 @@ function categoryBadge(cat) {
 export default function AdminNotificationsSection({
   institutes = [],
   announcements = [],
+  dataScope = "all",
   onUpdated,
 }) {
   const { user } = useAuth();
@@ -76,7 +77,8 @@ export default function AdminNotificationsSection({
               Institutional Notifications &amp; Announcements
             </h2>
             <p className="mt-0.5 text-xs font-medium text-slate-600">
-              Broadcast circular guidelines, pending APAAR reminders, or submission deadlines to colleges (Demo / Simulated).
+              Broadcast circular guidelines, pending APAAR reminders, or submission deadlines to colleges
+              {dataScope === "demo" ? " (Demo / Simulated)." : "."}
             </p>
           </div>
         </div>

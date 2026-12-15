@@ -57,7 +57,7 @@ export default function AdminRolesSection({
     name: "",
     email: "",
     role: "institute",
-    instituteId: institutes[0]?.id || "inst-1",
+    instituteId: institutes[0]?.id || "",
     password: "",
   });
 
@@ -91,12 +91,16 @@ export default function AdminRolesSection({
 
   const handleAssignUser = async (e) => {
     e.preventDefault();
+    if (form.password.trim().length < 6) {
+      toast.error("Please enter an initial password (at least 6 characters)");
+      return;
+    }
     setSubmitting(true);
     try {
       await apaarApi.assignAdminRoleUser(
         {
           ...form,
-          password: form.password.trim() || "demo123",
+          password: form.password.trim(),
         },
         user
       );
@@ -106,7 +110,7 @@ export default function AdminRolesSection({
         name: "",
         email: "",
         role: "institute",
-        instituteId: institutes[0]?.id || "inst-1",
+        instituteId: institutes[0]?.id || "",
         password: "",
       });
       onUpdated?.();
@@ -360,15 +364,17 @@ export default function AdminRolesSection({
 
           <div>
             <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
-              Temporary Demo Passcode (optional)
+              Initial Password
             </label>
             <input
               type="password"
+              required
+              minLength={6}
               value={form.password}
               onChange={(e) =>
                 setForm((f) => ({ ...f, password: e.target.value }))
               }
-              placeholder="Defaults to demo123"
+              placeholder="Min 6 characters"
               className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>

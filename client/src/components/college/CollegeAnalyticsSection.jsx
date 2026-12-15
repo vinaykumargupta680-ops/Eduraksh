@@ -117,7 +117,8 @@ export default function CollegeAnalyticsSection({
           </div>
           <p className="mt-3 text-4xl font-black text-[#0B1D3A]">{completionPct}%</p>
           <p className="mt-1 text-xs font-medium text-slate-600">
-            {stats.verifiedStudents || 0} of {stats.totalStudents || 0} students verified (Demo / Simulated)
+            {stats.verifiedStudents || 0} of {stats.totalStudents || 0} students verified
+            {institute?.isDemo ? " (Demo / Simulated)" : ""}
           </p>
 
           <div className="mt-4 flex items-center gap-0.5 sm:gap-1">

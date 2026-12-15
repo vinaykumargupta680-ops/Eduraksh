@@ -18,7 +18,11 @@ const statusBadge = {
  * College APAAR Verification Queue: filter campus verification status and mark Demo / Simulated
  * outcomes (Verified, Action Required, Rejected) with automatic notifications and audit trails.
  */
-export default function CollegeVerificationSection({ verificationItems = [], onUpdated }) {
+export default function CollegeVerificationSection({
+  verificationItems = [],
+  isDemo = false,
+  onUpdated,
+}) {
   const { user } = useAuth();
   const [statusFilter, setStatusFilter] = useState("all");
   const [courseFilter, setCourseFilter] = useState("all");
@@ -50,7 +54,11 @@ export default function CollegeVerificationSection({ verificationItems = [], onU
           : "",
         user
       );
-      toast.success(`${item.studentName} marked ${nextStatus} (Demo / Simulated)`);
+      toast.success(
+        isDemo
+          ? `${item.studentName} marked ${nextStatus} (Demo / Simulated)`
+          : `${item.studentName} marked ${nextStatus}`
+      );
       onUpdated?.();
     } catch (err) {
       toast.error(err.message || "Update failed");
@@ -170,14 +178,23 @@ export default function CollegeVerificationSection({ verificationItems = [], onU
       <div className="animate-bento-in flex items-start gap-2.5 rounded-2xl border border-[#BFDBFE] bg-[#E4EEFC]/90 px-4 py-3 text-xs font-medium text-[#0B1D3A]">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]" />
         <span>
-          <strong>Campus APAAR Verification (Demo / Simulated):</strong> Format Validation checks 12 numeric digits locally; reviewer actions simulate campus nodal sign-off without connecting to external government APIs.
+          {isDemo ? (
+            <>
+              <strong>Campus APAAR Verification (Demo / Simulated):</strong> Format Validation checks 12 numeric digits locally; reviewer actions simulate campus nodal sign-off without connecting to external government APIs.
+            </>
+          ) : (
+            <>
+              <strong>Campus APAAR Verification (Official APAAR API Not Connected):</strong>{" "}
+              Nodal officer decisions record institution-level verification only. Official government APAAR / NAD servers are not connected.
+            </>
+          )}
         </span>
       </div>
 
       <div className="animate-bento-in stagger-1 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: "Total Roster", val: total, icon: ShieldCheck, cls: "text-[#0B1D3A]", badge: "bg-[#E2ECFB] text-[#0F254A]" },
-          { label: "Verified (Demo)", val: verified, icon: Check, cls: "text-blue-800", badge: "bg-blue-100 text-blue-800" },
+          { label: isDemo ? "Verified (Demo)" : "Verified Students", val: verified, icon: Check, cls: "text-blue-800", badge: "bg-blue-100 text-blue-800" },
           { label: "Pending Review", val: pending, icon: Clock, cls: "text-amber-800", badge: "bg-amber-100 text-amber-800" },
           { label: "Action / Rejected", val: actionReq, icon: AlertTriangle, cls: "text-rose-800", badge: "bg-rose-100 text-rose-800" },
         ].map((k) => {

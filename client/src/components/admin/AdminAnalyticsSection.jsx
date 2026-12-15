@@ -9,6 +9,7 @@ export default function AdminAnalyticsSection({
   institutes = [],
   students = [],
   stats = {},
+  dataScope = "all",
   onExported,
 }) {
   const { user } = useAuth();
@@ -29,7 +30,7 @@ export default function AdminAnalyticsSection({
 
   const courseCounts = {};
   for (const s of students) {
-    const key = `${s.course} · ${s.branch}`;
+    const key = `${s.course || "Not Provided"} · ${s.branch || "Not Provided"}`;
     courseCounts[key] = (courseCounts[key] || 0) + 1;
   }
   const courseEntries = Object.entries(courseCounts);
@@ -128,7 +129,9 @@ export default function AdminAnalyticsSection({
             Analytics &amp; Permitted Summary Reports
           </h2>
           <p className="text-xs font-medium text-slate-600">
-            Aggregate demo statistics without exposing raw sensitive identifiers.
+            {dataScope === "demo"
+              ? "Aggregate demo statistics without exposing raw sensitive identifiers."
+              : "Aggregate dataset statistics without exposing raw sensitive identifiers."}
           </p>
         </div>
 
@@ -165,7 +168,8 @@ export default function AdminAnalyticsSection({
           </div>
           <p className="mt-3 text-4xl font-black tracking-tight text-[#0B1D3A]">{completionPct}%</p>
           <p className="mt-1 text-xs text-slate-500">
-            {stats.verifiedStudents || 0} of {stats.totalStudents || 0} students verified (Demo / Simulated)
+            {stats.verifiedStudents || 0} of {stats.totalStudents || 0} students verified
+            {dataScope === "demo" ? " (Demo / Simulated)" : ""}
           </p>
 
           {/* Segmented Pill Meter */}

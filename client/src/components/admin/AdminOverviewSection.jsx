@@ -37,7 +37,7 @@ const statusLabel = {
 /**
  * Dashboard V22 Bento Overview for Platform Admin Portal mirroring the exact video design.
  */
-export default function AdminOverviewSection({ data, onNavigate }) {
+export default function AdminOverviewSection({ data, dataScope = "all", onNavigate }) {
   const [weekOffset, setWeekOffset] = useState(0);
   const calendarWeek = buildLiveCalendarWeek(weekOffset);
   const [selectedIso, setSelectedIso] = useState("");
@@ -118,7 +118,12 @@ export default function AdminOverviewSection({ data, onNavigate }) {
             <div className="max-w-lg" style={{ transform: "translateZ(18px)" }}>
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
                 <Sparkles className="h-3 w-3" />
-                Central Monitoring Console (Demo / Simulated)
+                Central Monitoring Console
+                {dataScope === "demo"
+                  ? " (Demo / Simulated)"
+                  : dataScope === "real"
+                    ? " · Official APAAR & AICTE APIs Not Connected"
+                    : ""}
               </div>
 
               <h2 className="mt-2.5 text-xl font-extrabold leading-tight tracking-tight sm:text-[30px]">
@@ -342,7 +347,7 @@ export default function AdminOverviewSection({ data, onNavigate }) {
               </span>
               <span className="text-xs font-medium text-slate-500">
                 {statsMode === "students"
-                  ? "verified student profiles (Demo)"
+                  ? `verified student profiles${dataScope === "demo" ? " (Demo)" : ""}`
                   : "academic documents verified"}
               </span>
             </div>

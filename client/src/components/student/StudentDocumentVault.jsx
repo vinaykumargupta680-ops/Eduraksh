@@ -197,7 +197,11 @@ export default function StudentDocumentVault({ student, onUpdated }) {
     link.download = `${doc.fileName}.txt`;
     link.click();
     URL.revokeObjectURL(url);
-    toast.success(`Downloaded demo copy of ${doc.fileName}`);
+    toast.success(
+      student.isDemo
+        ? `Downloaded demo copy of ${doc.fileName}`
+        : `Downloaded copy of ${doc.fileName}`
+    );
   };
 
   const handlePreview = async (doc) => {

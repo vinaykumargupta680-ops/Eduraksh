@@ -117,8 +117,8 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
       key: "course",
       render: (row) => (
         <div className="text-xs">
-          <p className="font-semibold text-slate-800">{row.course}</p>
-          <p className="text-slate-500">{row.branch}</p>
+          <p className="font-semibold text-slate-800">{row.course || "Not Provided"}</p>
+          <p className="text-slate-500">{row.branch || "Not Provided"}</p>
         </div>
       ),
     },
@@ -157,12 +157,21 @@ export default function CollegeStudentsSection({ data, onUpdated }) {
           </button>
           <button
             type="button"
-            disabled={issuingId === row.id}
+            disabled={issuingId === row.id || row.qrEligible === false}
+            title={
+              row.qrEligible === false
+                ? row.qrEligibilityReason || "Verification required before QR issuance"
+                : "Issue QR verification link"
+            }
             onClick={() => handleIssueQr(row)}
-            className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-3 py-1.5 text-xs font-bold text-[#93C5FD] hover:bg-[#1E40AF] disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-3 py-1.5 text-xs font-bold text-[#93C5FD] hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <QrCode className="h-3.5 w-3.5" />
-            {issuingId === row.id ? "Issuing..." : "Issue QR"}
+            {row.qrEligible === false
+              ? "QR Locked"
+              : issuingId === row.id
+                ? "Issuing..."
+                : "Issue QR"}
           </button>
         </div>
       ),

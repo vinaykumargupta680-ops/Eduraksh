@@ -34,7 +34,11 @@ export async function insertSeedData() {
   const demoPasswordHash = await bcrypt.hash("demo123", 10);
 
   await Institution.insertMany(
-    withDescendingOrder(seed.institutes).map((i) => ({ ...i, isDemo: true }))
+    withDescendingOrder(seed.institutes).map((i) => ({
+      ...i,
+      isDemo: true,
+      defaultProgramCredits: i.defaultProgramCredits ?? 160,
+    }))
   );
 
   await User.insertMany(
@@ -73,6 +77,8 @@ export async function insertSeedData() {
     studentDocs.push({
       ...studentCore,
       isDemo: true,
+      requiredCredits: studentCore.requiredCredits ?? 160,
+      consentGiven: studentCore.consentGiven ?? true,
       institutionLinkStatus: "linked",
       institutionVerification: {
         status: studentCore.apaarVerification?.status || "Pending",
@@ -167,7 +173,15 @@ export async function tagSeededDemoRecords() {
   await Promise.all([
     User.updateMany({ id: { $in: userIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
     Institution.updateMany({ id: { $in: instIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
+    Institution.updateMany(
+      { id: { $in: instIds }, $or: [{ defaultProgramCredits: null }, { defaultProgramCredits: { $exists: false } }] },
+      { $set: { defaultProgramCredits: 160 } }
+    ),
     Student.updateMany({ id: { $in: stuIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
+    Student.updateMany(
+      { id: { $in: stuIds }, $or: [{ requiredCredits: null }, { requiredCredits: { $exists: false } }] },
+      { $set: { requiredCredits: 160 } }
+    ),
     AuditLog.updateMany({ id: { $in: logIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
     Announcement.updateMany({ id: { $in: annIds }, isDemo: { $ne: true } }, { $set: { isDemo: true } }),
   ]);
@@ -179,6 +193,66 @@ export async function tagSeededDemoRecords() {
     AuditLog.updateMany({ id: { $nin: logIds }, isDemo: { $exists: false } }, { $set: { isDemo: false } }),
     Announcement.updateMany({ id: { $nin: annIds }, isDemo: { $exists: false } }, { $set: { isDemo: false } }),
   ]);
+}
+
+/**
+ * Cleans auto-populated demo defaults (inst-1 / Delhi Technical University / B.Tech /
+ * BITS-DEL enrollment / automatic consent) from pre-fix real self-registered students
+ * who still have zero records, zero documents, and no submitted APAAR verification.
+ */
+export async function repairLeakedDemoDefaults() {
+  const candidates = await Student.find({
+    isDemo: false,
+    instituteId: "inst-1",
+    enrollmentNo: /^BITS-DEL\//,
+    $or: [{ apaarId: "" }, { apaarId: { $exists: false } }, { apaarId: null }],
+  }).lean();
+
+  for (const s of candidates) {
+    const apaarStatus = s.apaarVerification?.status || "Not Submitted";
+    if (apaarStatus !== "Not Submitted") continue;
+    const [recCount, docCount] = await Promise.all([
+      AcademicRecord.countDocuments({ studentId: s.id }),
+      Document.countDocuments({ studentId: s.id }),
+    ]);
+    if (recCount > 0 || docCount > 0) continue;
+
+    const patch = {
+      instituteId: null,
+      pendingInstituteId: null,
+      institutionLinkStatus: "unlinked",
+      enrollmentNo: "",
+      consentGiven: false,
+    };
+    if (s.university === "Delhi Technical University") patch.university = "";
+    if (s.course === "B.Tech") patch.course = "";
+    if (s.branch === "Computer Science & Engineering") patch.branch = "";
+
+    await Promise.all([
+      Student.updateOne({ id: s.id }, { $set: patch }),
+      User.updateMany({ studentId: s.id, isDemo: false }, { $set: { instituteId: null } }),
+    ]);
+  }
+
+  // Ensure non-demo students without active institute linking + verification cannot retain consentGiven=true
+  await Student.updateMany(
+    {
+      isDemo: false,
+      consentGiven: true,
+      $or: [
+        { instituteId: null },
+        { instituteId: "" },
+        { institutionLinkStatus: { $ne: "linked" } },
+        {
+          $and: [
+            { "institutionVerification.status": { $ne: "Verified" } },
+            { "apaarVerification.status": { $ne: "Verified" } },
+          ],
+        },
+      ],
+    },
+    { $set: { consentGiven: false } }
+  );
 }
 
 export async function seedIfEmpty() {

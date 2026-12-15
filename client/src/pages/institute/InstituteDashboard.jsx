@@ -44,7 +44,7 @@ const TAB_META = {
   },
   verification: {
     title: "APAAR Verification",
-    subtitle: "Validate 12-digit format and track Demo / Simulated verification queues.",
+    subtitle: "Validate 12-digit APAAR format and track campus verification queues (Official APAAR API not connected).",
   },
   academics: {
     title: "Academic Records",
@@ -80,7 +80,7 @@ const TAB_META = {
   },
   settings: {
     title: "Settings",
-    subtitle: "Manage College Admin credentials, auto-logout session policy, and demo state.",
+    subtitle: "Manage College Admin credentials and auto-logout session policy.",
   },
 };
 
@@ -97,21 +97,24 @@ export default function InstituteDashboard() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
 
-  const instituteId =
-    user?.role === "admin" || user?.role === "aicte"
-      ? user?.instituteId || "inst-1"
-      : user?.instituteId || null;
+  const isAdminViewer = user?.role === "admin" || user?.role === "aicte";
+  const instituteId = isAdminViewer
+    ? user?.instituteId || "default"
+    : user?.instituteId || null;
   const loadDashboard = useCallback(() => setRefreshKey((k) => k + 1), []);
 
   useEffect(() => {
-    if (!instituteId) return undefined;
+    if (!isAdminViewer && !instituteId) return undefined;
     let cancelled = false;
     const minWait =
       refreshKey === 0
         ? new Promise((resolve) => setTimeout(resolve, 420))
         : Promise.resolve();
 
-    Promise.all([apaarApi.getInstituteDashboard(instituteId), minWait])
+    Promise.all([
+      apaarApi.getInstituteDashboard(instituteId === "default" ? undefined : instituteId),
+      minWait,
+    ])
       .then(([res]) => {
         if (!cancelled) {
           setData(res);
@@ -128,7 +131,7 @@ export default function InstituteDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [instituteId, refreshKey]);
+  }, [isAdminViewer, instituteId, refreshKey]);
 
   const navItems = useMemo(() => {
     const s = data?.stats || {};
@@ -196,6 +199,7 @@ export default function InstituteDashboard() {
         return (
           <CollegeVerificationSection
             verificationItems={data.verificationItems}
+            isDemo={Boolean(data.institute?.isDemo)}
             onUpdated={loadDashboard}
           />
         );
@@ -210,13 +214,14 @@ export default function InstituteDashboard() {
         return (
           <CollegeDocumentsSection
             documents={data.documents}
+            isDemo={Boolean(data.institute?.isDemo)}
             onUpdated={loadDashboard}
           />
         );
       case "faculty":
         return (
           <CollegeFacultySection
-            instituteId={instituteId}
+            instituteId={data.institute?.id || instituteId}
             departments={data.departments}
             students={data.students}
             onUpdated={loadDashboard}
@@ -225,7 +230,7 @@ export default function InstituteDashboard() {
       case "requests":
         return (
           <CollegeRequestsSection
-            instituteId={instituteId}
+            instituteId={data.institute?.id || instituteId}
             students={data.students}
             verificationRequests={data.verificationRequests}
             onUpdated={loadDashboard}

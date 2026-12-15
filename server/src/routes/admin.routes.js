@@ -93,9 +93,9 @@ router.get(
           apaarId: s.apaarId ? maskApaarId(s.apaarId) : "",
           instituteName:
             inst?.name ||
-            (s.institutionLinkStatus === "unlinked"
-              ? "Unlinked Student Account"
-              : "Unknown Institute"),
+            (s.institutionLinkStatus === "pending_approval"
+              ? "Institution Link Pending"
+              : "Institution Not Linked"),
           instituteCode: inst?.code || "—",
           potentialDuplicate:
             Boolean(s.duplicateFlag) ||

@@ -147,15 +147,22 @@ export default function StudentProfileSection({ student, onUpdated }) {
               </h2>
               <span className="inline-flex items-center gap-1 rounded-full bg-[#E4EEFC] px-2.5 py-0.5 text-[11px] font-bold text-[#0F254A]">
                 <CheckCircle2 className="h-3 w-3 text-[#1D4ED8]" />
-                {student?.apaarVerification?.status === "Verified"
-                  ? "APAAR Verified"
-                  : student?.status || "Active"}
+                {student?.institutionVerification?.status === "Verified" ||
+                student?.apaarVerification?.status === "Verified"
+                  ? student?.officialVerification?.status === "Officially Verified"
+                    ? "APAAR Officially Verified"
+                    : "Institution Verified"
+                  : student?.institutionLinkStatus === "linked"
+                    ? student?.status || "Active"
+                    : "Institution Not Linked"}
               </span>
             </div>
             <p className="mt-0.5 text-xs font-medium text-[#556B8D]">
-              {[form.course, form.branch, form.enrollmentNo]
-                .filter(Boolean)
-                .join(" · ") || "Manage your verified identity and contact details."}
+              {[
+                form.course || "Not Provided",
+                form.branch || "Not Provided",
+                form.enrollmentNo || "Not Enrolled",
+              ].join(" · ")}
             </p>
           </div>
         </div>
@@ -188,10 +195,13 @@ export default function StudentProfileSection({ student, onUpdated }) {
         <div className="animate-bento-in stagger-1 v22-card rounded-3xl p-5">
           <p className="text-xs font-semibold text-[#556B8D]">Admission Batch</p>
           <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#0F254A]">
-            {student?.admissionYear || "2024"}
+            {student?.admissionYear || "Not Provided"}
           </p>
           <p className="mt-1 text-[11px] font-medium text-[#556B8D]">
-            {form.university || "Enrolled Cohort"}
+            {form.university ||
+              (student?.institutionLinkStatus === "linked"
+                ? student?.instituteName
+                : "Institution Not Linked")}
           </p>
         </div>
         <div className="animate-bento-in stagger-2 v22-card rounded-3xl p-5">
@@ -363,7 +373,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
             <input
               type="text"
               disabled
-              value={student.instituteName || ""}
+              value={student.instituteName || "Institution Not Linked"}
               className="mt-1.5 w-full cursor-not-allowed rounded-2xl border border-slate-200 bg-slate-100/80 px-3.5 py-2.5 text-sm text-slate-500"
             />
           </div>
@@ -389,7 +399,7 @@ export default function StudentProfileSection({ student, onUpdated }) {
                 name="course"
                 value={form.course}
                 onChange={handleChange}
-                placeholder="B.Tech"
+                placeholder="Course (e.g. B.Tech)"
                 className="rounded-2xl border border-blue-950/10 bg-[#f6faf8] px-3 py-2.5 text-sm text-slate-900 focus:border-[#0F254A] focus:bg-white focus:outline-none"
               />
               <input

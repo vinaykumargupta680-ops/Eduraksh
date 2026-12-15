@@ -24,7 +24,8 @@ export default function CollegeFacultySection({
     hod: "",
     coordinatorEmail: "",
     facultyCount: "12",
-    programs: "B.Tech, M.Tech",
+    programs: "",
+    requiredCredits: "",
   });
 
   const handleAddDepartment = async (e) => {
@@ -40,7 +41,8 @@ export default function CollegeFacultySection({
         hod: "",
         coordinatorEmail: "",
         facultyCount: "12",
-        programs: "B.Tech, M.Tech",
+        programs: "",
+        requiredCredits: "",
       });
       onUpdated?.();
     } catch (err) {
@@ -212,24 +214,43 @@ export default function CollegeFacultySection({
                 onChange={(e) =>
                   setForm((f) => ({ ...f, programs: e.target.value }))
                 }
+                placeholder="e.g. B.Tech, M.Tech"
                 className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
               />
             </div>
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
-              Coordinator Email
-            </label>
-            <input
-              type="email"
-              value={form.coordinatorEmail}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, coordinatorEmail: e.target.value }))
-              }
-              placeholder="hod.dsai@eduraksh.edu.in"
-              className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
-            />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
+                Coordinator Email
+              </label>
+              <input
+                type="email"
+                value={form.coordinatorEmail}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, coordinatorEmail: e.target.value }))
+                }
+                placeholder="hod.dsai@eduraksh.edu.in"
+                className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-[#0F254A]">
+                Required Credits (Optional)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={400}
+                value={form.requiredCredits}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, requiredCredits: e.target.value }))
+                }
+                placeholder="e.g. 160"
+                className="w-full rounded-2xl border border-blue-950/15 bg-[#F7FAFE] px-3.5 py-2 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
+              />
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 border-t border-blue-950/10 pt-3">

@@ -40,14 +40,22 @@ export default function StudentOverview({ student, onNavigate }) {
   const [rightFeedTab, setRightFeedTab] = useState("notifications"); // "notifications" | "activity"
   const [quickQuery, setQuickQuery] = useState("");
 
+  const hasLinkedInstitute =
+    Boolean(student.instituteId) && student.institutionLinkStatus === "linked";
+  const hasValidApaar = /^\d{12}$/.test(String(student.apaarId || ""));
+  const isIdentityVerified =
+    student.institutionVerification?.status === "Verified" ||
+    student.apaarVerification?.status === "Verified";
+
   const checklist = [
     Boolean(student.name),
     Boolean(student.dob),
     Boolean(student.gender),
     Boolean(student.mobile),
     Boolean(student.email),
-    Boolean(student.university && student.enrollmentNo),
-    /^\d{12}$/.test(String(student.apaarId || "")),
+    Boolean(student.course && student.branch),
+    hasLinkedInstitute,
+    hasValidApaar && isIdentityVerified,
     (student.documents?.length || 0) > 0,
   ];
   const completedChecks = checklist.filter(Boolean).length;
@@ -56,7 +64,11 @@ export default function StudentOverview({ student, onNavigate }) {
 
   const records = student.records || [];
   const totalCredits = records.reduce((sum, r) => sum + Number(r.credits || 0), 0);
-  const creditPct = Math.min(100, Math.round((totalCredits / 160) * 100));
+  const requiredCredits =
+    Number(student.requiredCredits) > 0 ? Number(student.requiredCredits) : null;
+  const creditPct = requiredCredits
+    ? Math.min(100, Math.round((totalCredits / requiredCredits) * 100))
+    : 0;
   const avgSgpa =
     records.length > 0
       ? (
@@ -78,10 +90,57 @@ export default function StudentOverview({ student, onNavigate }) {
   const meterPct = statsMode === "overview" ? completionPct : docsVerifiedPct;
   const filledTicks = Math.round((meterPct / 100) * totalTicks);
 
+  const instituteLabel = hasLinkedInstitute
+    ? student.instituteName || "Linked Institution"
+    : student.institutionLinkStatus === "pending_approval"
+      ? student.instituteName || "Institution Link Pending"
+      : "Institution Not Linked";
+  const courseLabel = student.course || "Not Provided";
+  const branchLabel = student.branch || "Not Provided";
+  const verificationStatusLabel =
+    student.institutionVerification?.status ||
+    student.apaarVerification?.status ||
+    "Not Submitted";
+  const qrEligible = student.qrEligible !== false;
+
   const trustees = [
-    { name: "Institute", initials: "IN", bg: "bg-[#DBEAFE] text-[#0F254A]" },
-    { name: "APAAR ID", initials: "AP", bg: "bg-[#fbe4d4] text-[#843c16]" },
-    { name: "QR Pass", initials: "QR", bg: "bg-[#e3ebff] text-[#1d3a8a]" },
+    {
+      name: "Institute",
+      initials: "IN",
+      state: hasLinkedInstitute
+        ? "Linked"
+        : student.institutionLinkStatus === "pending_approval"
+          ? "Pending"
+          : "Not Linked",
+      bg: hasLinkedInstitute
+        ? "bg-[#DBEAFE] text-[#0F254A]"
+        : "bg-slate-100 text-slate-500",
+    },
+    {
+      name: "APAAR ID",
+      initials: "AP",
+      state: isIdentityVerified
+        ? "Verified"
+        : hasValidApaar
+          ? verificationStatusLabel
+          : "Not Verified",
+      bg: isIdentityVerified
+        ? "bg-[#DBEAFE] text-[#0F254A]"
+        : "bg-[#fbe4d4] text-[#843c16]",
+    },
+    {
+      name: "QR Pass",
+      initials: "QR",
+      state: !qrEligible
+        ? "Locked"
+        : student.consentGiven
+          ? "Active"
+          : "Paused",
+      bg:
+        qrEligible && student.consentGiven
+          ? "bg-[#e3ebff] text-[#1d3a8a]"
+          : "bg-amber-50 text-amber-800",
+    },
   ];
 
   const handleQuickSearch = (e) => {
@@ -117,7 +176,7 @@ export default function StudentOverview({ student, onNavigate }) {
                 <Sparkles className="h-3 w-3" />
                 {student.isDemo
                   ? "Demo / Simulated Student Workspace"
-                  : "Registered Student Workspace"}
+                  : "Student Workspace"}
               </div>
 
               <h2 className="mt-2.5 text-xl font-extrabold leading-tight tracking-tight sm:text-[30px]">
@@ -129,9 +188,7 @@ export default function StudentOverview({ student, onNavigate }) {
               </h2>
 
               <p className="mt-1.5 text-xs font-medium leading-relaxed text-blue-100/85 sm:text-sm">
-                {[student.course, student.branch, student.instituteName]
-                  .filter(Boolean)
-                  .join(" · ") || "Complete your profile & link your institution"}
+                {`${courseLabel} · ${branchLabel} · ${instituteLabel}`}
               </p>
 
               <div className="mt-4 flex flex-wrap items-center gap-2.5">
@@ -187,8 +244,20 @@ export default function StudentOverview({ student, onNavigate }) {
                 </div>
               </div>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-blue-200">
-                <span className="h-2 w-2 rounded-full bg-blue-400" />
-                {student.consentGiven ? "QR Sharing Active" : "QR Sharing Paused"}
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    !qrEligible
+                      ? "bg-amber-400"
+                      : student.consentGiven
+                        ? "bg-blue-400"
+                        : "bg-slate-400"
+                  }`}
+                />
+                {!qrEligible
+                  ? "QR Locked · Verification Required"
+                  : student.consentGiven
+                    ? "QR Sharing Active"
+                    : "QR Sharing Paused"}
               </span>
             </div>
           </div>
@@ -204,11 +273,11 @@ export default function StudentOverview({ student, onNavigate }) {
             <div className="flex items-center justify-between">
               <p className="text-sm font-extrabold text-[#0B1D3A]">Trust Nodes</p>
               <span className="rounded-full bg-[#E4EEFC] px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
-                {student.apaarVerification?.status || "Pending"}
+                {verificationStatusLabel}
               </span>
             </div>
 
-            <div className="mt-5 grid grid-cols-3 gap-2 text-center">
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
               {trustees.map((t) => (
                 <div key={t.name} className="group flex flex-col items-center">
                   <div
@@ -219,9 +288,15 @@ export default function StudentOverview({ student, onNavigate }) {
                   <p className="mt-1.5 text-[11px] font-bold text-[#0B1D3A]">
                     {t.name}
                   </p>
+                  <p className="text-[10px] font-semibold text-slate-500">
+                    {t.state}
+                  </p>
                 </div>
               ))}
             </div>
+            <p className="mt-3 text-center text-[10px] font-medium text-slate-400">
+              Official APAAR &amp; AICTE APIs: Not Connected
+            </p>
           </div>
 
           {/* Card 2: Data Progress Bars (matches "Data 00,0h") */}
@@ -238,7 +313,9 @@ export default function StudentOverview({ student, onNavigate }) {
               <span className="text-3xl font-black tracking-tight text-[#0B1D3A]">
                 {totalCredits} Cr
               </span>
-              <span className="text-xs font-semibold text-slate-400">/ 160</span>
+              <span className="text-xs font-semibold text-slate-400">
+                {requiredCredits ? `/ ${requiredCredits}` : "· Target not set"}
+              </span>
             </div>
 
             <div className="mt-3.5 space-y-2">
@@ -257,7 +334,7 @@ export default function StudentOverview({ student, onNavigate }) {
             </div>
 
             <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-slate-500">
-              <span>• Credits {creditPct}%</span>
+              <span>{requiredCredits ? `• Credits ${creditPct}%` : "• Target Not Set"}</span>
               <span>• Docs {docsVerifiedPct}%</span>
             </div>
           </div>
@@ -429,19 +506,28 @@ export default function StudentOverview({ student, onNavigate }) {
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                      student.consentGiven
-                        ? "bg-blue-100 text-blue-800"
-                        : "bg-amber-100 text-amber-800"
+                      !qrEligible
+                        ? "bg-amber-100 text-amber-800"
+                        : student.consentGiven
+                          ? "bg-blue-100 text-blue-800"
+                          : "bg-slate-200 text-slate-700"
                     }`}
                   >
-                    {student.consentGiven ? "Consent ON" : "Consent OFF"}
+                    {!qrEligible
+                      ? "QR Locked"
+                      : student.consentGiven
+                        ? "Consent ON"
+                        : "Consent OFF"}
                   </span>
                 </div>
                 <h3 className="mt-3 text-base font-extrabold text-[#0B1D3A]">
                   Your Records. Your Control.
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                  Approve verifier requests or toggle public QR visibility in one click.
+                  {qrEligible
+                    ? "Approve verifier requests or toggle public QR visibility in one click. Official APAAR & AICTE APIs are not connected."
+                    : student.qrEligibilityReason ||
+                      "Link your institution and complete verification to unlock public QR sharing."}
                 </p>
               </div>
 

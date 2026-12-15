@@ -21,7 +21,7 @@ export default function CollegeShell({
       brandIcon={Building2}
       title={title}
       subtitle={subtitle}
-      badgeLabel="College Portal"
+      badgeLabel={institute?.isDemo ? "Demo Sandbox" : "College Portal"}
       items={items}
       activeId={activeId}
       onSelect={onSelect}

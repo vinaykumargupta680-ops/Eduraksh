@@ -18,6 +18,7 @@ import { useAuth } from "../../context/useAuth";
 export default function AdminSettingsSection({
   integrations,
   stats,
+  dataScope = "all",
   onUpdated,
 }) {
   const { user, logout } = useAuth();
@@ -51,7 +52,7 @@ export default function AdminSettingsSection({
         pwForm.newPassword,
         user
       );
-      toast.success("Admin password updated for this demo session");
+      toast.success("Administrator password updated");
       setPwForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
       onUpdated?.();
     } catch (err) {
@@ -80,10 +81,10 @@ export default function AdminSettingsSection({
           </span>
           <div>
             <h2 className="text-base font-extrabold text-[#0B1D3A] sm:text-lg">
-              Administrator Account &amp; Prototype Settings
+              Administrator Account &amp; Platform Settings
             </h2>
             <p className="mt-0.5 text-xs font-medium text-slate-600">
-              Manage credentials, session security, and fictional demo data controls.
+              Manage credentials, session security, and external API / sandbox status.
             </p>
           </div>
         </div>
@@ -202,7 +203,7 @@ export default function AdminSettingsSection({
             </h3>
           </div>
           <p className="text-xs text-slate-500">
-            Update your local demo administrator credential. Password changes are recorded in the Audit Trail without storing plaintext in logs.
+            Update your administrator password. Password changes are recorded in the Audit Trail without storing plaintext in logs.
           </p>
 
           <div>
@@ -215,7 +216,11 @@ export default function AdminSettingsSection({
               onChange={(e) =>
                 setPwForm((f) => ({ ...f, currentPassword: e.target.value }))
               }
-              placeholder="Enter current password (default: demo123)"
+              placeholder={
+                dataScope === "demo"
+                  ? "Enter current password (demo default: demo123)"
+                  : "Enter current password"
+              }
               className="w-full rounded-2xl border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2.5 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
             />
           </div>

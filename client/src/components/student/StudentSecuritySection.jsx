@@ -53,7 +53,9 @@ export default function StudentSecuritySection({
       await apaarApi.toggleTwoFactor(student.id, !twoFactorEnabled, user);
       toast.success(
         !twoFactorEnabled
-          ? "Optional Two-Factor Authentication enabled (Demo)"
+          ? student.isDemo
+            ? "Optional Two-Factor Authentication enabled (Demo)"
+            : "Two-Factor Authentication preference enabled"
           : "Two-Factor Authentication turned OFF"
       );
       onUpdated?.();
@@ -217,7 +219,10 @@ export default function StudentSecuritySection({
                   Public QR Verification Consent
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Control whether third parties scanning your QR can view your verified summary.
+                  {student.qrEligible === false
+                    ? student.qrEligibilityReason ||
+                      "Locked until institution linking and identity verification are completed."
+                    : "Control whether third parties scanning your QR can view your verified summary."}
                 </p>
               </div>
             </div>
@@ -225,15 +230,22 @@ export default function StudentSecuritySection({
               type="button"
               role="switch"
               aria-checked={student.consentGiven}
-              disabled={togglingConsent}
+              disabled={
+                togglingConsent ||
+                (!student.consentGiven && student.qrEligible === false)
+              }
               onClick={onToggleConsent}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                 student.consentGiven
                   ? "bg-[#0F254A] text-[#93C5FD]"
                   : "bg-slate-200 text-slate-700 hover:bg-slate-300"
               }`}
             >
-              {student.consentGiven ? "Sharing: ON" : "Sharing: OFF"}
+              {student.qrEligible === false
+                ? "QR Locked"
+                : student.consentGiven
+                  ? "Sharing: ON"
+                  : "Sharing: OFF"}
             </button>
           </div>
         </div>
