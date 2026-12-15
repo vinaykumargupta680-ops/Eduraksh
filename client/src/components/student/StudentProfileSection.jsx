@@ -182,7 +182,6 @@ export default function StudentProfileSection({ student, onUpdated }) {
             dob: form.dob,
             gender: form.gender,
             mobile: form.mobile,
-            email: form.email,
             apaarId: form.apaarId,
             photoUrl: form.photoUrl,
           }
@@ -465,9 +464,14 @@ export default function StudentProfileSection({ student, onUpdated }) {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Mobile Number
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Mobile Number
+              </label>
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                {student.mobileVerified ? "Verified" : "Unverified (SMS Disabled)"}
+              </span>
+            </div>
             <input
               type="tel"
               name="mobile"
@@ -478,17 +482,37 @@ export default function StudentProfileSection({ student, onUpdated }) {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Email Address
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Email Address
+                {isStudentRole && <Lock className="h-3 w-3 text-slate-400" />}
+              </label>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  student.emailVerified || user?.emailVerified
+                    ? "bg-blue-50 text-blue-700"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {student.emailVerified || user?.emailVerified
+                  ? "Email Verified"
+                  : "Email Unverified"}
+              </span>
+            </div>
             <input
               type="email"
               name="email"
               required
+              disabled={isStudentRole}
               value={form.email}
               onChange={handleChange}
-              className={inputClass}
+              className={isStudentRole ? lockedClass : inputClass}
             />
+            {isStudentRole && (
+              <p className="mt-1 text-[11px] text-slate-500">
+                To change your email securely, open Settings → Change Verified Email (OTP).
+              </p>
+            )}
           </div>
         </div>
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   LayoutDashboard,
   User,
@@ -77,7 +78,12 @@ const SECTION_META = {
  */
 export default function StudentDashboard() {
   const { user, refreshUser } = useAuth();
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isOnboarding =
+    Boolean(user?.onboardingRequired) || searchParams.get("onboarding") === "1";
+  const [activeTab, setActiveTab] = useState(
+    isOnboarding ? "profile" : "dashboard"
+  );
   const [student, setStudent] = useState(null);
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -273,7 +279,28 @@ export default function StudentDashboard() {
           )}
 
           {activeTab === "profile" && (
-            <StudentProfileSection student={student} onUpdated={loadStudent} />
+            <div className="space-y-4">
+              {isOnboarding && (
+                <div className="animate-bento-in rounded-3xl border border-[#BFDBFE] bg-[#EFF6FF]/90 px-5 py-4 text-xs text-[#0F254A]">
+                  <p className="font-extrabold">
+                    Complete Your Student Onboarding
+                  </p>
+                  <p className="mt-1 text-slate-600">
+                    Your Google email is verified for portal sign-in only. Add your Date of Birth, link an approved institution, and submit your 12-digit APAAR ID for institutional review before enabling QR sharing.
+                  </p>
+                  {searchParams.get("onboarding") === "1" && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchParams({}, { replace: true })}
+                      className="mt-2 font-semibold text-[#1D4ED8] hover:underline"
+                    >
+                      Dismiss notice
+                    </button>
+                  )}
+                </div>
+              )}
+              <StudentProfileSection student={student} onUpdated={loadStudent} />
+            </div>
           )}
 
           {activeTab === "verification" && (

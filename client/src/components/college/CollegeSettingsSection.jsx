@@ -23,8 +23,8 @@ export default function CollegeSettingsSection({ institute, onUpdated }) {
       toast.error("Enter current password and new password");
       return;
     }
-    if (pwForm.newPassword.length < 4) {
-      toast.error("New password must be at least 4 characters");
+    if (pwForm.newPassword.length < 6) {
+      toast.error("New password must be at least 6 characters");
       return;
     }
     if (pwForm.newPassword !== pwForm.confirmPassword) {
@@ -146,7 +146,7 @@ export default function CollegeSettingsSection({ institute, onUpdated }) {
                 onChange={(e) =>
                   setPwForm((f) => ({ ...f, newPassword: e.target.value }))
                 }
-                placeholder="Min 4 characters"
+                placeholder="Min 6 characters"
                 className="w-full rounded-2xl border border-blue-950/10 bg-[#F7FAFE] px-3.5 py-2.5 text-xs outline-none focus:border-[#1D4ED8] focus:bg-white"
               />
             </div>

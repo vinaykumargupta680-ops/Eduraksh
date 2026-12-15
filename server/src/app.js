@@ -27,11 +27,12 @@ export function createApp({ clientOrigins = env.clientOrigins } = {}) {
           normalizedAllowed.includes(cleanOrigin) ||
           normalizedAllowed.includes("*")
         ) {
-          return callback(null, true);
+          return callback(null, cleanOrigin || true);
         }
         return callback(null, false);
       },
-      credentials: false,
+      credentials: true,
+      exposedHeaders: ["X-CSRF-Token"],
     })
   );
 

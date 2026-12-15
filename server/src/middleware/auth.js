@@ -1,8 +1,15 @@
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
+import { AuthSession } from "../models/AuthSession.js";
 import { Institution } from "../models/Institution.js";
 import { Student } from "../models/Student.js";
 import { User } from "../models/User.js";
+import {
+  CSRF_COOKIE_NAME,
+  parseCookies,
+  SESSION_COOKIE_NAME,
+  timingSafeStringEqual,
+} from "../utils/cookies.js";
 import { HttpError } from "../utils/httpError.js";
 
 export const buildSafeSessionUser = (user, institution = null) => ({
@@ -13,6 +20,15 @@ export const buildSafeSessionUser = (user, institution = null) => ({
   instituteId: user.instituteId || null,
   studentId: user.studentId || null,
   isDemo: Boolean(user.isDemo),
+  emailVerified: Boolean(user.emailVerified),
+  mobileVerified: Boolean(user.mobileVerified),
+  googleLinked: Boolean(user.googleSub),
+  authProviders: Array.isArray(user.authProviders)
+    ? user.authProviders
+    : user.googleSub
+      ? ["google"]
+      : ["password"],
+  onboardingRequired: Boolean(user.onboardingRequired),
   ...(user.role === "institute"
     ? {
         institutionStatus: institution?.status || "pending",
@@ -21,10 +37,12 @@ export const buildSafeSessionUser = (user, institution = null) => ({
     : {}),
 });
 
-export const signAuthToken = (user) =>
+export const signAuthToken = (user, sessionMeta = {}) =>
   jwt.sign(
     {
       sub: user.id,
+      ...(sessionMeta.sid ? { sid: sessionMeta.sid } : {}),
+      ...(sessionMeta.tid ? { tid: sessionMeta.tid } : {}),
       role: user.role,
       instituteId: user.instituteId || null,
       studentId: user.studentId || null,
@@ -35,20 +53,66 @@ export const signAuthToken = (user) =>
 
 export async function requireAuth(req, _res, next) {
   try {
+    const cookies = parseCookies(req.headers.cookie);
+    const cookieToken = cookies[SESSION_COOKIE_NAME] || "";
     const header = req.headers.authorization || "";
-    if (!header.startsWith("Bearer ")) {
+    const bearerToken = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+
+    const rawToken = cookieToken || bearerToken;
+    const authTransport = cookieToken ? "cookie" : "bearer";
+
+    if (!rawToken) {
       throw new HttpError(401, "Authentication required");
-    }
-    const token = header.slice(7).trim();
-    if (!token) {
-      throw new HttpError(401, "Authentication token missing");
     }
 
     let payload;
     try {
-      payload = jwt.verify(token, env.jwtSecret);
+      payload = jwt.verify(rawToken, env.jwtSecret);
     } catch {
       throw new HttpError(401, "Invalid or expired session token");
+    }
+
+    if (!payload.sid || !payload.tid) {
+      throw new HttpError(401, "Session expired. Please sign in again.");
+    }
+
+    const session = await AuthSession.findOne({ id: payload.sid }).lean();
+    if (!session || session.revokedAt) {
+      throw new HttpError(401, "Session has been revoked. Please sign in again.");
+    }
+    if (new Date(session.expiresAt) <= new Date()) {
+      throw new HttpError(401, "Session expired. Please sign in again.");
+    }
+    if (!timingSafeStringEqual(session.tokenId, payload.tid)) {
+      throw new HttpError(
+        401,
+        "Session token rotated or invalidated. Please sign in again."
+      );
+    }
+
+    // Enforce CSRF protection on state-changing cookie-authenticated requests
+    if (
+      authTransport === "cookie" &&
+      !["GET", "HEAD", "OPTIONS"].includes(req.method)
+    ) {
+      const origin = String(req.headers.origin || "").replace(/\/+$/, "");
+      if (
+        origin &&
+        !env.clientOrigins.includes("*") &&
+        !env.clientOrigins.includes(origin)
+      ) {
+        throw new HttpError(403, "Blocked cross-origin state-changing request");
+      }
+
+      const headerCsrf = String(req.headers["x-csrf-token"] || "").trim();
+      const cookieCsrf = String(cookies[CSRF_COOKIE_NAME] || "").trim();
+      if (
+        !headerCsrf ||
+        !timingSafeStringEqual(headerCsrf, session.csrfToken) ||
+        (cookieCsrf && !timingSafeStringEqual(cookieCsrf, headerCsrf))
+      ) {
+        throw new HttpError(403, "Invalid or missing CSRF protection token");
+      }
     }
 
     const user = await User.findOne({ id: payload.sub }).lean();
@@ -69,6 +133,8 @@ export async function requireAuth(req, _res, next) {
         .lean();
     }
 
+    req.session = session;
+    req.authTransport = authTransport;
     req.user = buildSafeSessionUser(user, institution);
     return next();
   } catch (err) {

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
+import { createApp } from "../src/app.js";
 import { env } from "../src/config/env.js";
 import { connectDatabase } from "../src/config/db.js";
+import { setMailTransportOverride } from "../src/integrations/emailProvider.js";
 import { AcademicRecord } from "../src/models/AcademicRecord.js";
 import { AuditLog } from "../src/models/AuditLog.js";
 import { Student } from "../src/models/Student.js";
@@ -10,11 +12,11 @@ import { auditAndMigrateIdentityIntegrity } from "../src/services/seedService.js
 
 const API_BASE = process.env.EDURAKSH_API_URL || "http://127.0.0.1:5000";
 
-async function req(route, { method = "GET", token, body } = {}) {
+async function req(route, { method = "GET", token, body, baseUrl = API_BASE } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const res = await fetch(`${API_BASE}${route}`, {
+  const res = await fetch(`${baseUrl}${route}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -27,6 +29,29 @@ async function req(route, { method = "GET", token, body } = {}) {
     data = { raw: text };
   }
   return { status: res.status, headers: res.headers, data };
+}
+
+async function registerViaVerifiedOtp(otpAppUrl, sentEmails, payload) {
+  const reqOtp = await req("/auth/otp/request", {
+    baseUrl: otpAppUrl,
+    method: "POST",
+    body: { purpose: "register", ...payload },
+  });
+  assert.equal(reqOtp.status, 200, "OTP request must succeed");
+  const lastMail = sentEmails.at(-1);
+  const otpMatch = String(lastMail?.text || "").match(/\b(\d{6})\b/);
+  assert.ok(otpMatch, "OTP email must contain 6-digit code");
+  const ver = await req("/auth/otp/verify", {
+    baseUrl: otpAppUrl,
+    method: "POST",
+    body: {
+      purpose: "register",
+      email: payload.email,
+      challengeId: reqOtp.data.challengeId,
+      otp: otpMatch[1],
+    },
+  });
+  return ver;
 }
 
 function uniqueDigits12(seedNum) {
@@ -67,59 +92,60 @@ async function main() {
     "Demo student must NOT manipulate verification status via PATCH /apaar-verify"
   );
 
-  // 1. Register isolated College A & College B (pending initially), approve both
-  const regCollegeA = await req("/auth/register", {
-    method: "POST",
-    body: {
-      name: `Dean SecA ${runTag.slice(-4)}`,
-      email: `sec.collegeA.${runTag}@eduraksh.test`,
-      password: "Password123!",
-      role: "institute",
-      institutionName: `Apex Sec College A ${runTag.slice(-4)}`,
-      university: "National Sec University",
+  await connectDatabase(env.mongodbUri);
+  const sentEmails = [];
+  setMailTransportOverride({
+    async sendMail(msg) {
+      sentEmails.push(msg);
+      return { messageId: `sec-mail-${Date.now()}` };
     },
+  });
+  const otpApp = createApp({ clientOrigins: ["*"] });
+  const otpServer = await new Promise((resolve) => {
+    const s = otpApp.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  const otpAppUrl = `http://127.0.0.1:${otpServer.address().port}`;
+
+  // 1. Register isolated College A & College B via verified Email OTP (pending initially), approve both
+  const regCollegeA = await registerViaVerifiedOtp(otpAppUrl, sentEmails, {
+    name: `Dean SecA ${runTag.slice(-4)}`,
+    email: `sec.collegeA.${runTag}@eduraksh.test`,
+    password: "Password123!",
+    role: "institute",
+    institutionName: `Apex Sec College A ${runTag.slice(-4)}`,
+    university: "National Sec University",
   });
   assert.equal(regCollegeA.status, 201);
   const instAId = regCollegeA.data.user.instituteId;
-  const instAToken = regCollegeA.data.token;
 
-  const regCollegeB = await req("/auth/register", {
-    method: "POST",
-    body: {
-      name: `Dean SecB ${runTag.slice(-4)}`,
-      email: `sec.collegeB.${runTag}@eduraksh.test`,
-      password: "Password123!",
-      role: "institute",
-      institutionName: `Other Sec College B ${runTag.slice(-4)}`,
-      university: "State Sec University",
-    },
+  const regCollegeB = await registerViaVerifiedOtp(otpAppUrl, sentEmails, {
+    name: `Dean SecB ${runTag.slice(-4)}`,
+    email: `sec.collegeB.${runTag}@eduraksh.test`,
+    password: "Password123!",
+    role: "institute",
+    institutionName: `Other Sec College B ${runTag.slice(-4)}`,
+    university: "State Sec University",
   });
   assert.equal(regCollegeB.status, 201);
   const instBId = regCollegeB.data.user.instituteId;
   const instBToken = regCollegeB.data.token;
 
-  // Register Student 1 & Student 2
-  const regStu1 = await req("/auth/register", {
-    method: "POST",
-    body: {
-      name: "Aditi Kulkarni",
-      email: `sec.stu1.${runTag}@eduraksh.test`,
-      password: "Password123!",
-      role: "student",
-    },
+  // Register Student 1 & Student 2 via verified Email OTP
+  const regStu1 = await registerViaVerifiedOtp(otpAppUrl, sentEmails, {
+    name: "Aditi Kulkarni",
+    email: `sec.stu1.${runTag}@eduraksh.test`,
+    password: "Password123!",
+    role: "student",
   });
   assert.equal(regStu1.status, 201);
   const stu1Id = regStu1.data.user.studentId;
   const stu1Token = regStu1.data.token;
 
-  const regStu2 = await req("/auth/register", {
-    method: "POST",
-    body: {
-      name: "Kabir Malhotra",
-      email: `sec.stu2.${runTag}@eduraksh.test`,
-      password: "Password123!",
-      role: "student",
-    },
+  const regStu2 = await registerViaVerifiedOtp(otpAppUrl, sentEmails, {
+    name: "Kabir Malhotra",
+    email: `sec.stu2.${runTag}@eduraksh.test`,
+    password: "Password123!",
+    role: "student",
   });
   assert.equal(regStu2.status, 201);
   const stu2Id = regStu2.data.user.studentId;
@@ -618,7 +644,6 @@ async function main() {
   ).data.token;
 
   // TEST 10: Expired token check + Audit Trail + Anshi Verma existing migration check (Read & scoped expiry check via Mongoose)
-  await connectDatabase(env.mongodbUri);
 
   // Expire ONLY our synthetic test token5 and verify endpoint returns 410 + records Blocked (Expired Token)
   await VerificationToken.updateOne(
@@ -687,6 +712,8 @@ async function main() {
   assert.ok(historyOutcomes.has("Blocked (Revoked Token)"));
   assert.ok(historyOutcomes.has("Blocked (Expired Token)"));
 
+  setMailTransportOverride(null);
+  await new Promise((resolve) => otpServer.close(resolve));
   await mongoose.disconnect();
 
   console.log("SECURITY_AND_DATA_INTEGRITY_REGRESSION_PASS", {

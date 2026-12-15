@@ -10,16 +10,20 @@ export function createRateLimiter({
   windowMs = 15 * 60 * 1000,
   max = 50,
   message = "Too many requests. Please wait and try again.",
+  keyGenerator = null,
 } = {}) {
   const hits = new Map();
   stores.set(keyPrefix, hits);
 
   return (req, res, next) => {
-    const key =
-      req.user?.id ||
-      req.ip ||
-      req.headers["x-forwarded-for"] ||
-      "anonymous";
+    const key = keyGenerator
+      ? String(keyGenerator(req) || "anonymous")
+      : String(
+          req.user?.id ||
+            req.ip ||
+            req.headers["x-forwarded-for"] ||
+            "anonymous"
+        );
     const now = Date.now();
     const cutoff = now - windowMs;
 

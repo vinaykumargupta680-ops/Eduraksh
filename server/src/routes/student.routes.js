@@ -1129,7 +1129,17 @@ router.patch(
           "correctionRequests",
           "verificationRequests",
           "consentGiven",
+          "emailVerified",
+          "mobileVerified",
         ].filter((key) => Object.prototype.hasOwnProperty.call(patch, key));
+
+        if (
+          Object.prototype.hasOwnProperty.call(patch, "email") &&
+          normalizeFieldValue(patch.email).toLowerCase() !==
+            normalizeFieldValue(student.email).toLowerCase()
+        ) {
+          forbiddenAttempt.push("email");
+        }
 
         if (forbiddenAttempt.length > 0) {
           await appendAuditLog({
@@ -1144,7 +1154,9 @@ router.patch(
           });
           throw new HttpError(
             403,
-            `Students cannot directly modify institution-controlled or verification fields (${forbiddenAttempt.join(", ")}). Submit a Profile Correction Request to your institution instead.`
+            forbiddenAttempt.includes("email") && forbiddenAttempt.length === 1
+              ? "Changing your verified email address requires Email OTP confirmation in Security Settings."
+              : `Students cannot directly modify institution-controlled or verification fields (${forbiddenAttempt.join(", ")}). Submit a Profile Correction Request to your institution instead.`
           );
         }
       }
@@ -1203,6 +1215,27 @@ router.patch(
         if (!isValidEmail(updates.email)) {
           throw new HttpError(400, "Please enter a valid email address");
         }
+        if (updates.email !== normalizeFieldValue(student.email).toLowerCase()) {
+          updates.emailVerified = Boolean(isOfficerOrAdmin);
+          updates.emailVerifiedAt = isOfficerOrAdmin ? new Date().toISOString() : null;
+        }
+      }
+      if (
+        updates.mobile !== undefined &&
+        updates.mobile !== normalizeFieldValue(student.mobile)
+      ) {
+        updates.mobileVerified = false;
+        updates.mobileVerifiedAt = null;
+        await User.updateOne(
+          { studentId: student.id },
+          {
+            $set: {
+              mobile: updates.mobile,
+              mobileVerified: false,
+              mobileVerifiedAt: null,
+            },
+          }
+        );
       }
 
       if (isOfficerOrAdmin) {
@@ -1373,13 +1406,18 @@ router.patch(
       }
 
       if (Object.keys(updates).length > 0) {
+        if (updates.dob || updates.apaarId) {
+          updates.onboardingCompleted = true;
+        }
         await Student.updateOne({ id: student.id }, { $set: updates });
       }
-      if (updates.name) {
-        await User.updateOne(
-          { studentId: student.id },
-          { $set: { name: updates.name } }
-        );
+      if (updates.name || updates.dob || updates.apaarId) {
+        const userPatch = {};
+        if (updates.name) userPatch.name = updates.name;
+        if (updates.dob || updates.apaarId) userPatch.onboardingRequired = false;
+        if (Object.keys(userPatch).length > 0) {
+          await User.updateOne({ studentId: student.id }, { $set: userPatch });
+        }
       }
 
       if (identityResetTriggered) {

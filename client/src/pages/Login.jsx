@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ShieldCheck,
   Lock,
@@ -10,9 +10,15 @@ import {
   AlertCircle,
   Building2,
   GraduationCap,
+  KeyRound,
+  ArrowLeft,
+  CheckCircle2,
+  RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import AmbientCanvas from "../components/auth/AmbientCanvas";
+import GoogleContinueButton from "../components/auth/GoogleContinueButton";
+import OtpCodeInput from "../components/auth/OtpCodeInput";
 import { demoCredentialsList } from "../utils/demoCredentials";
 import { apaarApi } from "../api/client";
 import { useAuth } from "../context/useAuth";
@@ -44,13 +50,29 @@ const ROLE_PILLS = [
 
 const BACKGROUND_MODES = ["education", "caustics", "nodes", "aurora"];
 
+function formatCountdown(seconds) {
+  const s = Math.max(0, Number(seconds || 0));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
 /**
  * Editorial Frosted Glass & Interactive Optical Canvas Login page for Eduraksh:
- * Double-click the page background/center to cycle 4 interactive Education optical animations,
- * 3D specular card tilt, sliding role selector, Sign In / Create Account flow, and 1-click demo login.
+ * Supports Password Sign-In, Passwordless Student Email OTP, Email-OTP Verified Account
+ * Creation, Forgot Password Reset, Official Google OAuth 2.0/OIDC & Secure Linking, and Demo Login.
  */
 export default function Login() {
-  const [authMode, setAuthMode] = useState("signin"); // "signin" | "signup"
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialGoogleStatus = searchParams.get("google") || "";
+  const initialGoogleError = searchParams.get("googleError") || "";
+  const initialLinkToken = searchParams.get("linkToken") || "";
+  const initialLinkEmail = searchParams.get("email") || "";
+
+  const [authMode, setAuthMode] = useState(
+    initialGoogleStatus === "link_required" ? "google_link" : "signin"
+  ); // "signin" | "signup" | "forgot" | "google_link"
+  const [signInMethod, setSignInMethod] = useState("password"); // "password" | "otp"
   const [bgMode, setBgMode] = useState("education");
   const [activeRoleIndex, setActiveRoleIndex] = useState(0);
 
@@ -62,19 +84,62 @@ export default function Login() {
   const [approvedInstitutions, setApprovedInstitutions] = useState([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+
+  // OTP Verification State
+  const [otpChallengeId, setOtpChallengeId] = useState("");
+  const [otpPurpose, setOtpPurpose] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpExpiresIn, setOtpExpiresIn] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [otpInfoMsg, setOtpInfoMsg] = useState("");
+
+  // Google Link Challenge State
+  const [googleLinkToken] = useState(initialLinkToken);
+  const [googleLinkEmail] = useState(initialLinkEmail);
+  const [googleLinkPassword, setGoogleLinkPassword] = useState("");
+  const [providers, setProviders] = useState({
+    googleEnabled: true,
+    emailOtpEnabled: true,
+    mobileOtpEnabled: false,
+  });
+
+  const [error, setError] = useState(initialGoogleError);
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0 });
-  const [heroParallax, setHeroParallax] = useState({ rx: 0, ry: 0, tx: 0, ty: 0 });
-  const [glintPos, setGlintPos] = useState({ x: "50%", y: "20%", visible: false });
+  const [heroParallax, setHeroParallax] = useState({
+    rx: 0,
+    ry: 0,
+    tx: 0,
+    ty: 0,
+  });
+  const [glintPos, setGlintPos] = useState({
+    x: "50%",
+    y: "20%",
+    visible: false,
+  });
   const [pulseTrigger, setPulseTrigger] = useState(null);
-  const [cardBanner, setCardBanner] = useState("");
+  const [cardBanner, setCardBanner] = useState(
+    initialGoogleStatus === "link_required"
+      ? "Verify existing password to link Google"
+      : ""
+  );
   const [studyGlow, setStudyGlow] = useState(false);
 
   const cardRef = useRef(null);
-  const { login, register, isAuthenticated, user } = useAuth();
+  const handledGoogleParamRef = useRef(false);
+  const {
+    login,
+    verifyOtpAuth,
+    linkGoogleAccount,
+    refreshUser,
+    isAuthenticated,
+    user,
+  } = useAuth();
   const navigate = useNavigate();
 
   const currentRole = ROLE_PILLS[activeRoleIndex] || ROLE_PILLS[0];
@@ -82,12 +147,76 @@ export default function Login() {
     demoCredentialsList.find((c) => c.role === currentRole.authRole) ||
     demoCredentialsList[0];
 
+  // Redirect once authenticated
   useEffect(() => {
     if (isAuthenticated && user) {
-      navigate(homeByRole[user.role] || "/institute/dashboard", { replace: true });
+      const target =
+        user.role === "student" && user.onboardingRequired
+          ? "/student/dashboard?onboarding=1"
+          : homeByRole[user.role] || "/institute/dashboard";
+      navigate(target, { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
 
+  // Fetch provider configuration capability flags
+  useEffect(() => {
+    if (import.meta.env.VITE_USE_API !== "true") return undefined;
+    let active = true;
+    apaarApi
+      .getAuthProviders()
+      .then((res) => {
+        if (active && res) setProviders(res);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Handle Google OAuth callback query parameters once
+  useEffect(() => {
+    if (handledGoogleParamRef.current) return;
+    const gStatus = searchParams.get("google");
+    const gErr = searchParams.get("googleError");
+
+    if (!gStatus && !gErr) return;
+    handledGoogleParamRef.current = true;
+
+    if (gErr) {
+      toast.error(gErr);
+      setSearchParams({}, { replace: true });
+      return;
+    }
+
+    if (gStatus === "link_required") {
+      setSearchParams({}, { replace: true });
+      return;
+    }
+
+    if (gStatus === "success") {
+      const onboarding = searchParams.get("onboarding") === "1";
+      setSearchParams({}, { replace: true });
+      refreshUser()
+        .then((loggedIn) => {
+          if (loggedIn) {
+            toast.success(
+              onboarding
+                ? `Welcome ${loggedIn.name}! Complete your Student Profile & APAAR onboarding.`
+                : `Welcome back, ${loggedIn.name}`
+            );
+            navigate(
+              onboarding || loggedIn.onboardingRequired
+                ? "/student/dashboard?onboarding=1"
+                : homeByRole[loggedIn.role] || "/student/dashboard",
+              { replace: true }
+            );
+          }
+        })
+        .catch(() => {});
+    }
+  }, [searchParams, setSearchParams, refreshUser, navigate]);
+
+  // Fetch approved colleges for student registration dropdown
   useEffect(() => {
     if (authMode !== "signup" || signupRole !== "student") return undefined;
     if (import.meta.env.VITE_USE_API !== "true") return undefined;
@@ -105,6 +234,18 @@ export default function Login() {
     };
   }, [authMode, signupRole]);
 
+  // Countdown timers for OTP expiry (5m) and resend cooldown (60s)
+  useEffect(() => {
+    if (!otpChallengeId || (otpExpiresIn <= 0 && resendCooldown <= 0)) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setOtpExpiresIn((prev) => (prev > 0 ? prev - 1 : 0));
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpChallengeId, otpExpiresIn, resendCooldown]);
+
   const firePulse = (x, y, strength = 1, burstNodes = false, comet = false) => {
     setPulseTrigger({
       x,
@@ -116,8 +257,19 @@ export default function Login() {
     });
   };
 
+  const resetOtpFlow = () => {
+    setOtpChallengeId("");
+    setOtpPurpose("");
+    setOtpCode("");
+    setOtpExpiresIn(0);
+    setResendCooldown(0);
+    setOtpInfoMsg("");
+  };
+
   const switchAuthMode = (nextMode) => {
     setAuthMode(nextMode);
+    setSignInMethod("password");
+    resetOtpFlow();
     setError("");
     setCardBanner("");
     if (nextMode === "signup") {
@@ -136,6 +288,11 @@ export default function Login() {
       setSignupRole(pill.authRole);
     } else if (authMode === "signup") {
       setAuthMode("signin");
+      resetOtpFlow();
+    }
+    if (pill.authRole !== "student" && signInMethod === "otp") {
+      setSignInMethod("password");
+      resetOtpFlow();
     }
     if (cardRef.current) {
       const rect = cardRef.current.getBoundingClientRect();
@@ -146,13 +303,14 @@ export default function Login() {
   const handlePageDoubleClick = (e) => {
     if (
       e.target.closest(
-        "form, button, a, input, label, [role='tablist'], .login-glass-card"
+        "form, button, a, input, label, select, [role='tablist'], .login-glass-card"
       )
     ) {
       return;
     }
     const currentIndex = BACKGROUND_MODES.indexOf(bgMode);
-    const nextMode = BACKGROUND_MODES[(currentIndex + 1) % BACKGROUND_MODES.length];
+    const nextMode =
+      BACKGROUND_MODES[(currentIndex + 1) % BACKGROUND_MODES.length];
     setBgMode(nextMode);
     firePulse(e.clientX, e.clientY, 1.35, true);
   };
@@ -185,7 +343,26 @@ export default function Login() {
     });
   };
 
-  const performSignIn = async (loginEmail, loginPassword, roleLabel = currentRole.label) => {
+  const handleGoogleContinue = () => {
+    setError("");
+    if (providers.googleEnabled === false) {
+      const msg =
+        "Google OAuth 2.0 is not configured on the server yet (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).";
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+    setGoogleLoading(true);
+    window.location.assign(
+      apaarApi.getGoogleStartUrl(authMode === "signup" ? "signup" : "signin")
+    );
+  };
+
+  const performSignIn = async (
+    loginEmail,
+    loginPassword,
+    roleLabel = currentRole.label
+  ) => {
     setError("");
     setSubmitting(true);
     if (cardRef.current) {
@@ -235,23 +412,86 @@ export default function Login() {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (authMode === "signin") {
-      await performSignIn(email, password, currentRole.label);
+  const handleRequestOtp = async (purposeToRequest) => {
+    setError("");
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      const msg = "Please enter a valid email address first.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
+    if (purposeToRequest === "register") {
+      if (!fullName.trim() || fullName.trim().length < 2 || password.length < 6) {
+        const msg =
+          "Enter full name (min 2 chars), valid email, and password (minimum 6 characters).";
+        setError(msg);
+        toast.error(msg);
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    try {
+      const payload =
+        purposeToRequest === "register"
+          ? {
+              purpose: "register",
+              name: fullName.trim(),
+              email: cleanEmail,
+              password,
+              role: signupRole,
+              ...(signupRole === "student"
+                ? {
+                    instituteId: signupInstituteId || undefined,
+                    enrollmentNo: signupEnrollmentNo.trim() || undefined,
+                  }
+                : {
+                    instituteName: signupInstitutionName.trim() || undefined,
+                  }),
+            }
+          : { purpose: purposeToRequest, email: cleanEmail };
+
+      const res = await apaarApi.requestEmailOtp(payload);
+      setOtpChallengeId(res.challengeId);
+      setOtpPurpose(purposeToRequest);
+      setOtpCode("");
+      setOtpExpiresIn(res.expiresInSeconds || 300);
+      setResendCooldown(res.cooldownSeconds || 60);
+      setOtpInfoMsg(res.message || "6-digit verification code sent.");
+      toast.success(res.message || "Verification code sent to your email");
+    } catch (err) {
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Could not send email verification code";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtpSubmit = async (e) => {
+    e.preventDefault();
     setError("");
-    const cleanName = fullName.trim();
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanName || !cleanEmail || password.length < 4) {
-      const validationMsg =
-        "Please enter full name, valid email, and password (minimum 4 characters).";
-      setError(validationMsg);
-      toast.error(validationMsg);
+
+    if (otpCode.length !== 6) {
+      const msg = "Enter the complete 6-digit verification code.";
+      setError(msg);
       return;
+    }
+
+    if (otpPurpose === "reset_password") {
+      if (newPassword.length < 6) {
+        setError("New password must be at least 6 characters.");
+        return;
+      }
+      if (newPassword !== confirmNewPassword) {
+        setError("New passwords do not match.");
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -260,36 +500,50 @@ export default function Login() {
       firePulse(rect.left + rect.width * 0.5, rect.bottom - 65, 1.35, true);
     }
     try {
-      const createdUser = await register({
-        name: cleanName,
-        email: cleanEmail,
-        password,
-        role: signupRole,
-        ...(signupRole === "student"
-          ? {
-              instituteId: signupInstituteId || undefined,
-              enrollmentNo: signupEnrollmentNo.trim() || undefined,
-            }
-          : {
-              instituteName: signupInstitutionName.trim() || undefined,
-            }),
+      const res = await verifyOtpAuth({
+        purpose: otpPurpose,
+        email: email.trim().toLowerCase(),
+        challengeId: otpChallengeId,
+        otp: otpCode,
+        ...(otpPurpose === "reset_password" ? { newPassword } : {}),
       });
-      if (
-        createdUser.role === "institute" &&
-        createdUser.institutionStatus === "pending"
-      ) {
+
+      if (otpPurpose === "reset_password") {
         toast.success(
-          "College account created! Your institution is pending Admin approval."
+          "Password reset! Active sessions were revoked — sign in with your new password."
         );
-      } else {
-        toast.success(`Account created! Welcome, ${createdUser.name}`);
+        setPassword("");
+        setNewPassword("");
+        setConfirmNewPassword("");
+        switchAuthMode("signin");
+        setCardBanner("Password reset verified");
+        return;
       }
-      navigate(homeByRole[createdUser.role] || "/student/dashboard", {
+
+      const authedUser = res;
+      if (otpPurpose === "register") {
+        if (
+          authedUser?.role === "institute" &&
+          authedUser?.institutionStatus === "pending"
+        ) {
+          toast.success(
+            "Email verified & college registered! Awaiting Platform Admin approval."
+          );
+        } else {
+          toast.success(`Email verified! Welcome, ${authedUser?.name}`);
+        }
+      } else {
+        toast.success(`Signed in with OTP as ${authedUser?.name}`);
+      }
+
+      navigate(homeByRole[authedUser?.role] || "/student/dashboard", {
         replace: true,
       });
     } catch (err) {
       const message =
-        err.response?.data?.message || err.message || "Could not create account";
+        err.response?.data?.message ||
+        err.message ||
+        "Verification failed. Check your 6-digit code.";
       setError(message);
       toast.error(message);
     } finally {
@@ -297,13 +551,105 @@ export default function Login() {
     }
   };
 
+  const handleGoogleLinkSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (!googleLinkPassword) {
+      setError("Enter your existing Eduraksh account password to continue.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const linkedUser = await linkGoogleAccount(
+        googleLinkToken,
+        googleLinkPassword
+      );
+      toast.success(
+        `Google Sign-In securely linked! Welcome back, ${linkedUser?.name}`
+      );
+      navigate(homeByRole[linkedUser?.role] || "/student/dashboard", {
+        replace: true,
+      });
+    } catch (err) {
+      const msg =
+        err.response?.data?.message ||
+        err.message ||
+        "Could not link Google account";
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleFormSubmit = async (e) => {
+    e.preventDefault();
+    if (authMode === "signin" && signInMethod === "password") {
+      await performSignIn(email, password, currentRole.label);
+      return;
+    }
+    if (authMode === "signin" && signInMethod === "otp") {
+      if (!otpChallengeId) {
+        await handleRequestOtp("login");
+      } else {
+        await handleVerifyOtpSubmit(e);
+      }
+      return;
+    }
+    if (authMode === "signup") {
+      if (!otpChallengeId) {
+        await handleRequestOtp("register");
+      } else {
+        await handleVerifyOtpSubmit(e);
+      }
+      return;
+    }
+    if (authMode === "forgot") {
+      if (!otpChallengeId) {
+        await handleRequestOtp("reset_password");
+      } else {
+        await handleVerifyOtpSubmit(e);
+      }
+    }
+  };
+
   const handleDemoQuickSignIn = () => {
     if (!activeDemoCred) return;
     setAuthMode("signin");
+    setSignInMethod("password");
+    resetOtpFlow();
     setEmail(activeDemoCred.email);
     setPassword(activeDemoCred.password);
-    performSignIn(activeDemoCred.email, activeDemoCred.password, currentRole.label);
+    performSignIn(
+      activeDemoCred.email,
+      activeDemoCred.password,
+      currentRole.label
+    );
   };
+
+  const cardHeading =
+    authMode === "signup"
+      ? otpChallengeId
+        ? "Verify your email."
+        : "Create an account."
+      : authMode === "forgot"
+        ? "Reset password."
+        : authMode === "google_link"
+          ? "Link Google Sign-In."
+          : "Welcome back.";
+
+  const cardSubheading =
+    authMode === "signup"
+      ? otpChallengeId
+        ? `Enter the 6-digit code sent to ${email.trim().toLowerCase()}`
+        : "Register a Student or College Admin account with Email OTP or Google."
+      : authMode === "forgot"
+        ? otpChallengeId
+          ? `Verify 6-digit code & set a new password for ${email.trim().toLowerCase()}`
+          : "Receive a 6-digit Email OTP to reset your password safely."
+        : authMode === "google_link"
+          ? `Confirm your password for ${googleLinkEmail} before linking Google.`
+          : "Sign in with Google, Password, or Student Email OTP.";
 
   return (
     <div
@@ -360,7 +706,9 @@ export default function Login() {
               studyGlow ? "bg-[#f4b975] shadow-[0_0_8px_#f4b975]" : "bg-[#1D4ED8]"
             }`}
           />
-          <span className="sm:hidden">{studyGlow ? "Study Dusk" : "APAAR · 2026"}</span>
+          <span className="sm:hidden">
+            {studyGlow ? "Study Dusk" : "APAAR · 2026"}
+          </span>
           <span className="hidden items-center gap-2.5 sm:inline-flex">
             <span>APAAR REGISTRY</span>
             <span className="text-[#6C82A3]">/</span>
@@ -424,14 +772,13 @@ export default function Login() {
                 transform: `rotateX(${cardTilt.rx.toFixed(2)}deg) rotateY(${cardTilt.ry.toFixed(2)}deg) translateZ(10px)`,
                 transformStyle: "preserve-3d",
               }}
-              className="login-glass-card animate-card-enter pointer-events-auto relative w-full max-w-[376px] rounded-[22px] p-4 sm:rounded-[24px] sm:p-7"
+              className="login-glass-card animate-card-enter pointer-events-auto relative w-full max-w-[392px] rounded-[22px] p-4 sm:rounded-[24px] sm:p-7"
             >
-              {/* Clipped Interior Effects Wrapper (keeps preserve-3d unflattened on card) */}
+              {/* Clipped Interior Effects Wrapper */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
               >
-                {/* Subtle Role-Aware Ambient Glow Inside Glass Card */}
                 <div
                   className="absolute -top-14 -right-14 h-44 w-44 rounded-full blur-2xl transition-colors duration-500"
                   style={{
@@ -443,8 +790,6 @@ export default function Login() {
                           : "rgba(29, 78, 216, 0.2)",
                   }}
                 />
-
-                {/* Dynamic Specular Glint Overlay */}
                 <div
                   className="login-card-glint absolute inset-0 transition-opacity duration-300"
                   style={{
@@ -467,325 +812,605 @@ export default function Login() {
 
               {/* Card Header */}
               <div
-                key={`heading-${authMode}`}
+                key={`heading-${authMode}-${Boolean(otpChallengeId)}`}
                 style={{ transform: "translateZ(18px)" }}
-                className="animate-fade-slide relative z-10 mb-4"
+                className="animate-fade-slide relative z-10 mb-3.5"
               >
                 <h2 className="font-display-jakarta text-xl leading-tight font-bold tracking-[-0.02em] text-[#0F254A] sm:text-[22px]">
-                  {authMode === "signin" ? "Welcome back." : "Create an account."}
+                  {cardHeading}
                 </h2>
                 <p className="mt-0.5 text-[12px] text-[#3D5278]">
-                  {authMode === "signin"
-                    ? "Enter your credentials to access your Eduraksh workspace."
-                    : "Register a Student or College Admin Eduraksh account."}
+                  {cardSubheading}
                 </p>
               </div>
 
-              {/* 3 Role Selector Pills with Smooth Sliding Indicator */}
-              <div
-                style={{ transform: "translateZ(20px)" }}
-                className="relative z-10 mb-2.5 grid grid-cols-3 rounded-full border border-white/75 bg-white/50 p-1 shadow-[inset_0_1px_2px_rgba(11,29,58,0.05)]"
-                role="tablist"
-                aria-label="Select Workspace Role"
-              >
-                <div
-                  style={{ transform: `translateX(${activeRoleIndex * 100}%)` }}
-                  className="ease-[cubic-bezier(0.22,1,0.36,1)] absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.6px)] rounded-full border border-white bg-white shadow-[0_3px_10px_rgba(11,29,58,0.1)] transition-transform duration-300"
-                />
-
-                {ROLE_PILLS.map((pill, idx) => {
-                  const Icon = pill.icon;
-                  const active = activeRoleIndex === idx;
-                  return (
-                    <button
-                      key={pill.id}
-                      type="button"
-                      onClick={() => handleSelectRole(idx, pill)}
-                      className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[11.5px] transition-colors duration-200 ${
-                        active
-                          ? "font-semibold text-[#0F254A]"
-                          : "font-medium text-[#3D5278] hover:text-[#0F254A]"
-                      }`}
-                    >
-                      <Icon
-                        className={`h-3 w-3 transition-colors ${
-                          active ? "text-[#1D4ED8]" : "text-[#556B8D]"
-                        }`}
-                      />
-                      <span>{pill.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* 1-Click Quick Demo Entry for Selected Role */}
-              <div className="relative z-10 mb-3 flex justify-center">
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={handleDemoQuickSignIn}
-                  title={`${activeDemoCred?.email} / ${activeDemoCred?.password}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/65 px-3 py-1 text-[10.5px] font-semibold text-[#0F254A] shadow-xs transition hover:border-[#1D4ED8]/45 hover:bg-white disabled:opacity-50"
+              {/* GOOGLE LINK CONFIRMATION VIEW (Prevents Account Takeover) */}
+              {authMode === "google_link" && (
+                <form
+                  onSubmit={handleGoogleLinkSubmit}
+                  className="animate-fade-slide relative z-10 space-y-3"
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
-                  <span>Quick demo sign in as {currentRole.label} →</span>
-                </button>
-              </div>
+                  <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/85 px-3.5 py-2.5 text-[11.5px] text-[#0F254A]">
+                    An account for <strong>{googleLinkEmail}</strong> already
+                    exists without Google linked. Authenticate with your existing
+                    password to prevent unauthorized linking.
+                  </div>
 
-              {/* Divider */}
-              <div className="relative z-10 my-3 flex items-center justify-center">
-                <div className="w-full border-t border-[#0F254A]/[0.08]" />
-                <span className="bg-transparent px-2.5 text-[9px] font-semibold tracking-[0.18em] whitespace-nowrap text-[#556B8D] uppercase">
-                  Or Continue With Email
-                </span>
-                <div className="w-full border-t border-[#0F254A]/[0.08]" />
-              </div>
+                  {error && (
+                    <div className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50/90 px-3 py-2 text-[11.5px] font-medium text-red-700">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
+                      <span>{error}</span>
+                    </div>
+                  )}
 
-              {error && (
-                <div className="animate-fade-slide relative z-10 mb-3 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50/90 px-3 py-2 text-[11.5px] font-medium text-red-700">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
-                  <span>{error}</span>
-                </div>
+                  <div>
+                    <label
+                      htmlFor="googleLinkPasswordInput"
+                      className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
+                    >
+                      Existing Account Password
+                    </label>
+                    <div className="relative flex items-center">
+                      <span className="pointer-events-none absolute left-3 text-[#556B8D]">
+                        <Lock className="h-3.5 w-3.5" />
+                      </span>
+                      <input
+                        id="googleLinkPasswordInput"
+                        type={showPassword ? "text" : "password"}
+                        required
+                        value={googleLinkPassword}
+                        onChange={(e) => setGoogleLinkPassword(e.target.value)}
+                        placeholder="Enter existing Eduraksh password"
+                        className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-9 pl-9 text-sm text-[#0F254A] placeholder-[#6C82A3] focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none sm:py-2 sm:text-[12.5px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute right-3 text-[#556B8D] hover:text-[#0F254A]"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="login-coral-cta flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[12.5px] font-semibold text-white disabled:opacity-60"
+                  >
+                    <span>
+                      {submitting
+                        ? "Verifying & Linking..."
+                        : "Confirm & Link Google Account →"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => switchAuthMode("signin")}
+                    className="flex w-full items-center justify-center gap-1.5 pt-1 text-[11.5px] font-medium text-[#3D5278] hover:text-[#0F254A]"
+                  >
+                    <ArrowLeft className="h-3 w-3" /> Back to Sign In
+                  </button>
+                </form>
               )}
 
-              {/* Auth Form */}
-              <form
-                key={`form-${authMode}`}
-                onSubmit={handleSubmit}
-                className="animate-fade-slide relative z-10 space-y-3"
-              >
-                {authMode === "signup" && (
-                  <>
-                    <div>
-                      <label
-                        htmlFor="fullNameInput"
-                        className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
+              {/* NORMAL SIGN IN / CREATE ACCOUNT / FORGOT PASSWORD */}
+              {authMode !== "google_link" && (
+                <>
+                  {/* Role Selector & Quick Demo only during active signin/signup initial step */}
+                  {(authMode === "signin" ||
+                    (authMode === "signup" && !otpChallengeId)) && (
+                    <>
+                      <div
+                        style={{ transform: "translateZ(20px)" }}
+                        className="relative z-10 mb-2.5 grid grid-cols-3 rounded-full border border-white/75 bg-white/50 p-1 shadow-[inset_0_1px_2px_rgba(11,29,58,0.05)]"
+                        role="tablist"
+                        aria-label="Select Workspace Role"
                       >
-                        Full Name
-                      </label>
-                      <div className="relative flex items-center">
-                        <span className="pointer-events-none absolute left-3 text-[#556B8D]">
-                          <User className="h-3.5 w-3.5" />
-                        </span>
-                        <input
-                          id="fullNameInput"
-                          name="fullName"
-                          autoComplete="name"
-                          type="text"
-                          required
-                          value={fullName}
-                          onChange={(e) => setFullName(e.target.value)}
-                          placeholder="Aarav Sharma"
-                          className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-3.5 pl-9 text-sm text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none sm:py-2 sm:text-[12.5px]"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      {[
-                        { id: "student", label: "Student Account" },
-                        { id: "institute", label: "College Admin" },
-                      ].map((r) => (
-                        <button
-                          key={r.id}
-                          type="button"
-                          onClick={() => {
-                            setSignupRole(r.id);
-                            setActiveRoleIndex(r.id === "institute" ? 0 : 1);
+                        <div
+                          style={{
+                            transform: `translateX(${activeRoleIndex * 100}%)`,
                           }}
-                          className={`rounded-xl border px-2.5 py-1.5 text-[10.5px] font-semibold transition-all ${
-                            signupRole === r.id
-                              ? "border-[#1D4ED8]/50 bg-[#E4EEFC] text-[#0F254A]"
-                              : "border-white bg-white/75 text-[#3D5278] hover:bg-white hover:text-[#0F254A]"
-                          }`}
-                        >
-                          {r.label}
-                        </button>
-                      ))}
-                    </div>
+                          className="ease-[cubic-bezier(0.22,1,0.36,1)] absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.6px)] rounded-full border border-white bg-white shadow-[0_3px_10px_rgba(11,29,58,0.1)] transition-transform duration-300"
+                        />
 
-                    {signupRole === "student" ? (
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {ROLE_PILLS.map((pill, idx) => {
+                          const Icon = pill.icon;
+                          const active = activeRoleIndex === idx;
+                          return (
+                            <button
+                              key={pill.id}
+                              type="button"
+                              onClick={() => handleSelectRole(idx, pill)}
+                              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[11.5px] transition-colors duration-200 ${
+                                active
+                                  ? "font-semibold text-[#0F254A]"
+                                  : "font-medium text-[#3D5278] hover:text-[#0F254A]"
+                              }`}
+                            >
+                              <Icon
+                                className={`h-3 w-3 transition-colors ${
+                                  active ? "text-[#1D4ED8]" : "text-[#556B8D]"
+                                }`}
+                              />
+                              <span>{pill.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Official Continue with Google + Quick Demo */}
+                      <div className="relative z-10 space-y-2">
+                        <GoogleContinueButton
+                          loading={googleLoading}
+                          disabled={submitting}
+                          label={
+                            authMode === "signup"
+                              ? "Continue with Google (Student)"
+                              : "Continue with Google"
+                          }
+                          onClick={handleGoogleContinue}
+                        />
+
+                        {authMode === "signin" && (
+                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={submitting}
+                              onClick={handleDemoQuickSignIn}
+                              title={`${activeDemoCred?.email} / ${activeDemoCred?.password}`}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/65 px-2.5 py-1 text-[10px] font-semibold text-[#0F254A] shadow-xs transition hover:border-[#1D4ED8]/45 hover:bg-white disabled:opacity-50"
+                            >
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                              <span>Quick Demo ({currentRole.label}) →</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={submitting}
+                              onClick={() => {
+                                setError("");
+                                resetOtpFlow();
+                                setSignInMethod((prev) =>
+                                  prev === "otp" ? "password" : "otp"
+                                );
+                              }}
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${
+                                signInMethod === "otp"
+                                  ? "border-[#1D4ED8] bg-[#0F254A] text-white"
+                                  : "border-white/80 bg-white/65 text-[#1D4ED8] hover:bg-white"
+                              }`}
+                            >
+                              <KeyRound className="h-2.5 w-2.5" />
+                              <span>
+                                {signInMethod === "otp"
+                                  ? "Use Password"
+                                  : "Login with OTP"}
+                              </span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="relative z-10 my-2.5 flex items-center justify-center">
+                        <div className="w-full border-t border-[#0F254A]/[0.08]" />
+                        <span className="bg-transparent px-2.5 text-[9px] font-semibold tracking-[0.16em] whitespace-nowrap text-[#556B8D] uppercase">
+                          {authMode === "signin" && signInMethod === "otp"
+                            ? "Student Email OTP"
+                            : "Or With Email"}
+                        </span>
+                        <div className="w-full border-t border-[#0F254A]/[0.08]" />
+                      </div>
+                    </>
+                  )}
+
+                  {error && (
+                    <div className="animate-fade-slide relative z-10 mb-3 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50/90 px-3 py-2 text-[11.5px] font-medium text-red-700">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+
+                  <form
+                    key={`form-${authMode}-${signInMethod}-${Boolean(otpChallengeId)}`}
+                    onSubmit={handleFormSubmit}
+                    className="animate-fade-slide relative z-10 space-y-2.5"
+                  >
+                    {/* CREATE ACCOUNT INPUTS (Before OTP Step) */}
+                    {authMode === "signup" && !otpChallengeId && (
+                      <>
                         <div>
                           <label
-                            htmlFor="signupInstitutionSelect"
+                            htmlFor="fullNameInput"
                             className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
                           >
-                            Institution
+                            Full Name
                           </label>
-                          <select
-                            id="signupInstitutionSelect"
-                            value={signupInstituteId}
-                            onChange={(e) => setSignupInstituteId(e.target.value)}
-                            className="w-full rounded-xl border border-white bg-white/90 px-2.5 py-2 text-xs text-[#0F254A] shadow-[0_2px_8px_rgba(11,29,58,0.03)] focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
-                          >
-                            <option value="">Link later (self-registered)</option>
-                            {approvedInstitutions.map((inst) => (
-                              <option key={inst.id} value={inst.id}>
-                                {inst.name} ({inst.code}){inst.isDemo ? " · Demo" : ""}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="relative flex items-center">
+                            <span className="pointer-events-none absolute left-3 text-[#556B8D]">
+                              <User className="h-3.5 w-3.5" />
+                            </span>
+                            <input
+                              id="fullNameInput"
+                              name="fullName"
+                              autoComplete="name"
+                              type="text"
+                              required
+                              value={fullName}
+                              onChange={(e) => setFullName(e.target.value)}
+                              placeholder="Aarav Sharma"
+                              className="w-full rounded-xl border border-white bg-white/90 py-2 pr-3.5 pl-9 text-sm text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none sm:text-[12.5px]"
+                            />
+                          </div>
                         </div>
-                        <div>
-                          <label
-                            htmlFor="signupEnrollmentInput"
-                            className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
-                          >
-                            Enrollment No.
-                          </label>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          {[
+                            { id: "student", label: "Student Account" },
+                            { id: "institute", label: "College Admin" },
+                          ].map((r) => (
+                            <button
+                              key={r.id}
+                              type="button"
+                              onClick={() => {
+                                setSignupRole(r.id);
+                                setActiveRoleIndex(r.id === "institute" ? 0 : 1);
+                              }}
+                              className={`rounded-xl border px-2.5 py-1.5 text-[10.5px] font-semibold transition-all ${
+                                signupRole === r.id
+                                  ? "border-[#1D4ED8]/50 bg-[#E4EEFC] text-[#0F254A]"
+                                  : "border-white bg-white/75 text-[#3D5278] hover:bg-white hover:text-[#0F254A]"
+                              }`}
+                            >
+                              {r.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        {signupRole === "student" ? (
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div>
+                              <label
+                                htmlFor="signupInstitutionSelect"
+                                className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
+                              >
+                                Institution
+                              </label>
+                              <select
+                                id="signupInstitutionSelect"
+                                value={signupInstituteId}
+                                onChange={(e) =>
+                                  setSignupInstituteId(e.target.value)
+                                }
+                                className="w-full rounded-xl border border-white bg-white/90 px-2.5 py-2 text-xs text-[#0F254A] shadow-[0_2px_8px_rgba(11,29,58,0.03)] focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                              >
+                                <option value="">Link later (self-registered)</option>
+                                {approvedInstitutions.map((inst) => (
+                                  <option key={inst.id} value={inst.id}>
+                                    {inst.name} ({inst.code})
+                                    {inst.isDemo ? " · Demo" : ""}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label
+                                htmlFor="signupEnrollmentInput"
+                                className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
+                              >
+                                Enrollment No.
+                              </label>
+                              <input
+                                id="signupEnrollmentInput"
+                                type="text"
+                                value={signupEnrollmentNo}
+                                onChange={(e) =>
+                                  setSignupEnrollmentNo(e.target.value)
+                                }
+                                placeholder="Optional roll no."
+                                className="w-full rounded-xl border border-white bg-white/90 px-3 py-2 text-xs text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+                        ) : (
+                          <div>
+                            <label
+                              htmlFor="signupInstitutionNameInput"
+                              className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
+                            >
+                              College / Institution Name
+                            </label>
+                            <input
+                              id="signupInstitutionNameInput"
+                              type="text"
+                              value={signupInstitutionName}
+                              onChange={(e) =>
+                                setSignupInstitutionName(e.target.value)
+                              }
+                              placeholder="e.g. National Engineering College"
+                              className="w-full rounded-xl border border-white bg-white/90 px-3 py-2 text-xs text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {/* EMAIL FIELD (shown unless inside OTP verification step) */}
+                    {!otpChallengeId && (
+                      <div>
+                        <label
+                          htmlFor="emailInput"
+                          className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
+                        >
+                          Email Address
+                        </label>
+                        <div className="relative flex items-center">
+                          <span className="pointer-events-none absolute left-3 text-[#556B8D]">
+                            <Mail className="h-3.5 w-3.5" />
+                          </span>
                           <input
-                            id="signupEnrollmentInput"
-                            type="text"
-                            value={signupEnrollmentNo}
-                            onChange={(e) => setSignupEnrollmentNo(e.target.value)}
-                            placeholder="Optional roll no."
-                            className="w-full rounded-xl border border-white bg-white/90 px-3 py-2 text-xs text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                            id="emailInput"
+                            name="email"
+                            autoComplete="email"
+                            type="email"
+                            required
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            placeholder={currentRole.placeholder}
+                            className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-3.5 pl-9 text-sm text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none sm:py-2 sm:text-[12.5px]"
                           />
                         </div>
                       </div>
-                    ) : (
-                      <div>
-                        <label
-                          htmlFor="signupInstitutionNameInput"
-                          className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
-                        >
-                          College / Institution Name
-                        </label>
-                        <input
-                          id="signupInstitutionNameInput"
-                          type="text"
-                          value={signupInstitutionName}
-                          onChange={(e) => setSignupInstitutionName(e.target.value)}
-                          placeholder="e.g. National Engineering College"
-                          className="w-full rounded-xl border border-white bg-white/90 px-3 py-2 text-xs text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
-                        />
+                    )}
+
+                    {/* PASSWORD FIELD (Password Sign-In or Create Account step 1) */}
+                    {!otpChallengeId &&
+                      ((authMode === "signin" && signInMethod === "password") ||
+                        authMode === "signup") && (
+                        <div>
+                          <label
+                            htmlFor="passwordInput"
+                            className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
+                          >
+                            Password
+                          </label>
+                          <div className="relative flex items-center">
+                            <span className="pointer-events-none absolute left-3 text-[#556B8D]">
+                              <Lock className="h-3.5 w-3.5" />
+                            </span>
+                            <input
+                              id="passwordInput"
+                              name="password"
+                              autoComplete={
+                                authMode === "signin"
+                                  ? "current-password"
+                                  : "new-password"
+                              }
+                              type={showPassword ? "text" : "password"}
+                              required
+                              minLength={authMode === "signup" ? 6 : undefined}
+                              value={password}
+                              onChange={(e) => setPassword(e.target.value)}
+                              placeholder={
+                                authMode === "signup"
+                                  ? "Minimum 6 characters"
+                                  : "Enter your password"
+                              }
+                              className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-9 pl-9 text-sm text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none sm:py-2 sm:text-[12.5px]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword((prev) => !prev)}
+                              aria-label={
+                                showPassword ? "Hide password" : "Show password"
+                              }
+                              className="absolute right-3 text-[#556B8D] transition-colors hover:text-[#0F254A]"
+                            >
+                              {showPassword ? (
+                                <EyeOff className="h-3.5 w-3.5" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                    {/* 6-DIGIT OTP VERIFICATION PANEL */}
+                    {otpChallengeId && (
+                      <div className="space-y-3 rounded-2xl border border-white/80 bg-white/60 p-3.5 backdrop-blur-xs">
+                        <div className="flex items-start gap-2 text-[11.5px] font-medium text-[#0F254A]">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]" />
+                          <span>{otpInfoMsg}</span>
+                        </div>
+
+                        <div>
+                          <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase">
+                            <span className="text-[#273C63]">6-Digit Email Code</span>
+                            <span
+                              className={`font-mono ${
+                                otpExpiresIn === 0
+                                  ? "text-red-600"
+                                  : "text-[#1D4ED8]"
+                              }`}
+                            >
+                              {otpExpiresIn > 0
+                                ? `Expires ${formatCountdown(otpExpiresIn)}`
+                                : "Code expired"}
+                            </span>
+                          </div>
+                          <OtpCodeInput
+                            value={otpCode}
+                            onChange={setOtpCode}
+                            disabled={submitting}
+                          />
+                        </div>
+
+                        {otpPurpose === "reset_password" && (
+                          <div className="space-y-2 border-t border-[#0F254A]/10 pt-2">
+                            <div>
+                              <label
+                                htmlFor="resetNewPassword"
+                                className="mb-1 block text-[9.5px] font-bold tracking-[0.12em] text-[#273C63] uppercase"
+                              >
+                                New Password
+                              </label>
+                              <input
+                                id="resetNewPassword"
+                                type="password"
+                                required
+                                minLength={6}
+                                value={newPassword}
+                                onChange={(e) => setNewPassword(e.target.value)}
+                                placeholder="Minimum 6 characters"
+                                className="w-full rounded-xl border border-white bg-white px-3 py-2 text-xs text-[#0F254A] focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label
+                                htmlFor="resetConfirmPassword"
+                                className="mb-1 block text-[9.5px] font-bold tracking-[0.12em] text-[#273C63] uppercase"
+                              >
+                                Confirm New Password
+                              </label>
+                              <input
+                                id="resetConfirmPassword"
+                                type="password"
+                                required
+                                minLength={6}
+                                value={confirmNewPassword}
+                                onChange={(e) =>
+                                  setConfirmNewPassword(e.target.value)
+                                }
+                                placeholder="Repeat new password"
+                                className="w-full rounded-xl border border-white bg-white px-3 py-2 text-xs text-[#0F254A] focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between pt-0.5 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={resetOtpFlow}
+                            className="font-medium text-[#3D5278] hover:text-[#0F254A]"
+                          >
+                            ← Change email
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={submitting || resendCooldown > 0}
+                            onClick={() => handleRequestOtp(otpPurpose)}
+                            className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] hover:text-[#0F254A] disabled:cursor-not-allowed disabled:text-[#6C82A3]"
+                          >
+                            <RefreshCw className="h-3 w-3" />
+                            <span>
+                              {resendCooldown > 0
+                                ? `Resend in ${resendCooldown}s`
+                                : "Resend OTP"}
+                            </span>
+                          </button>
+                        </div>
                       </div>
                     )}
-                  </>
-                )}
 
-                <div>
-                  <label
-                    htmlFor="emailInput"
-                    className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
-                  >
-                    Email Address
-                  </label>
-                  <div className="relative flex items-center">
-                    <span className="pointer-events-none absolute left-3 text-[#556B8D]">
-                      <Mail className="h-3.5 w-3.5" />
-                    </span>
-                    <input
-                      id="emailInput"
-                      name="email"
-                      autoComplete="email"
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder={currentRole.placeholder}
-                      className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-3.5 pl-9 text-sm text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none sm:py-2 sm:text-[12.5px]"
-                    />
-                  </div>
-                </div>
+                    {/* Helper Row for Sign-In Mode */}
+                    {authMode === "signin" && !otpChallengeId && (
+                      <div className="flex items-center justify-between pt-0.5 text-[11px]">
+                        <div className="inline-flex items-center gap-1.5 text-[#3D5278]">
+                          <span className="login-pulse-dot h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                          <span>HTTP-only secure cookie</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => switchAuthMode("forgot")}
+                          className="font-medium text-[#3D5278] transition-colors hover:text-[#1D4ED8]"
+                        >
+                          Forgot password?
+                        </button>
+                      </div>
+                    )}
 
-                <div>
-                  <label
-                    htmlFor="passwordInput"
-                    className="mb-1 block text-[9.5px] font-bold tracking-[0.14em] text-[#273C63] uppercase"
-                  >
-                    Password
-                  </label>
-                  <div className="relative flex items-center">
-                    <span className="pointer-events-none absolute left-3 text-[#556B8D]">
-                      <Lock className="h-3.5 w-3.5" />
-                    </span>
-                    <input
-                      id="passwordInput"
-                      name="password"
-                      autoComplete={
-                        authMode === "signin" ? "current-password" : "new-password"
-                      }
-                      type={showPassword ? "text" : "password"}
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      className="w-full rounded-xl border border-white bg-white/90 py-2.5 pr-9 pl-9 text-sm text-[#0F254A] placeholder-[#6C82A3] shadow-[0_2px_8px_rgba(11,29,58,0.03)] transition-all focus:bg-white focus:ring-2 focus:ring-[#1D4ED8]/30 focus:outline-none sm:py-2 sm:text-[12.5px]"
-                    />
+                    {/* Primary Submit Button */}
                     <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-3 text-[#556B8D] transition-colors hover:text-[#0F254A]"
+                      type="submit"
+                      disabled={
+                        submitting ||
+                        (Boolean(otpChallengeId) && otpExpiresIn === 0)
+                      }
+                      style={{ transform: "translateZ(22px)" }}
+                      className="login-coral-cta mt-1.5 flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[12.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {showPassword ? (
-                        <EyeOff className="h-3.5 w-3.5" />
-                      ) : (
-                        <Eye className="h-3.5 w-3.5" />
-                      )}
+                      <span>
+                        {submitting
+                          ? "Verifying..."
+                          : otpChallengeId
+                            ? otpPurpose === "register"
+                              ? "Verify & Create Account"
+                              : otpPurpose === "reset_password"
+                                ? "Verify & Reset Password"
+                                : "Verify & Sign In"
+                            : authMode === "signup"
+                              ? "Continue & Send Email OTP"
+                              : authMode === "forgot"
+                                ? "Send Password Reset Code"
+                                : signInMethod === "otp"
+                                  ? "Send 6-Digit Login Code"
+                                  : "Enter your space"}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="text-[14px] leading-none text-[#93C5FD]"
+                      >
+                        {submitting ? "✦" : "→"}
+                      </span>
                     </button>
+                  </form>
+
+                  {/* Card Footer Links */}
+                  <div className="relative z-10 mt-4 text-center text-[11.5px] text-[#3D5278]">
+                    {authMode === "forgot" ? (
+                      <button
+                        type="button"
+                        onClick={() => switchAuthMode("signin")}
+                        className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] hover:text-[#0F254A] hover:underline"
+                      >
+                        <ArrowLeft className="h-3 w-3" /> Back to Sign In
+                      </button>
+                    ) : (
+                      <p>
+                        {authMode === "signin"
+                          ? "New here? "
+                          : "Already a member? "}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            switchAuthMode(
+                              authMode === "signin" ? "signup" : "signin"
+                            )
+                          }
+                          className="ml-0.5 font-semibold text-[#1D4ED8] hover:text-[#0F254A] hover:underline"
+                        >
+                          {authMode === "signin"
+                            ? "Create an account →"
+                            : "Sign in →"}
+                        </button>
+                      </p>
+                    )}
                   </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-0.5 text-[11px]">
-                  <div className="inline-flex items-center gap-1.5 text-[#3D5278]">
-                    <span className="login-pulse-dot h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
-                    <span>Auto-logout when site closes</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      toast(
-                        "Use the password you registered with, or click Quick Demo above for seeded accounts.",
-                        { icon: "🔑" }
-                      )
-                    }
-                    className="font-medium text-[#3D5278] transition-colors hover:text-[#1D4ED8]"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  style={{ transform: "translateZ(22px)" }}
-                  className="login-coral-cta mt-1.5 flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[12.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <span>
-                    {submitting
-                      ? "Verifying APAAR consent..."
-                      : authMode === "signin"
-                        ? "Enter your space"
-                        : "Create new account"}
-                  </span>
-                  <span aria-hidden="true" className="text-[14px] leading-none text-[#93C5FD]">
-                    {submitting ? "✦" : "→"}
-                  </span>
-                </button>
-              </form>
-
-              {/* Card Footer */}
-              <p className="relative z-10 mt-4 text-center text-[11.5px] text-[#3D5278]">
-                {authMode === "signin" ? "New here? " : "Already a member? "}
-                <button
-                  type="button"
-                  onClick={() =>
-                    switchAuthMode(authMode === "signin" ? "signup" : "signin")
-                  }
-                  className="ml-0.5 font-semibold text-[#1D4ED8] hover:text-[#0F254A] hover:underline"
-                >
-                  {authMode === "signin" ? "Create an account →" : "Sign in →"}
-                </button>
-              </p>
+                </>
+              )}
             </div>
           </section>
         </div>
       </main>
 
-      {/* Minimal Bottom Spacer */}
       <div className="h-4 sm:h-6" aria-hidden="true" />
     </div>
   );

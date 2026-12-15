@@ -13,7 +13,15 @@ const userSchema = new mongoose.Schema(
       trim: true,
       index: true,
     },
-    passwordHash: { type: String, required: true },
+    passwordHash: { type: String, default: "" },
+    googleSub: { type: String, default: undefined },
+    authProviders: { type: [String], default: ["password"] },
+    emailVerified: { type: Boolean, default: false },
+    emailVerifiedAt: { type: String, default: null },
+    mobile: { type: String, default: "" },
+    mobileVerified: { type: Boolean, default: false },
+    mobileVerifiedAt: { type: String, default: null },
+    onboardingRequired: { type: Boolean, default: false },
     role: {
       type: String,
       enum: ["student", "institute", "admin", "aicte"],
@@ -32,6 +40,19 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-applyCleanJson(userSchema, ["passwordHash", "createdAt", "updatedAt"]);
+userSchema.index(
+  { googleSub: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { googleSub: { $type: "string", $gt: "" } },
+  }
+);
+
+applyCleanJson(userSchema, [
+  "passwordHash",
+  "googleSub",
+  "createdAt",
+  "updatedAt",
+]);
 
 export const User = mongoose.models.User || mongoose.model("User", userSchema);

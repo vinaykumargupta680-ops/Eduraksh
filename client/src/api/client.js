@@ -1,4 +1,4 @@
-import api from "./axios";
+import api, { BASE_API_URL, setCsrfToken } from "./axios";
 
 const USE_REAL_API = import.meta.env.VITE_USE_API === "true";
 
@@ -11,17 +11,109 @@ async function getMockService() {
 }
 
 export const apaarApi = {
+  async getAuthProviders() {
+    if (USE_REAL_API) {
+      const res = await api.get("/auth/providers");
+      return res.data;
+    }
+    return {
+      googleEnabled: false,
+      googleIdTokenEnabled: false,
+      emailOtpEnabled: false,
+      mobileOtpEnabled: false,
+    };
+  },
+
   async login(email, password) {
     if (USE_REAL_API) {
       const res = await api.post("/auth/login", { email, password });
+      if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
       return res.data;
     }
     return (await getMockService()).login(email, password);
   },
 
+  async requestEmailOtp(payload) {
+    const res = await api.post("/auth/otp/request", payload);
+    return res.data;
+  },
+
+  async verifyEmailOtp(payload) {
+    const res = await api.post("/auth/otp/verify", payload);
+    if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
+    return res.data;
+  },
+
+  async requestEmailChangeOtp(payload) {
+    const res = await api.post("/auth/email-change/request-otp", payload);
+    return res.data;
+  },
+
+  async verifyEmailChangeOtp(payload) {
+    const res = await api.post("/auth/email-change/verify-otp", payload);
+    if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
+    return res.data;
+  },
+
+  getGoogleStartUrl(mode = "signin") {
+    return `${BASE_API_URL}/auth/google/start?mode=${encodeURIComponent(mode)}`;
+  },
+
+  async verifyGoogleIdToken(idToken, nonce) {
+    const res = await api.post("/auth/google/verify-token", { idToken, nonce });
+    if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
+    return res.data;
+  },
+
+  async linkGoogleAccount(linkToken, password) {
+    const res = await api.post("/auth/google/link", { linkToken, password });
+    if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
+    return res.data;
+  },
+
+  async requestMobileOtp(mobile) {
+    const res = await api.post("/auth/mobile-otp/request", { mobile });
+    return res.data;
+  },
+
+  async logout() {
+    if (USE_REAL_API) {
+      await api.post("/auth/logout").catch(() => {});
+      setCsrfToken("");
+      return { ok: true };
+    }
+    return { ok: true };
+  },
+
+  async logoutAll() {
+    if (USE_REAL_API) {
+      const res = await api.post("/auth/logout-all");
+      setCsrfToken("");
+      return res.data;
+    }
+    return { ok: true, revokedCount: 0 };
+  },
+
+  async getActiveSessions() {
+    if (USE_REAL_API) {
+      const res = await api.get("/auth/sessions");
+      return res.data?.sessions || [];
+    }
+    return [];
+  },
+
+  async revokeSession(sessionId) {
+    if (USE_REAL_API) {
+      const res = await api.delete(`/auth/sessions/${sessionId}`);
+      return res.data;
+    }
+    return { ok: true };
+  },
+
   async register(payload) {
     if (USE_REAL_API) {
       const res = await api.post("/auth/register", payload);
+      if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
       return res.data;
     }
     return (await getMockService()).register(payload);
@@ -42,10 +134,10 @@ export const apaarApi = {
   async getMe() {
     if (USE_REAL_API) {
       const res = await api.get("/auth/me");
+      if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
       return res.data;
     }
-    const stored = sessionStorage.getItem("user");
-    return { user: stored ? JSON.parse(stored) : null };
+    return { user: null };
   },
 
   async getInstituteDashboard(instituteId) {

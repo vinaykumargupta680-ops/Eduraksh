@@ -1,109 +1,149 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { setCsrfToken } from "../api/axios";
 import { apaarApi } from "../api/client";
 import { AuthContext } from "./useAuth";
 
-const readSessionUser = () => {
-  try {
-    const token = sessionStorage.getItem("token");
-    const rawUser = sessionStorage.getItem("user");
-    if (!token || !rawUser) return null;
-    return JSON.parse(rawUser);
-  } catch {
-    return null;
-  }
-};
-
-const clearLegacyPersistentAuth = () => {
+function clearLegacyWebStorage() {
   try {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("user");
   } catch {
     // Ignore storage access errors
   }
-};
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(readSessionUser);
+  const [user, setUser] = useState(null);
+  const [initializing, setInitializing] = useState(
+    import.meta.env.VITE_USE_API === "true"
+  );
+
+  const refreshUser = useCallback(async () => {
+    if (import.meta.env.VITE_USE_API !== "true") {
+      setInitializing(false);
+      return null;
+    }
+    try {
+      const res = await apaarApi.getMe();
+      if (res?.csrfToken) {
+        setCsrfToken(res.csrfToken);
+      }
+      if (res?.user) {
+        setUser(res.user);
+        return res.user;
+      }
+      setUser(null);
+      return null;
+    } catch (err) {
+      const status = err?.response?.status;
+      if (status === 401 || status === 403) {
+        setCsrfToken("");
+        setUser(null);
+      }
+      return null;
+    } finally {
+      setInitializing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    clearLegacyPersistentAuth();
-
-    const syncSession = () => {
-      setUser(readSessionUser());
-    };
-    window.addEventListener("pageshow", syncSession);
+    clearLegacyWebStorage();
+    if (import.meta.env.VITE_USE_API !== "true") return undefined;
 
     let active = true;
-    const token = sessionStorage.getItem("token");
-    if (token && import.meta.env.VITE_USE_API === "true") {
+    const loadSession = () => {
       apaarApi
         .getMe()
         .then((res) => {
-          if (!active || !res?.user) return;
-          sessionStorage.setItem("user", JSON.stringify(res.user));
-          setUser(res.user);
+          if (!active) return;
+          if (res?.csrfToken) setCsrfToken(res.csrfToken);
+          setUser(res?.user || null);
+          setInitializing(false);
         })
         .catch((err) => {
+          if (!active) return;
           const status = err?.response?.status;
-          if (!active || (status !== 401 && status !== 403)) return;
-          sessionStorage.removeItem("token");
-          sessionStorage.removeItem("user");
-          setUser(null);
+          if (status === 401 || status === 403) {
+            setCsrfToken("");
+            setUser(null);
+          }
+          setInitializing(false);
         });
-    }
+    };
 
+    loadSession();
+    window.addEventListener("pageshow", loadSession);
     return () => {
       active = false;
-      window.removeEventListener("pageshow", syncSession);
+      window.removeEventListener("pageshow", loadSession);
     };
   }, []);
 
-  const persistSession = (data) => {
-    clearLegacyPersistentAuth();
-    sessionStorage.setItem("token", data.token);
-    sessionStorage.setItem("user", JSON.stringify(data.user));
-    setUser(data.user);
-    return data.user;
+  const applyAuthenticatedData = (data) => {
+    clearLegacyWebStorage();
+    if (data?.csrfToken) {
+      setCsrfToken(data.csrfToken);
+    }
+    if (data?.user) {
+      setUser(data.user);
+    }
+    return data?.user || null;
   };
 
   const login = async (email, password) => {
     const data = await apaarApi.login(email, password);
-    return persistSession(data);
+    return applyAuthenticatedData(data);
+  };
+
+  const verifyOtpAuth = async (payload) => {
+    const data = await apaarApi.verifyEmailOtp(payload);
+    return applyAuthenticatedData(data);
   };
 
   const register = async (payload) => {
     const data = await apaarApi.register(payload);
-    return persistSession(data);
+    return applyAuthenticatedData(data);
   };
 
-  const logout = () => {
-    clearLegacyPersistentAuth();
-    sessionStorage.removeItem("token");
-    sessionStorage.removeItem("user");
+  const linkGoogleAccount = async (linkToken, password) => {
+    const data = await apaarApi.linkGoogleAccount(linkToken, password);
+    return applyAuthenticatedData(data);
+  };
+
+  const logout = async () => {
+    clearLegacyWebStorage();
+    await apaarApi.logout();
+    setCsrfToken("");
     setUser(null);
   };
 
-  const refreshUser = async () => {
-    if (import.meta.env.VITE_USE_API !== "true") return null;
-    if (!sessionStorage.getItem("token")) return null;
-    try {
-      const res = await apaarApi.getMe();
-      if (res?.user) {
-        sessionStorage.setItem("user", JSON.stringify(res.user));
-        setUser(res.user);
-        return res.user;
-      }
-    } catch {
-      // Preserve current session on transient network errors
-    }
-    return null;
+  const logoutAll = async () => {
+    clearLegacyWebStorage();
+    const res = await apaarApi.logoutAll();
+    setCsrfToken("");
+    setUser(null);
+    return res;
   };
 
-  const isAuthenticated = Boolean(user && sessionStorage.getItem("token"));
+  const isAuthenticated = Boolean(user);
 
   return (
     <AuthContext.Provider
-      value={{ user, isAuthenticated, login, register, logout, refreshUser }}
+      value={{
+        user,
+        initializing,
+        isAuthenticated,
+        login,
+        verifyOtpAuth,
+        register,
+        linkGoogleAccount,
+        logout,
+        logoutAll,
+        refreshUser,
+        setAuthenticatedUser: applyAuthenticatedData,
+      }}
     >
       {children}
     </AuthContext.Provider>

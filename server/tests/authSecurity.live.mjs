@@ -1,0 +1,646 @@
+import assert from "node:assert/strict";
+import mongoose from "mongoose";
+import { createApp } from "../src/app.js";
+import { env } from "../src/config/env.js";
+import { connectDatabase } from "../src/config/db.js";
+import { setMailTransportOverride } from "../src/integrations/emailProvider.js";
+import { clearRateLimitStores } from "../src/middleware/rateLimit.js";
+import { AcademicRecord } from "../src/models/AcademicRecord.js";
+import { AuditLog } from "../src/models/AuditLog.js";
+import { AuthSession } from "../src/models/AuthSession.js";
+import { OtpChallenge } from "../src/models/OtpChallenge.js";
+import { Student } from "../src/models/Student.js";
+import { User } from "../src/models/User.js";
+import {
+  createGoogleAuthTransaction,
+  setGoogleTestOverrides,
+} from "../src/services/googleAuthService.js";
+import { hashOtpValue } from "../src/services/otpService.js";
+
+const LIVE_PORT_5000 = process.env.EDURAKSH_API_URL || "http://127.0.0.1:5000";
+
+function parseSetCookies(res) {
+  const rawList =
+    typeof res.headers.getSetCookie === "function"
+      ? res.headers.getSetCookie()
+      : [];
+  const jar = {};
+  for (const raw of rawList) {
+    const first = raw.split(";")[0];
+    const idx = first.indexOf("=");
+    if (idx > 0) {
+      jar[first.slice(0, idx).trim()] = decodeURIComponent(
+        first.slice(idx + 1).trim()
+      );
+    }
+  }
+  return { rawList, jar };
+}
+
+function buildCookieHeader(jar) {
+  return Object.entries(jar)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join("; ");
+}
+
+async function httpJson(baseUrl, route, { method = "GET", jar, csrf, token, body } = {}) {
+  const headers = {};
+  if (jar && Object.keys(jar).length > 0) {
+    headers.Cookie = buildCookieHeader(jar);
+  }
+  if (csrf) {
+    headers["X-CSRF-Token"] = csrf;
+  }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  const res = await fetch(`${baseUrl}${route}`, {
+    method,
+    headers,
+    redirect: "manual",
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { raw: text };
+  }
+  const cookies = parseSetCookies(res);
+  return {
+    status: res.status,
+    headers: res.headers,
+    cookies,
+    data,
+  };
+}
+
+function extractSixDigitOtp(mail) {
+  const match = String(mail?.text || "").match(/\b(\d{6})\b/);
+  return match ? match[1] : "";
+}
+
+async function runLiveServerChecks() {
+  // Verify live backend on port 5000 enforces cookies, CSRF, OTP requirement, and SMS disablement
+  const health = await httpJson(LIVE_PORT_5000, "/health");
+  assert.equal(health.status, 200);
+  assert.equal(health.data?.database, "connected");
+
+  const providers = await httpJson(LIVE_PORT_5000, "/auth/providers");
+  assert.equal(providers.status, 200);
+  assert.equal(providers.data?.mobileOtpEnabled, false);
+  assert.equal(providers.data?.mobileProviderStatus?.enabled, false);
+
+  // Register without Email OTP must be rejected
+  const blockedReg = await httpJson(LIVE_PORT_5000, "/auth/register", {
+    method: "POST",
+    body: {
+      name: "Unverified Attacker",
+      email: `blocked.${Date.now()}@eduraksh.test`,
+      password: "Password123!",
+      role: "student",
+    },
+  });
+  assert.equal(blockedReg.status, 400);
+
+  // Login with demo account via HTTP-only cookie + CSRF check + logout revocation on port 5000
+  const demoLogin = await httpJson(LIVE_PORT_5000, "/auth/login", {
+    method: "POST",
+    body: { email: "aarav.sharma@eduraksh.edu.in", password: "demo123" },
+  });
+  assert.equal(demoLogin.status, 200);
+  assert.ok(demoLogin.cookies.jar.eduraksh_sid, "Must set eduraksh_sid HttpOnly cookie");
+  assert.ok(demoLogin.cookies.jar.eduraksh_csrf, "Must set eduraksh_csrf cookie");
+  const sidRawHeader = demoLogin.cookies.rawList.find((h) =>
+    h.startsWith("eduraksh_sid=")
+  );
+  assert.ok(/HttpOnly/i.test(sidRawHeader), "Session cookie must have HttpOnly flag");
+  assert.ok(/SameSite=Lax/i.test(sidRawHeader), "Session cookie must set SameSite");
+
+  // Cookie session works on GET /auth/me
+  const meCookie = await httpJson(LIVE_PORT_5000, "/auth/me", {
+    jar: demoLogin.cookies.jar,
+  });
+  assert.equal(meCookie.status, 200);
+  assert.equal(meCookie.data?.user?.studentId, "stu-1");
+
+  // Cookie mutation WITHOUT X-CSRF-Token MUST fail 403
+  const csrfBlocked = await httpJson(LIVE_PORT_5000, "/students/stu-1/2fa", {
+    method: "PATCH",
+    jar: demoLogin.cookies.jar,
+    body: { enabled: true },
+  });
+  assert.equal(csrfBlocked.status, 403);
+
+  // Mobile OTP endpoint returns 503 when disabled
+  const mobileDisabled = await httpJson(LIVE_PORT_5000, "/auth/mobile-otp/request", {
+    method: "POST",
+    jar: demoLogin.cookies.jar,
+    csrf: demoLogin.cookies.jar.eduraksh_csrf,
+    body: { mobile: "+919810012345" },
+  });
+  assert.equal(mobileDisabled.status, 503);
+
+  // Cookie logout revokes session in MongoDB; replay afterwards returns 401
+  const logoutRes = await httpJson(LIVE_PORT_5000, "/auth/logout", {
+    method: "POST",
+    jar: demoLogin.cookies.jar,
+    csrf: demoLogin.cookies.jar.eduraksh_csrf,
+  });
+  assert.equal(logoutRes.status, 200);
+
+  const replayedAfterLogout = await httpJson(LIVE_PORT_5000, "/auth/me", {
+    jar: demoLogin.cookies.jar,
+  });
+  assert.equal(
+    replayedAfterLogout.status,
+    401,
+    "Revoked session cookie must fail 401 after logout"
+  );
+}
+
+async function main() {
+  await runLiveServerChecks();
+
+  await connectDatabase(env.mongodbUri);
+  clearRateLimitStores();
+
+  const sentEmails = [];
+  setMailTransportOverride({
+    async sendMail(msg) {
+      sentEmails.push(msg);
+      return { messageId: `test-mail-${Date.now()}` };
+    },
+  });
+
+  const app = createApp({ clientOrigins: ["*"] });
+  const srv = await new Promise((resolve) => {
+    const s = app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  const baseUrl = `http://127.0.0.1:${srv.address().port}`;
+  const tag = String(Date.now());
+  const stuEmail = `auth.stu.${tag}@eduraksh.test`;
+  const changedEmail = `auth.stu.new.${tag}@eduraksh.test`;
+  const googleOnlyEmail = `auth.google.${tag}@eduraksh.test`;
+  const googleSubNew = `gsub-new-${tag}`;
+  const googleSubLink = `gsub-link-${tag}`;
+
+  const createdUserIds = [];
+  const createdStudentIds = [];
+
+  try {
+    // 1. Email OTP Registration + Security Checks (Cooldown, Invalidation, Attempt Lockout, Hashing, Replay)
+    const regOtpReq1 = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: {
+        purpose: "register",
+        name: "Riya Authentication",
+        email: stuEmail,
+        password: "Password123!",
+        role: "student",
+      },
+    });
+    assert.equal(regOtpReq1.status, 200);
+    const ch1Id = regOtpReq1.data.challengeId;
+    const otp1 = extractSixDigitOtp(sentEmails.at(-1));
+    assert.match(otp1, /^\d{6}$/);
+
+    // Verify challenge in MongoDB NEVER stores plaintext OTP or plaintext password
+    const ch1Doc = await OtpChallenge.findOne({ id: ch1Id }).lean();
+    assert.ok(ch1Doc);
+    assert.notEqual(ch1Doc.otpHash, otp1);
+    assert.equal(
+      ch1Doc.otpHash,
+      hashOtpValue({ challengeId: ch1Id, email: stuEmail, purpose: "register", otp: otp1 })
+    );
+    assert.ok(String(ch1Doc.pendingData?.passwordHash || "").startsWith("$2"));
+    assert.equal("password" in (ch1Doc.pendingData || {}), false);
+
+    // 60s resend cooldown triggers 429
+    const immediateResend = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: {
+        purpose: "register",
+        name: "Riya Authentication",
+        email: stuEmail,
+        password: "Password123!",
+        role: "student",
+      },
+    });
+    assert.equal(immediateResend.status, 429);
+
+    // Simulate cooldown expiry in test DB -> resend invalidates OTP 1
+    await OtpChallenge.updateOne(
+      { id: ch1Id },
+      { $set: { cooldownUntil: new Date(Date.now() - 1000) } }
+    );
+    const regOtpReq2 = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: {
+        purpose: "register",
+        name: "Riya Authentication",
+        email: stuEmail,
+        password: "Password123!",
+        role: "student",
+      },
+    });
+    assert.equal(regOtpReq2.status, 200);
+    const ch2Id = regOtpReq2.data.challengeId;
+    const otp2 = extractSixDigitOtp(sentEmails.at(-1));
+
+    // Old OTP 1 must be invalidated
+    const staleVerify = await httpJson(baseUrl, "/auth/otp/verify", {
+      method: "POST",
+      body: {
+        purpose: "register",
+        email: stuEmail,
+        challengeId: ch1Id,
+        otp: otp1,
+      },
+    });
+    assert.equal(staleVerify.status, 400);
+
+    // Verify max 5 attempts locks challenge
+    for (let i = 1; i <= 4; i++) {
+      const badTry = await httpJson(baseUrl, "/auth/otp/verify", {
+        method: "POST",
+        body: {
+          purpose: "register",
+          email: stuEmail,
+          challengeId: ch2Id,
+          otp: "000000",
+        },
+      });
+      assert.equal(badTry.status, 400);
+    }
+    const fifthFail = await httpJson(baseUrl, "/auth/otp/verify", {
+      method: "POST",
+      body: {
+        purpose: "register",
+        email: stuEmail,
+        challengeId: ch2Id,
+        otp: "000000",
+      },
+    });
+    assert.equal(fifthFail.status, 429);
+
+    // Request fresh OTP 3 and complete verified registration
+    await OtpChallenge.updateOne(
+      { id: ch2Id },
+      { $set: { cooldownUntil: new Date(Date.now() - 1000) } }
+    );
+    const regOtpReq3 = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: {
+        purpose: "register",
+        name: "Riya Authentication",
+        email: stuEmail,
+        password: "Password123!",
+        role: "student",
+      },
+    });
+    assert.equal(regOtpReq3.status, 200);
+    const ch3Id = regOtpReq3.data.challengeId;
+    const otp3 = extractSixDigitOtp(sentEmails.at(-1));
+
+    const regComplete = await httpJson(baseUrl, "/auth/otp/verify", {
+      method: "POST",
+      body: {
+        purpose: "register",
+        email: stuEmail,
+        challengeId: ch3Id,
+        otp: otp3,
+      },
+    });
+    assert.equal(regComplete.status, 201);
+    assert.equal(regComplete.data.user.email, stuEmail);
+    assert.equal(regComplete.data.user.emailVerified, true);
+    assert.ok(regComplete.cookies.jar.eduraksh_sid);
+    createdUserIds.push(regComplete.data.user.id);
+    createdStudentIds.push(regComplete.data.user.studentId);
+
+    // Replay same OTP 3 must fail
+    const replayReg = await httpJson(baseUrl, "/auth/otp/verify", {
+      method: "POST",
+      body: {
+        purpose: "register",
+        email: stuEmail,
+        challengeId: ch3Id,
+        otp: otp3,
+      },
+    });
+    assert.equal(replayReg.status, 400);
+
+    // 2. Anti-enumeration on Student OTP login + real student passwordless OTP login
+    const mailCountBeforeEnum = sentEmails.length;
+    const nonExistentLoginOtp = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: { purpose: "login", email: `nobody.${tag}@eduraksh.test` },
+    });
+    assert.equal(nonExistentLoginOtp.status, 200);
+    assert.equal(sentEmails.length, mailCountBeforeEnum, "Must NOT send email for unknown account");
+
+    const adminLoginOtp = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: { purpose: "login", email: "admin@eduraksh.edu.in" },
+    });
+    assert.equal(adminLoginOtp.status, 200);
+    assert.equal(
+      sentEmails.length,
+      mailCountBeforeEnum,
+      "Must NOT allow passwordless OTP login for Admin/College accounts"
+    );
+
+    // Valid student OTP login
+    const stuLoginOtpReq = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: { purpose: "login", email: stuEmail },
+    });
+    assert.equal(stuLoginOtpReq.status, 200);
+    assert.equal(sentEmails.length, mailCountBeforeEnum + 1);
+    const loginOtpCode = extractSixDigitOtp(sentEmails.at(-1));
+
+    const stuOtpSignIn = await httpJson(baseUrl, "/auth/otp/verify", {
+      method: "POST",
+      body: {
+        purpose: "login",
+        email: stuEmail,
+        challengeId: stuLoginOtpReq.data.challengeId,
+        otp: loginOtpCode,
+      },
+    });
+    assert.equal(stuOtpSignIn.status, 200);
+    const activeJar1 = regComplete.cookies.jar;
+    const activeJar2 = stuOtpSignIn.cookies.jar;
+
+    // 3. Session Rotation check: old session cookie tokenId rejected after rotation
+    const rotated = await httpJson(baseUrl, "/auth/session/rotate", {
+      method: "POST",
+      jar: activeJar1,
+      csrf: activeJar1.eduraksh_csrf,
+    });
+    assert.equal(rotated.status, 200);
+    assert.notEqual(rotated.cookies.jar.eduraksh_sid, activeJar1.eduraksh_sid);
+    const oldTokenReplayed = await httpJson(baseUrl, "/auth/me", { jar: activeJar1 });
+    assert.equal(oldTokenReplayed.status, 401, "Rotated session must invalidate previous tokenId");
+
+    // 4. Forgot Password & Password Reset revokes ALL active sessions
+    const resetReq = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: { purpose: "reset_password", email: stuEmail },
+    });
+    assert.equal(resetReq.status, 200);
+    const resetOtp = extractSixDigitOtp(sentEmails.at(-1));
+
+    const resetDone = await httpJson(baseUrl, "/auth/otp/verify", {
+      method: "POST",
+      body: {
+        purpose: "reset_password",
+        email: stuEmail,
+        challengeId: resetReq.data.challengeId,
+        otp: resetOtp,
+        newPassword: "NewStrongPassword!99",
+      },
+    });
+    assert.equal(resetDone.status, 200);
+    assert.ok(resetDone.data.sessionsRevoked >= 2);
+
+    // Both previous sessions MUST return 401 now
+    assert.equal((await httpJson(baseUrl, "/auth/me", { jar: rotated.cookies.jar })).status, 401);
+    assert.equal((await httpJson(baseUrl, "/auth/me", { jar: activeJar2 })).status, 401);
+
+    // Old password rejected, new password succeeds
+    assert.equal(
+      (await httpJson(baseUrl, "/auth/login", { method: "POST", body: { email: stuEmail, password: "Password123!" } })).status,
+      401
+    );
+    const newPassLogin = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: { email: stuEmail, password: "NewStrongPassword!99" },
+    });
+    assert.equal(newPassLogin.status, 200);
+    const stuJar = newPassLogin.cookies.jar;
+
+    // 5. Authenticated Email Change with OTP + Direct Profile Email Block
+    const blockedProfileEmail = await httpJson(
+      baseUrl,
+      `/students/${regComplete.data.user.studentId}/profile`,
+      {
+        method: "PATCH",
+        jar: stuJar,
+        csrf: stuJar.eduraksh_csrf,
+        body: { email: changedEmail },
+      }
+    );
+    assert.equal(blockedProfileEmail.status, 403);
+
+    const emailChangeReq = await httpJson(baseUrl, "/auth/email-change/request-otp", {
+      method: "POST",
+      jar: stuJar,
+      csrf: stuJar.eduraksh_csrf,
+      body: { newEmail: changedEmail, currentPassword: "NewStrongPassword!99" },
+    });
+    assert.equal(emailChangeReq.status, 200);
+    const emailOtp = extractSixDigitOtp(sentEmails.at(-1));
+
+    const emailChangeDone = await httpJson(baseUrl, "/auth/email-change/verify-otp", {
+      method: "POST",
+      jar: stuJar,
+      csrf: stuJar.eduraksh_csrf,
+      body: {
+        newEmail: changedEmail,
+        challengeId: emailChangeReq.data.challengeId,
+        otp: emailOtp,
+      },
+    });
+    assert.equal(emailChangeDone.status, 200);
+    assert.equal(emailChangeDone.data.user.email, changedEmail);
+
+    // Expired OTP test
+    const expiredOtpReq = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: { purpose: "login", email: changedEmail },
+    });
+    assert.equal(expiredOtpReq.status, 200);
+    const expCode = extractSixDigitOtp(sentEmails.at(-1));
+    await OtpChallenge.updateOne(
+      { id: expiredOtpReq.data.challengeId },
+      { $set: { expiresAt: new Date(Date.now() - 1000) } }
+    );
+    const expiredVerify = await httpJson(baseUrl, "/auth/otp/verify", {
+      method: "POST",
+      body: {
+        purpose: "login",
+        email: changedEmail,
+        challengeId: expiredOtpReq.data.challengeId,
+        otp: expCode,
+      },
+    });
+    assert.equal(expiredVerify.status, 400);
+
+    // 6. Google OAuth 2.0 / OIDC New Student Registration, Onboarding & Takeover Prevention
+    const futureExp = Math.floor(Date.now() / 1000) + 600;
+    setGoogleTestOverrides({
+      tokenVerifier: async (idToken) => {
+        if (idToken === "tok-new-google-student") {
+          return {
+            iss: "https://accounts.google.com",
+            aud: env.google.clientId || "test-google-aud",
+            exp: futureExp,
+            nonce: "nonce-oauth-1",
+            email_verified: true,
+            sub: googleSubNew,
+            email: googleOnlyEmail,
+            name: "Kavya Google Onboarding",
+          };
+        }
+        if (idToken === "tok-existing-unlinked") {
+          return {
+            iss: "https://accounts.google.com",
+            aud: env.google.clientId || "test-google-aud",
+            exp: futureExp,
+            email_verified: true,
+            sub: googleSubLink,
+            email: changedEmail,
+            name: "Riya Authentication",
+          };
+        }
+        throw new Error("Bad test token");
+      },
+    });
+
+    // Verify new Google user registers ONLY as Student, requires onboarding, & does NOT spoof APAAR
+    const prevGoogleAud = env.google.clientId;
+    if (!env.google.clientId) env.google.clientId = "test-google-aud";
+
+    const googleNewStu = await httpJson(baseUrl, "/auth/google/verify-token", {
+      method: "POST",
+      body: { idToken: "tok-new-google-student", nonce: "nonce-oauth-1" },
+    });
+    assert.equal(googleNewStu.status, 201);
+    assert.equal(googleNewStu.data.user.role, "student");
+    assert.equal(googleNewStu.data.user.googleLinked, true);
+    assert.equal(googleNewStu.data.user.onboardingRequired, true);
+    createdUserIds.push(googleNewStu.data.user.id);
+    createdStudentIds.push(googleNewStu.data.user.studentId);
+
+    const gStuDossier = await httpJson(
+      baseUrl,
+      `/students/${googleNewStu.data.user.studentId}`,
+      { jar: googleNewStu.cookies.jar }
+    );
+    assert.equal(gStuDossier.status, 200);
+    assert.equal(gStuDossier.data.apaarVerification?.status, "Not Submitted");
+    assert.equal(gStuDossier.data.institutionVerification?.status, "Not Submitted");
+    assert.equal(gStuDossier.data.qrEligible, false);
+
+    // Completing DOB onboarding clears onboardingRequired flag
+    await httpJson(
+      baseUrl,
+      `/students/${googleNewStu.data.user.studentId}/profile`,
+      {
+        method: "PATCH",
+        jar: googleNewStu.cookies.jar,
+        csrf: googleNewStu.cookies.jar.eduraksh_csrf,
+        body: { dob: "2005-08-19" },
+      }
+    );
+    const afterOnboardMe = await httpJson(baseUrl, "/auth/me", {
+      jar: googleNewStu.cookies.jar,
+    });
+    assert.equal(afterOnboardMe.data.user.onboardingRequired, false);
+
+    // Account takeover prevention: existing user with matching email CANNOT auto-login without password
+    const linkReqRes = await httpJson(baseUrl, "/auth/google/verify-token", {
+      method: "POST",
+      body: { idToken: "tok-existing-unlinked" },
+    });
+    assert.equal(linkReqRes.status, 409);
+    assert.equal(linkReqRes.data.code, "GOOGLE_LINK_AUTH_REQUIRED");
+    const linkToken = linkReqRes.data.linkToken;
+
+    // Wrong password link fails 401 (but consumes challenge or rejects)
+    const linkWrong = await httpJson(baseUrl, "/auth/google/link", {
+      method: "POST",
+      body: { linkToken, password: "WrongPassword" },
+    });
+    assert.equal(linkWrong.status, 401);
+
+    // Request fresh link challenge & authenticate with valid password -> links googleSub!
+    const linkReqRes2 = await httpJson(baseUrl, "/auth/google/verify-token", {
+      method: "POST",
+      body: { idToken: "tok-existing-unlinked" },
+    });
+    assert.equal(linkReqRes2.status, 409);
+    const linkOk = await httpJson(baseUrl, "/auth/google/link", {
+      method: "POST",
+      body: {
+        linkToken: linkReqRes2.data.linkToken,
+        password: "NewStrongPassword!99",
+      },
+    });
+    assert.equal(linkOk.status, 200);
+    assert.equal(linkOk.data.user.googleLinked, true);
+
+    // PKCE + State validation check on /auth/google/callback rejects forged state cookie
+    setGoogleTestOverrides({
+      codeExchanger: async () => ({ id_token: "tok-new-google-student" }),
+    });
+    const tx = await createGoogleAuthTransaction({ mode: "signin" });
+    const badStateCb = await httpJson(
+      baseUrl,
+      `/auth/google/callback?code=fake&state=${encodeURIComponent(tx.state)}`
+    );
+    assert.equal(badStateCb.status, 302);
+    assert.match(badStateCb.headers.get("location") || "", /googleError=/);
+
+    env.google.clientId = prevGoogleAud;
+
+    // 7. Existing data preservation check (Anshi Verma + Demo Admin)
+    const anshi = await Student.findOne({ id: "stu-1797325863247-07419a" }).lean();
+    assert.ok(anshi);
+    assert.equal(anshi.instituteId, "inst-1797357501125-129530");
+    assert.ok((await AcademicRecord.countDocuments({ studentId: anshi.id })) >= 1);
+
+    console.log("AUTH_SECURITY_AND_OTP_GOOGLE_LIVE_PASS", {
+      tag,
+      emailsSentViaSmtpTransport: sentEmails.length,
+      otpMaxAttemptsEnforced: true,
+      otpReplayBlocked: true,
+      passwordResetSessionsRevoked: resetDone.data.sessionsRevoked,
+      googleTakeoverPrevented409: true,
+      googleLinkedAfterPassword: true,
+      anshiVermaPreserved: true,
+    });
+  } finally {
+    // Cleanup ONLY test-created accounts/challenges/sessions so MongoDB Atlas remains clean
+    if (createdUserIds.length > 0) {
+      await AuthSession.deleteMany({ userId: { $in: createdUserIds } }).catch(() => {});
+      await User.deleteMany({ id: { $in: createdUserIds } }).catch(() => {});
+    }
+    if (createdStudentIds.length > 0) {
+      await Student.deleteMany({ id: { $in: createdStudentIds } }).catch(() => {});
+    }
+    await OtpChallenge.deleteMany({
+      email: { $in: [stuEmail, changedEmail, googleOnlyEmail, `nobody.${tag}@eduraksh.test`] },
+    }).catch(() => {});
+    await AuditLog.deleteMany({
+      target: { $in: [stuEmail, changedEmail, googleOnlyEmail, `${stuEmail} -> ${changedEmail}`] },
+    }).catch(() => {});
+
+    setMailTransportOverride(null);
+    setGoogleTestOverrides({});
+    await new Promise((resolve) => srv.close(resolve));
+    await mongoose.disconnect().catch(() => {});
+  }
+}
+
+main().catch(async (err) => {
+  console.error("AUTH_SECURITY_LIVE_FAIL:", err);
+  await mongoose.disconnect().catch(() => {});
+  process.exit(1);
+});

@@ -8,11 +8,15 @@ import {
   isAicteGatewayConfigured,
   verifyInstitutionAffiliation,
 } from "./aicteRegistry.js";
+import { getEmailProviderStatus } from "./emailProvider.js";
+import { getSmsProviderStatus } from "./smsProvider.js";
 
 export function getIntegrationStatus() {
   return {
     apaarGateway: getApaarGatewayStatus(),
     aicteRegistry: getAicteGatewayStatus(),
+    emailOtp: getEmailProviderStatus(),
+    mobileOtp: getSmsProviderStatus(),
   };
 }
 
