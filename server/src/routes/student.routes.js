@@ -20,7 +20,17 @@ import { AcademicRecord } from "../models/AcademicRecord.js";
 import { Document } from "../models/Document.js";
 import { Institution } from "../models/Institution.js";
 import { Notification } from "../models/Notification.js";
+import { ProfileCorrectionRequest } from "../models/ProfileCorrectionRequest.js";
 import { Student } from "../models/Student.js";
+import {
+  ACADEMIC_CORRECTION_ALLOWED_FIELDS,
+  buildVerifiedSnapshot,
+  INSTITUTION_CONTROLLED_FIELDS,
+  normalizeFieldValue,
+  revokeActiveStudentTokens,
+  STUDENT_SELF_EDITABLE_FIELDS,
+  SYSTEM_MANAGED_STATUS_FIELDS,
+} from "../services/integrityService.js";
 import { User } from "../models/User.js";
 import { VerificationHistory } from "../models/VerificationHistory.js";
 import { VerificationRequest } from "../models/VerificationRequest.js";
@@ -43,6 +53,7 @@ import {
   deriveResult,
   formatBytesLabel,
   isValidApaar,
+  isValidEmail,
   maskApaarId,
   normalizeGradingConfig,
   normalizeSemesterKey,
@@ -602,17 +613,71 @@ router.post(
       }
 
       const now = new Date().toISOString();
+      const apaarChanged =
+        Boolean(apaarId) &&
+        normalizeFieldValue(apaarId) !== normalizeFieldValue(student.apaarId);
+      const linkUpdate = {
+        pendingInstituteId: instDoc.id,
+        institutionLinkStatus: "pending_approval",
+        ...(enrollmentNo && !student.enrollmentNo ? { enrollmentNo } : {}),
+        ...(apaarId ? { apaarId } : {}),
+      };
+
+      if (apaarChanged) {
+        linkUpdate.consentGiven = false;
+        linkUpdate.verifiedSnapshot = null;
+        linkUpdate.status = "Active";
+        linkUpdate.apaarVerification = {
+          status: "Pending",
+          submittedAt: now,
+          reviewedAt: null,
+          correctionNote:
+            "APAAR ID changed during institution link; verification reset to Pending.",
+          history: [
+            {
+              id: createId("avh"),
+              timestamp: now,
+              status: "Pending",
+              note: "Verification reset due to APAAR ID change on link request.",
+            },
+            ...(student.apaarVerification?.history || []),
+          ],
+        };
+        linkUpdate.institutionVerification = {
+          status: "Pending",
+          verifiedBy: null,
+          verifiedAt: null,
+          note: "APAAR ID changed during link request; awaiting institution verification.",
+        };
+      }
+
       await Student.updateOne(
         { id: student.id },
         {
-          $set: {
-            pendingInstituteId: instDoc.id,
-            institutionLinkStatus: "pending_approval",
-            ...(enrollmentNo ? { enrollmentNo } : {}),
-            ...(apaarId ? { apaarId } : {}),
-          },
+          $set: linkUpdate,
         }
       );
+
+      if (apaarChanged) {
+        const rev = await revokeActiveStudentTokens({
+          studentId: student.id,
+          actorName: req.user.name,
+          actorRole: req.user.role === "admin" ? "Admin" : "Student",
+          reason: "APAAR ID changed during institution link request",
+        });
+        if (rev.modifiedCount > 0) {
+          await appendAuditLog({
+            actorName: req.user.name,
+            actorRole: req.user.role === "admin" ? "Admin" : "Student",
+            action: "QR_REVOKED",
+            target: `${student.name} (${maskApaarId(apaarId)})`,
+            details: `Revoked ${rev.modifiedCount} active QR token(s) due to APAAR ID change during link request`,
+            instituteId: student.instituteId,
+            studentId: student.id,
+            isDemo: Boolean(student.isDemo),
+          });
+        }
+      }
 
       await pushStudentActivity(student.id, {
         title: `Requested link to ${instDoc.name}`,
@@ -1036,20 +1101,56 @@ router.patch(
   }
 );
 
-// Update student profile
+// Update student profile (strictly splits self-editable identity vs institution-controlled academic fields)
 router.patch(
   "/:id/profile",
   requireAuth,
   requireStudentAccess(),
   async (req, res, next) => {
     try {
-      const { student } = await findStudentOrThrow(req.params.id);
+      const { student, institute } = await findStudentOrThrow(req.params.id);
       const patch = req.body || {};
+
+      if (req.user.role === "institute" && institute?.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before modifying student records."
+        );
+      }
+
+      if (req.user.role === "student") {
+        const forbiddenAttempt = [
+          ...INSTITUTION_CONTROLLED_FIELDS,
+          ...SYSTEM_MANAGED_STATUS_FIELDS,
+          "records",
+          "documents",
+          "correctionRequests",
+          "verificationRequests",
+          "consentGiven",
+        ].filter((key) => Object.prototype.hasOwnProperty.call(patch, key));
+
+        if (forbiddenAttempt.length > 0) {
+          await appendAuditLog({
+            actorName: req.user.name,
+            actorRole: "Student",
+            action: "UNAUTHORIZED_MODIFICATION_BLOCKED",
+            target: `${student.name} (${maskApaarId(student.apaarId)})`,
+            details: `Blocked student attempt to directly modify restricted field(s): ${forbiddenAttempt.join(", ")}`,
+            instituteId: student.instituteId,
+            studentId: student.id,
+            isDemo: Boolean(student.isDemo),
+          });
+          throw new HttpError(
+            403,
+            `Students cannot directly modify institution-controlled or verification fields (${forbiddenAttempt.join(", ")}). Submit a Profile Correction Request to your institution instead.`
+          );
+        }
+      }
 
       const nextApaar =
         patch.apaarId !== undefined
           ? String(patch.apaarId || "").trim()
-          : student.apaarId;
+          : normalizeFieldValue(student.apaarId);
 
       if (nextApaar && !isValidApaar(nextApaar)) {
         throw new HttpError(400, "APAAR ID must be exactly 12 digits");
@@ -1067,44 +1168,211 @@ router.patch(
         }
       }
 
-      const allowedKeys = [
-        "name",
-        "dob",
-        "gender",
-        "mobile",
-        "email",
-        "university",
-        "course",
-        "branch",
-        "enrollmentNo",
-        "photoUrl",
-      ];
-      const updates = { apaarId: nextApaar };
+      const isOfficerOrAdmin =
+        req.user.role === "institute" || req.user.role === "admin";
+      const allowedKeys = isOfficerOrAdmin
+        ? [
+            ...STUDENT_SELF_EDITABLE_FIELDS,
+            "university",
+            "course",
+            "branch",
+            "enrollmentNo",
+          ]
+        : STUDENT_SELF_EDITABLE_FIELDS;
+
+      const updates = {};
+      if (patch.apaarId !== undefined) {
+        updates.apaarId = nextApaar;
+      }
+
       for (const key of allowedKeys) {
+        if (key === "apaarId") continue;
         if (patch[key] !== undefined) {
           updates[key] =
             typeof patch[key] === "string" ? patch[key].trim() : patch[key];
         }
       }
 
+      if (updates.name !== undefined && updates.name.length < 2) {
+        throw new HttpError(400, "Full name must be at least 2 characters");
+      }
       if (updates.email) {
         updates.email = updates.email.toLowerCase();
-      }
-      if (
-        patch.requiredCredits !== undefined &&
-        (req.user.role === "admin" || req.user.role === "institute")
-      ) {
-        const parsedCredits =
-          patch.requiredCredits === "" || patch.requiredCredits === null
-            ? null
-            : Number(patch.requiredCredits);
-        updates.requiredCredits =
-          Number.isFinite(parsedCredits) && parsedCredits > 0
-            ? parsedCredits
-            : null;
+        if (!isValidEmail(updates.email)) {
+          throw new HttpError(400, "Please enter a valid email address");
+        }
       }
 
-      await Student.updateOne({ id: student.id }, { $set: updates });
+      if (isOfficerOrAdmin) {
+        if (patch.admissionYear !== undefined && patch.admissionYear !== "") {
+          const parsedYear = Number(patch.admissionYear);
+          const maxYear = new Date().getFullYear() + 2;
+          if (
+            !Number.isInteger(parsedYear) ||
+            parsedYear < 1950 ||
+            parsedYear > maxYear
+          ) {
+            throw new HttpError(
+              400,
+              `Admission year must be an integer between 1950 and ${maxYear}`
+            );
+          }
+          updates.admissionYear = parsedYear;
+        }
+        if (patch.requiredCredits !== undefined) {
+          const parsedCredits =
+            patch.requiredCredits === "" || patch.requiredCredits === null
+              ? null
+              : Number(patch.requiredCredits);
+          if (
+            parsedCredits !== null &&
+            (!Number.isFinite(parsedCredits) ||
+              parsedCredits < 1 ||
+              parsedCredits > 500)
+          ) {
+            throw new HttpError(
+              400,
+              "Required program credits must be between 1 and 500"
+            );
+          }
+          updates.requiredCredits = parsedCredits;
+        }
+      }
+
+      const now = new Date().toISOString();
+      const changedIdentityFields = [];
+      if (
+        updates.name !== undefined &&
+        normalizeFieldValue(updates.name) !== normalizeFieldValue(student.name)
+      ) {
+        changedIdentityFields.push("name");
+      }
+      if (
+        updates.dob !== undefined &&
+        normalizeFieldValue(updates.dob) !== normalizeFieldValue(student.dob)
+      ) {
+        changedIdentityFields.push("dob");
+      }
+      if (
+        updates.apaarId !== undefined &&
+        nextApaar !== normalizeFieldValue(student.apaarId)
+      ) {
+        changedIdentityFields.push("apaarId");
+      }
+
+      const wasVerifiedOrSubmitted =
+        Boolean(student.verifiedSnapshot) ||
+        ["Verified", "Pending", "Action Required", "Rejected"].includes(
+          student.apaarVerification?.status
+        ) ||
+        ["Verified", "Pending", "Action Required", "Rejected"].includes(
+          student.institutionVerification?.status
+        );
+
+      let identityResetTriggered = false;
+      let revokedCount = 0;
+
+      if (
+        !isOfficerOrAdmin &&
+        changedIdentityFields.length > 0 &&
+        (wasVerifiedOrSubmitted || !nextApaar)
+      ) {
+        identityResetTriggered = true;
+        const resetStatus = nextApaar ? "Pending" : "Not Submitted";
+        updates.consentGiven = false;
+        updates.verifiedSnapshot = null;
+        updates.status = "Active";
+        updates.apaarVerification = {
+          ...(student.apaarVerification || {}),
+          status: resetStatus,
+          submittedAt: nextApaar ? now : null,
+          reviewedAt: null,
+          correctionNote:
+            nextApaar
+              ? `Identity details changed (${changedIdentityFields.join(", ")}). Fresh institutional verification is required before QR sharing.`
+              : "APAAR ID removed; fresh institutional verification is required.",
+          history: [
+            {
+              id: createId("avh"),
+              timestamp: now,
+              status: resetStatus,
+              note: `Verification automatically reset after student modified: ${changedIdentityFields.join(", ")}`,
+            },
+            ...(student.apaarVerification?.history || []),
+          ],
+        };
+        updates.institutionVerification = {
+          status: resetStatus,
+          verifiedBy: null,
+          verifiedAt: null,
+          note: `Re-verification required after identity modification (${changedIdentityFields.join(", ")}).`,
+        };
+        updates.officialVerification = {
+          status: "Not Connected (Simulation Only)",
+          mode: "SIMULATED",
+          provider: "APAAR / NAD Official API (Not Connected)",
+          gatewayConfigured: false,
+          checkedAt: null,
+          note: "Identity updated by student; official APAAR API is not connected.",
+        };
+
+        const rev = await revokeActiveStudentTokens({
+          studentId: student.id,
+          actorName: req.user.name,
+          actorRole: "Student",
+          reason: `Identity field(s) modified (${changedIdentityFields.join(", ")})`,
+        });
+        revokedCount = rev.modifiedCount;
+      } else if (isOfficerOrAdmin) {
+        if (patch.apaarId !== undefined && !nextApaar) {
+          updates.consentGiven = false;
+          updates.verifiedSnapshot = null;
+          updates.status = "Active";
+          updates.apaarVerification = {
+            ...(student.apaarVerification || {}),
+            status: "Not Submitted",
+            submittedAt: null,
+            reviewedAt: null,
+            correctionNote: "APAAR ID cleared by institution/admin.",
+            history: [
+              {
+                id: createId("avh"),
+                timestamp: now,
+                status: "Not Submitted",
+                note: `APAAR ID cleared by ${req.user.name}`,
+              },
+              ...(student.apaarVerification?.history || []),
+            ],
+          };
+          updates.institutionVerification = {
+            status: "Not Submitted",
+            verifiedBy: null,
+            verifiedAt: null,
+            note: "APAAR ID cleared by authorized officer.",
+          };
+          const rev = await revokeActiveStudentTokens({
+            studentId: student.id,
+            actorName: req.user.name,
+            actorRole: req.user.role === "admin" ? "Admin" : "Institute",
+            reason: "APAAR ID cleared by authorized officer",
+          });
+          revokedCount = rev.modifiedCount;
+        } else if (
+          student.institutionVerification?.status === "Verified" &&
+          student.apaarVerification?.status === "Verified"
+        ) {
+          updates.verifiedSnapshot = buildVerifiedSnapshot(
+            { ...student, ...updates },
+            institute,
+            `${req.user.name} (${req.user.role === "admin" ? "Platform Admin" : institute?.name || "Institution"})`,
+            now
+          );
+        }
+      }
+
+      if (Object.keys(updates).length > 0) {
+        await Student.updateOne({ id: student.id }, { $set: updates });
+      }
       if (updates.name) {
         await User.updateOne(
           { studentId: student.id },
@@ -1112,30 +1380,420 @@ router.patch(
         );
       }
 
+      if (identityResetTriggered) {
+        await Notification.create({
+          id: createId("not"),
+          studentId: student.id,
+          category: "Security",
+          title: "Verification Reset — Re-verification Required",
+          message: `You updated identity fields (${changedIdentityFields.join(", ")}). Your institutional verification status has been reset to ${updates.apaarVerification.status}, sharing consent was turned OFF, and ${revokedCount > 0 ? `${revokedCount} active QR pass(es) were revoked` : "public QR verification is locked"} until fresh approval.`,
+          timestamp: now,
+          read: false,
+          sortOrder: Date.now(),
+        });
+
+        await pushStudentActivity(student.id, {
+          title: "Identity updated — verification reset",
+          detail: `Modified ${changedIdentityFields.join(", ")} · QR tokens revoked pending fresh institution approval`,
+          type: "security",
+        });
+
+        await appendAuditLog({
+          actorName: req.user.name,
+          actorRole: "Student",
+          action: "IDENTITY_MODIFIED_RESET",
+          target: `${updates.name || student.name} (${maskApaarId(nextApaar)})`,
+          details: `Student modified verified identity fields (${changedIdentityFields.join(", ")}); verification reset to ${updates.apaarVerification.status}, consent OFF, revoked ${revokedCount} QR token(s)`,
+          instituteId: student.instituteId,
+          studentId: student.id,
+          isDemo: Boolean(student.isDemo),
+        });
+
+        if (revokedCount > 0) {
+          await appendAuditLog({
+            actorName: req.user.name,
+            actorRole: "Student",
+            action: "QR_REVOKED",
+            target: `${updates.name || student.name} (${maskApaarId(nextApaar)})`,
+            details: `Revoked ${revokedCount} active QR token(s) after post-verification identity modification`,
+            instituteId: student.instituteId,
+            studentId: student.id,
+            isDemo: Boolean(student.isDemo),
+          });
+        }
+      } else {
+        const changedKeys = Object.keys(updates).filter(
+          (k) =>
+            !["verifiedSnapshot", "consentGiven", "status"].includes(k) &&
+            normalizeFieldValue(updates[k]) !== normalizeFieldValue(student[k])
+        );
+        await pushStudentActivity(student.id, {
+          title: isOfficerOrAdmin
+            ? "Institution updated academic profile"
+            : "Profile details updated",
+          detail: `Updated ${changedKeys.length ? changedKeys.join(", ") : "profile"}`,
+          type: "profile",
+        });
+
+        await appendAuditLog({
+          actorName: req.user.name,
+          actorRole:
+            req.user.role === "admin"
+              ? "Admin"
+              : req.user.role === "institute"
+                ? "Institute"
+                : "Student",
+          action: isOfficerOrAdmin ? "ACADEMIC_PROFILE_UPDATED" : "PROFILE_UPDATED",
+          target: updates.name || student.name,
+          details: `${isOfficerOrAdmin ? "Authorized officer" : "Student"} updated fields: ${changedKeys.length ? changedKeys.join(", ") : "none"}`,
+          instituteId: student.instituteId,
+          studentId: student.id,
+          isDemo: Boolean(student.isDemo),
+        });
+      }
+
+      const { student: updated } = await findStudentOrThrow(student.id);
+      res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// List profile/academic correction requests for a student
+router.get(
+  "/:id/correction-requests",
+  requireAuth,
+  requireStudentAccess(),
+  async (req, res, next) => {
+    try {
+      const { student } = await findStudentOrThrow(req.params.id);
+      const list = await ProfileCorrectionRequest.find({
+        studentId: student.id,
+      })
+        .sort({ sortOrder: -1 })
+        .lean();
+      res.json(list.map(stripMongoMeta));
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Student submits a profile / academic correction request for institutional review
+router.post(
+  "/:id/correction-requests",
+  requireAuth,
+  requireStudentAccess({ allowInstitute: false, allowAdmin: true }),
+  async (req, res, next) => {
+    try {
+      const { student, institute } = await findStudentOrThrow(req.params.id);
+      if (
+        !student.instituteId ||
+        student.institutionLinkStatus !== "linked" ||
+        !institute ||
+        institute.status !== "approved"
+      ) {
+        throw new HttpError(
+          400,
+          "Link your account to an approved institution before submitting academic correction requests."
+        );
+      }
+
+      const body = req.body || {};
+      const reason = String(body.reason || "").trim();
+      if (reason.length < 5) {
+        throw new HttpError(
+          400,
+          "Please provide a clear reason (at least 5 characters) for your correction request."
+        );
+      }
+
+      let rawRequested = {};
+      if (
+        body.requestedValues &&
+        typeof body.requestedValues === "object" &&
+        !Array.isArray(body.requestedValues)
+      ) {
+        rawRequested = body.requestedValues;
+      } else if (body.field) {
+        rawRequested = { [String(body.field).trim()]: body.requestedValue };
+      }
+
+      const keys = Object.keys(rawRequested);
+      if (keys.length === 0) {
+        throw new HttpError(
+          400,
+          "Specify at least one field value to request correction."
+        );
+      }
+
+      const invalidKeys = keys.filter(
+        (k) => !ACADEMIC_CORRECTION_ALLOWED_FIELDS.includes(k)
+      );
+      if (invalidKeys.length > 0) {
+        throw new HttpError(
+          400,
+          `Invalid correction field(s): ${invalidKeys.join(", ")}`
+        );
+      }
+
+      const requestedValues = {};
+      const currentValues = {};
+      const requestedFields = [];
+
+      for (const field of keys) {
+        const rawVal = rawRequested[field];
+        if (rawVal === undefined || rawVal === null || String(rawVal).trim() === "") {
+          continue;
+        }
+        let nextVal;
+        if (field === "admissionYear") {
+          const yearNum = Number(rawVal);
+          const maxYear = new Date().getFullYear() + 2;
+          if (!Number.isInteger(yearNum) || yearNum < 1950 || yearNum > maxYear) {
+            throw new HttpError(
+              400,
+              `Admission year must be an integer between 1950 and ${maxYear}`
+            );
+          }
+          nextVal = yearNum;
+        } else if (field === "requiredCredits") {
+          const creditsNum = Number(rawVal);
+          if (!Number.isFinite(creditsNum) || creditsNum < 1 || creditsNum > 500) {
+            throw new HttpError(
+              400,
+              "Required credits must be between 1 and 500"
+            );
+          }
+          nextVal = creditsNum;
+        } else if (field === "apaarId") {
+          const cleaned = String(rawVal).trim();
+          if (!isValidApaar(cleaned)) {
+            throw new HttpError(
+              400,
+              "Requested APAAR ID must be exactly 12 numeric digits"
+            );
+          }
+          const dup = await Student.findOne({
+            id: { $ne: student.id },
+            apaarId: cleaned,
+          })
+            .select("id")
+            .lean();
+          if (dup) {
+            throw new HttpError(
+              409,
+              "This 12-digit APAAR ID is already registered to another student."
+            );
+          }
+          nextVal = cleaned;
+        } else {
+          nextVal = String(rawVal).trim();
+          if (nextVal.length < 2 && field === "name") {
+            throw new HttpError(400, "Full name must be at least 2 characters");
+          }
+        }
+
+        const currentVal = student[field] ?? "";
+        if (normalizeFieldValue(nextVal) !== normalizeFieldValue(currentVal)) {
+          requestedFields.push(field);
+          requestedValues[field] = nextVal;
+          currentValues[field] = currentVal;
+        }
+      }
+
+      if (requestedFields.length === 0) {
+        throw new HttpError(
+          400,
+          "Requested values match your current record. Change at least one field."
+        );
+      }
+
+      const now = new Date().toISOString();
+      const doc = await ProfileCorrectionRequest.create({
+        id: createId("pcr"),
+        studentId: student.id,
+        instituteId: institute.id,
+        studentName: student.name,
+        requestedFields,
+        requestedValues,
+        currentValues,
+        reason,
+        status: "Pending",
+        requestedAt: now,
+        sortOrder: Date.now(),
+      });
+
       await pushStudentActivity(student.id, {
-        title: "Profile details updated",
-        detail: `Updated contact & academic identity profile (${updates.course || student.course || "Student"})`,
+        title: "Submitted academic/profile correction request",
+        detail: `Fields: ${requestedFields.join(", ")} · Sent to ${institute.name}`,
+        type: "profile",
+      });
+
+      await Notification.create({
+        id: createId("not"),
+        studentId: student.id,
+        category: "Profile",
+        title: "Correction request submitted",
+        message: `Your correction request for ${requestedFields.join(", ")} was sent to ${institute.name} for authorized review.`,
+        timestamp: now,
+        read: false,
+        sortOrder: Date.now(),
+      });
+
+      await appendAuditLog({
+        actorName: req.user.name,
+        actorRole: req.user.role === "admin" ? "Admin" : "Student",
+        action: "CORRECTION_REQUEST_SUBMITTED",
+        target: `${student.name} (${maskApaarId(student.apaarId)})`,
+        details: `Student requested correction on [${requestedFields.join(", ")}] — Reason: ${reason}`,
+        instituteId: institute.id,
+        studentId: student.id,
+        isDemo: Boolean(student.isDemo),
+      });
+
+      res.status(201).json(stripMongoMeta(doc.toObject()));
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Institution Officer or Admin approves/rejects a student correction request
+router.patch(
+  "/:id/correction-requests/:requestId",
+  requireAuth,
+  requireRole("institute", "admin"),
+  requireStudentAccess(),
+  async (req, res, next) => {
+    try {
+      const { student, institute } = await findStudentOrThrow(req.params.id);
+      if (req.user.role === "institute" && institute?.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before reviewing correction requests."
+        );
+      }
+
+      const requestDoc = await ProfileCorrectionRequest.findOne({
+        id: req.params.requestId,
+        studentId: student.id,
+      }).lean();
+      if (!requestDoc) {
+        throw new HttpError(404, "Correction request not found");
+      }
+      if (requestDoc.status !== "Pending") {
+        throw new HttpError(
+          409,
+          `This correction request has already been ${requestDoc.status.toLowerCase()}.`
+        );
+      }
+
+      const rawDecision = String(
+        req.body?.decision || req.body?.status || ""
+      ).trim();
+      if (!["Approved", "Rejected"].includes(rawDecision)) {
+        throw new HttpError(400, "Decision must be Approved or Rejected");
+      }
+      const reviewNote = String(req.body?.reviewNote || req.body?.note || "").trim();
+      const now = new Date().toISOString();
+
+      if (rawDecision === "Approved") {
+        const appliedValues = requestDoc.requestedValues || {};
+        if (appliedValues.apaarId) {
+          const dup = await Student.findOne({
+            id: { $ne: student.id },
+            apaarId: appliedValues.apaarId,
+          })
+            .select("id")
+            .lean();
+          if (dup) {
+            throw new HttpError(
+              409,
+              "Requested 12-digit APAAR ID is now registered to another student."
+            );
+          }
+        }
+
+        const studentUpdates = { ...appliedValues };
+        if (
+          student.institutionVerification?.status === "Verified" &&
+          student.apaarVerification?.status === "Verified"
+        ) {
+          studentUpdates.verifiedSnapshot = buildVerifiedSnapshot(
+            { ...student, ...studentUpdates },
+            institute,
+            `${req.user.name} (${req.user.role === "admin" ? "Platform Admin" : institute?.name || "Institution"})`,
+            now
+          );
+        }
+
+        await Student.updateOne({ id: student.id }, { $set: studentUpdates });
+        if (appliedValues.name) {
+          await User.updateOne(
+            { studentId: student.id },
+            { $set: { name: appliedValues.name } }
+          );
+        }
+      }
+
+      await ProfileCorrectionRequest.updateOne(
+        { id: requestDoc.id },
+        {
+          $set: {
+            status: rawDecision,
+            decidedAt: now,
+            reviewedBy: req.user.name,
+            reviewedByRole: req.user.role === "admin" ? "Admin" : "Institute",
+            reviewNote,
+          },
+        }
+      );
+
+      await Notification.create({
+        id: createId("not"),
+        studentId: student.id,
+        category: "Profile",
+        title: `Correction request ${rawDecision}`,
+        message:
+          rawDecision === "Approved"
+            ? `${req.user.name} approved your correction request for ${requestDoc.requestedFields.join(", ")}.`
+            : `${req.user.name} rejected your correction request for ${requestDoc.requestedFields.join(", ")}${reviewNote ? `: ${reviewNote}` : "."}`,
+        timestamp: now,
+        read: false,
+        sortOrder: Date.now(),
+      });
+
+      await pushStudentActivity(student.id, {
+        title: `Correction request ${rawDecision.toLowerCase()}`,
+        detail: `${requestDoc.requestedFields.join(", ")}${reviewNote ? ` · ${reviewNote}` : ""}`,
         type: "profile",
       });
 
       await appendAuditLog({
         actorName: req.user.name,
-        actorRole:
-          req.user.role === "admin"
-            ? "Admin"
-            : req.user.role === "institute"
-              ? "Institute"
-              : "Student",
-        action: "PROFILE_UPDATED",
-        target: updates.name || student.name,
-        details: "Student updated profile information",
+        actorRole: req.user.role === "admin" ? "Admin" : "Institute",
+        action:
+          rawDecision === "Approved"
+            ? "CORRECTION_REQUEST_APPROVED"
+            : "CORRECTION_REQUEST_REJECTED",
+        target: `${student.name} (${maskApaarId(student.apaarId)})`,
+        details: `${rawDecision} correction for [${requestDoc.requestedFields.join(", ")}]${reviewNote ? ` | Note: ${reviewNote}` : ""}`,
         instituteId: student.instituteId,
         studentId: student.id,
         isDemo: Boolean(student.isDemo),
       });
 
-      const { student: updated } = await findStudentOrThrow(student.id);
-      res.json(updated);
+      const updatedReq = await ProfileCorrectionRequest.findOne({
+        id: requestDoc.id,
+      }).lean();
+      const { student: updatedStudent } = await findStudentOrThrow(student.id);
+
+      res.json({
+        request: stripMongoMeta(updatedReq),
+        student: updatedStudent,
+      });
     } catch (err) {
       next(err);
     }
@@ -1213,9 +1871,31 @@ router.post(
             apaarVerification: nextVerification,
             institutionVerification: nextInstitutionVerification,
             officialVerification: nextOfficialVerification,
+            verifiedSnapshot: null,
+            consentGiven: false,
+            status: "Active",
           },
         }
       );
+
+      const rev = await revokeActiveStudentTokens({
+        studentId: student.id,
+        actorName: req.user.name,
+        actorRole: req.user.role === "admin" ? "Admin" : "Student",
+        reason: "New APAAR verification submission requires fresh institutional approval",
+      });
+      if (rev.modifiedCount > 0) {
+        await appendAuditLog({
+          actorName: req.user.name,
+          actorRole: req.user.role === "admin" ? "Admin" : "Student",
+          action: "QR_REVOKED",
+          target: `${student.name} (${maskApaarId(cleaned)})`,
+          details: `Revoked ${rev.modifiedCount} active QR token(s) on fresh APAAR submission`,
+          instituteId: student.instituteId,
+          studentId: student.id,
+          isDemo: Boolean(student.isDemo),
+        });
+      }
 
       await Notification.create({
         id: createId("not"),
@@ -1256,18 +1936,34 @@ router.post(
   }
 );
 
-// Simulate APAAR verification status
+// Simulate APAAR verification status (strictly forbidden for student role)
 router.patch(
   "/:id/apaar-verify",
   requireAuth,
   requireStudentAccess(),
   async (req, res, next) => {
     try {
-      const { student } = await findStudentOrThrow(req.params.id);
-      if (!student.isDemo && req.user.role === "student") {
+      const { student, institute } = await findStudentOrThrow(req.params.id);
+      if (req.user.role === "student") {
+        await appendAuditLog({
+          actorName: req.user.name,
+          actorRole: "Student",
+          action: "UNAUTHORIZED_MODIFICATION_BLOCKED",
+          target: `${student.name} (${maskApaarId(student.apaarId)})`,
+          details: "Blocked student attempt to directly modify verification status",
+          instituteId: student.instituteId,
+          studentId: student.id,
+          isDemo: Boolean(student.isDemo),
+        });
         throw new HttpError(
           403,
-          "Demo APAAR simulation is disabled for registered student accounts. Submit your 12-digit APAAR ID for institution verification."
+          "Students cannot directly modify verification status. Institutional verification must be completed by an authorized institution officer or Platform Admin."
+        );
+      }
+      if (req.user.role === "institute" && institute?.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before updating verification simulation."
         );
       }
       const status = String(req.body?.status || "").trim();
@@ -1316,7 +2012,9 @@ router.patch(
         status:
           student.institutionVerification?.status === "Verified"
             ? "Verified"
-            : status,
+            : status === "Verified"
+              ? student.apaarVerification?.status || "Pending"
+              : status,
         reviewedAt: now,
         correctionNote: computedNote,
         history: [

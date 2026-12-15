@@ -10,7 +10,12 @@ import { AuditLog } from "../models/AuditLog.js";
 import { Document } from "../models/Document.js";
 import { Institution } from "../models/Institution.js";
 import { Notification } from "../models/Notification.js";
+import { ProfileCorrectionRequest } from "../models/ProfileCorrectionRequest.js";
 import { Student } from "../models/Student.js";
+import {
+  buildVerifiedSnapshot,
+  revokeActiveStudentTokens,
+} from "../services/integrityService.js";
 import { User } from "../models/User.js";
 import { VerificationHistory } from "../models/VerificationHistory.js";
 import {
@@ -249,6 +254,13 @@ router.get(
         5
       ).map((b) => ({ month: b.month, verifications: b.count }));
 
+      const correctionReqsRaw = await ProfileCorrectionRequest.find({
+        studentId: { $in: Array.from(scopedStudentIds) },
+      })
+        .sort({ sortOrder: -1 })
+        .lean();
+      const correctionRequests = correctionReqsRaw.map(stripMongoMeta);
+
       res.json({
         scope,
         users,
@@ -256,6 +268,7 @@ router.get(
         students,
         documents: allDocuments,
         verificationItems,
+        correctionRequests,
         announcements,
         auditLogs,
         consentEvents,
@@ -536,10 +549,37 @@ router.patch(
         throw new HttpError(400, "Invalid record status");
       }
 
+      const isRestricted = nextStatus === "Restricted" || nextStatus === "Inactive";
       await Student.updateOne(
         { id: student.id },
-        { $set: { recordStatus: nextStatus } }
+        {
+          $set: {
+            recordStatus: nextStatus,
+            ...(isRestricted ? { consentGiven: false } : {}),
+          },
+        }
       );
+
+      if (isRestricted) {
+        const rev = await revokeActiveStudentTokens({
+          studentId: student.id,
+          actorName: req.user.name,
+          actorRole: "Admin",
+          reason: `Academic record status set to ${nextStatus}`,
+        });
+        if (rev.modifiedCount > 0) {
+          await appendAuditLog({
+            actorName: req.user.name,
+            actorRole: "Admin",
+            action: "QR_REVOKED",
+            target: `${student.name} (${maskApaarId(student.apaarId)})`,
+            details: `Revoked ${rev.modifiedCount} active QR token(s) because recordStatus set to ${nextStatus}`,
+            instituteId: student.instituteId,
+            studentId: student.id,
+            isDemo: Boolean(student.isDemo),
+          });
+        }
+      }
 
       await appendAuditLog({
         actorName: req.user.name,
@@ -584,7 +624,23 @@ router.patch(
         throw new HttpError(400, "Invalid verification status");
       }
 
-      if (status === "Verified" && !isValidApaar(student.apaarId)) {
+      const isInstitutionTrack = track === "institution" || track === "both";
+      if (
+        isInstitutionTrack &&
+        status === "Verified" &&
+        !student.isDemo &&
+        (!student.instituteId ||
+          student.institutionLinkStatus !== "linked" ||
+          !institute ||
+          institute.status !== "approved")
+      ) {
+        throw new HttpError(
+          400,
+          "Student must be actively linked to an approved institution before verification can be marked Verified."
+        );
+      }
+
+      if (isInstitutionTrack && status === "Verified" && !isValidApaar(student.apaarId)) {
         throw new HttpError(
           400,
           "Cannot verify APAAR status until a valid 12-digit APAAR ID is submitted."
@@ -678,19 +734,59 @@ router.patch(
           ? student.consentGiven
             ? "Verified"
             : "Consent Off"
-          : student.status;
+          : "Active";
+
+      let nextSnapshot = student.verifiedSnapshot || null;
+      const updatePayload = {
+        apaarVerification: nextVerification,
+        institutionVerification: nextInstitutionVerification,
+        officialVerification: nextOfficialVerification,
+        status: nextStudentStatus,
+      };
+
+      if (isInstitutionTrack) {
+        if (nextInstitutionVerification.status === "Verified") {
+          nextSnapshot = buildVerifiedSnapshot(
+            student,
+            institute,
+            nextInstitutionVerification.verifiedBy,
+            now
+          );
+          updatePayload.verifiedSnapshot = nextSnapshot;
+        } else {
+          nextSnapshot = null;
+          updatePayload.verifiedSnapshot = null;
+          updatePayload.consentGiven = false;
+        }
+      }
 
       await Student.updateOne(
         { id: student.id },
         {
-          $set: {
-            apaarVerification: nextVerification,
-            institutionVerification: nextInstitutionVerification,
-            officialVerification: nextOfficialVerification,
-            status: nextStudentStatus,
-          },
+          $set: updatePayload,
         }
       );
+
+      if (isInstitutionTrack && nextInstitutionVerification.status !== "Verified") {
+        const rev = await revokeActiveStudentTokens({
+          studentId: student.id,
+          actorName: req.user.name,
+          actorRole: req.user.role === "admin" ? "Admin" : "Institute",
+          reason: `Institution verification status set to ${nextInstitutionVerification.status}`,
+        });
+        if (rev.modifiedCount > 0) {
+          await appendAuditLog({
+            actorName: req.user.name,
+            actorRole: req.user.role === "admin" ? "Admin" : "Institute",
+            action: "QR_REVOKED",
+            target: `${student.name} (${maskApaarId(student.apaarId)})`,
+            details: `Revoked ${rev.modifiedCount} active QR token(s) when verification became ${nextInstitutionVerification.status}`,
+            instituteId: student.instituteId,
+            studentId: student.id,
+            isDemo: Boolean(student.isDemo),
+          });
+        }
+      }
 
       await Notification.create({
         id: createId("not"),

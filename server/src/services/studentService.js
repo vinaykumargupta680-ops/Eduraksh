@@ -4,8 +4,13 @@ import { Department } from "../models/Department.js";
 import { Document } from "../models/Document.js";
 import { Institution } from "../models/Institution.js";
 import { Notification } from "../models/Notification.js";
+import { ProfileCorrectionRequest } from "../models/ProfileCorrectionRequest.js";
 import { Student } from "../models/Student.js";
 import { VerificationRequest } from "../models/VerificationRequest.js";
+import {
+  hasValidIdentitySnapshot,
+  sanitizeSnapshotForClient,
+} from "./integrityService.js";
 import {
   calculateCgpa,
   createId,
@@ -102,11 +107,19 @@ export function isStudentQrEligible(student, institute) {
 
   const instVerified = student.institutionVerification?.status === "Verified";
   const apaarVerified = student.apaarVerification?.status === "Verified";
-  if (!instVerified && !apaarVerified) {
+  if (!instVerified || !apaarVerified) {
     return {
       eligible: false,
       reason:
-        "Identity / APAAR verification must be approved by your institution before enabling QR sharing.",
+        "Identity and APAAR verification must both be approved by your institution before enabling QR sharing.",
+    };
+  }
+
+  const snapshotCheck = hasValidIdentitySnapshot(student);
+  if (!snapshotCheck.valid) {
+    return {
+      eligible: false,
+      reason: snapshotCheck.reason,
     };
   }
 
@@ -154,7 +167,7 @@ export async function hydrateStudents(studentDocs, instituteMap) {
     ...new Set(studentDocs.map((s) => s.instituteId).filter(Boolean)),
   ];
 
-  const [records, documents, requests, notifications, departments] =
+  const [records, documents, requests, correctionRequests, notifications, departments] =
     await Promise.all([
       AcademicRecord.find({ studentId: { $in: studentIds } })
         .sort({ sortOrder: 1 })
@@ -163,6 +176,9 @@ export async function hydrateStudents(studentDocs, instituteMap) {
         .sort({ sortOrder: -1 })
         .lean(),
       VerificationRequest.find({ studentId: { $in: studentIds } })
+        .sort({ sortOrder: -1 })
+        .lean(),
+      ProfileCorrectionRequest.find({ studentId: { $in: studentIds } })
         .sort({ sortOrder: -1 })
         .lean(),
       Notification.find({ studentId: { $in: studentIds } })
@@ -193,6 +209,7 @@ export async function hydrateStudents(studentDocs, instituteMap) {
   const recMap = groupBy(records);
   const docMap = groupBy(documents);
   const reqMap = groupBy(requests);
+  const corrReqMap = groupBy(correctionRequests);
   const notifMap = groupBy(notifications);
 
   return studentDocs.map((raw) => {
@@ -259,7 +276,9 @@ export async function hydrateStudents(studentDocs, instituteMap) {
       records: studentRecords,
       documents: docMap.get(s.id) || [],
       verificationRequests: reqMap.get(s.id) || [],
+      correctionRequests: corrReqMap.get(s.id) || [],
       notifications: notifMap.get(s.id) || [],
+      verifiedSnapshot: sanitizeSnapshotForClient(s.verifiedSnapshot),
       consentHistory: s.consentHistory || [],
       schooling: s.schooling || {},
       backlogs: s.backlogs || [],

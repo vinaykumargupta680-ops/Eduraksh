@@ -63,6 +63,10 @@ const studentSchema = new mongoose.Schema(
         note: "Simulated format verification only; official government APAAR API is not connected.",
       }),
     },
+    verifiedSnapshot: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     schooling: {
       type: mongoose.Schema.Types.Mixed,
       default: () => ({}),

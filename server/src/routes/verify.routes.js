@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import { Router } from "express";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { AcademicRecord } from "../models/AcademicRecord.js";
@@ -6,6 +5,12 @@ import { Institution } from "../models/Institution.js";
 import { Student } from "../models/Student.js";
 import { VerificationHistory } from "../models/VerificationHistory.js";
 import { VerificationToken } from "../models/VerificationToken.js";
+import {
+  buildPublicVerifiedAcademicFields,
+  generateSecureVerificationToken,
+  isValidVerificationTokenFormat,
+  revokeActiveStudentTokens,
+} from "../services/integrityService.js";
 import {
   appendAuditLog,
   isStudentQrEligible,
@@ -17,6 +22,48 @@ import { calculateCgpa, createId, maskApaarId } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
 const router = Router();
+
+function setNoCacheHeaders(res) {
+  res.set({
+    "Cache-Control":
+      "no-store, no-cache, must-revalidate, proxy-revalidate, private",
+    Pragma: "no-cache",
+    Expires: "0",
+    "Surrogate-Control": "no-store",
+  });
+}
+
+async function recordBlockedVerificationAttempt({
+  student,
+  token,
+  outcome,
+  auditDetails,
+}) {
+  const now = new Date().toISOString();
+  if (student?.id) {
+    await VerificationHistory.create({
+      id: createId("vh"),
+      studentId: student.id,
+      token,
+      verifiedAt: now,
+      verifierLabel: "Public QR Verification",
+      outcome,
+      sortOrder: Date.now(),
+    });
+  }
+  await appendAuditLog({
+    actorName: "Public Verifier",
+    actorRole: "Verifier",
+    action: "VERIFY_BLOCKED",
+    target: student
+      ? `${student.name} (${maskApaarId(student.apaarId)})`
+      : `Token ${token.slice(0, 18)}`,
+    details: auditDetails,
+    instituteId: student?.instituteId || null,
+    studentId: student?.id || null,
+    isDemo: Boolean(student?.isDemo),
+  });
+}
 
 router.post(
   "/generate",
@@ -54,13 +101,42 @@ router.post(
         ? await Institution.findOne({ id: student.instituteId }).lean()
         : null;
       const institute = stripMongoMeta(instDoc);
+      if (req.user.role === "institute" && institute?.status !== "approved") {
+        throw new HttpError(
+          403,
+          "Platform Admin approval is required before generating student QR passes."
+        );
+      }
+
       const eligibility = isStudentQrEligible(student, institute);
       if (!eligibility.eligible) {
         throw new HttpError(403, eligibility.reason);
       }
 
-      const shortId = student.id.replace(/^stu-/, "").slice(0, 8);
-      const token = `er-${shortId}-${crypto.randomBytes(3).toString("hex")}`;
+      const actorRoleLabel =
+        req.user.role === "institute"
+          ? "Institute"
+          : req.user.role.toUpperCase();
+      const revokedPrev = await revokeActiveStudentTokens({
+        studentId: student.id,
+        actorName: req.user.name,
+        actorRole: actorRoleLabel,
+        reason: "Superseded by regenerated QR verification pass",
+      });
+      if (revokedPrev.modifiedCount > 0) {
+        await appendAuditLog({
+          actorName: req.user.name,
+          actorRole: actorRoleLabel,
+          action: "QR_REVOKED",
+          target: `${student.name} (${maskApaarId(student.apaarId)})`,
+          details: `Revoked ${revokedPrev.modifiedCount} previous active QR token(s) on QR regeneration`,
+          instituteId: student.instituteId,
+          studentId: student.id,
+          isDemo: Boolean(student.isDemo),
+        });
+      }
+
+      const token = generateSecureVerificationToken();
       const createdAt = new Date().toISOString();
       const expiresAt = new Date(
         Date.now() + 7 * 24 * 60 * 60 * 1000
@@ -77,15 +153,13 @@ router.post(
 
       await appendAuditLog({
         actorName: req.user.name,
-        actorRole:
-          req.user.role === "institute"
-            ? "Institute"
-            : req.user.role.toUpperCase(),
+        actorRole: actorRoleLabel,
         action: "QR_GENERATED",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
-        details: `Generated verification token ${token}`,
+        details: `Generated high-entropy verification token ${token}`,
         instituteId: student.instituteId,
         studentId: student.id,
+        isDemo: Boolean(student.isDemo),
       });
 
       res.status(201).json({
@@ -94,6 +168,7 @@ router.post(
         createdAt,
         expiresAt,
         revoked: false,
+        revokedPreviousCount: revokedPrev.modifiedCount,
       });
     } catch (err) {
       next(err);
@@ -101,30 +176,85 @@ router.post(
   }
 );
 
-// Public verification endpoint (consent-first, no auth required)
+// Public verification endpoint (consent-first, anti-cache, server-validated)
 router.get("/:token", async (req, res, next) => {
   try {
+    setNoCacheHeaders(res);
+
     const token = String(req.params.token || "").trim();
     const recordHistory = req.query.recordHistory !== "false";
 
+    if (!isValidVerificationTokenFormat(token)) {
+      if (recordHistory) {
+        await recordBlockedVerificationAttempt({
+          student: null,
+          token: token || "malformed",
+          outcome: "Blocked (Invalid Token Format)",
+          auditDetails: "Verification rejected due to malformed or tampered token format",
+        });
+      }
+      throw new HttpError(404, "Verification Failed: Invalid or tampered link");
+    }
+
     const tokenRecord = await VerificationToken.findOne({ token }).lean();
     if (!tokenRecord) {
+      if (recordHistory) {
+        await recordBlockedVerificationAttempt({
+          student: null,
+          token,
+          outcome: "Blocked (Unknown Token)",
+          auditDetails: `Verification rejected: unrecognized token ${token.slice(0, 18)}`,
+        });
+      }
       throw new HttpError(404, "Verification Failed: Invalid or expired link");
     }
 
-    if (tokenRecord.revoked || new Date(tokenRecord.expiresAt) < new Date()) {
-      throw new HttpError(410, "Verification Failed: Invalid or expired link");
+    const student = await Student.findOne({ id: tokenRecord.studentId }).lean();
+    const instDoc = student?.instituteId
+      ? await Institution.findOne({ id: student.instituteId }).lean()
+      : null;
+    const institute = stripMongoMeta(instDoc);
+
+    if (tokenRecord.revoked) {
+      if (recordHistory) {
+        await recordBlockedVerificationAttempt({
+          student,
+          token,
+          outcome: "Blocked (Revoked Token)",
+          auditDetails: `Verification blocked: QR token ${token} is revoked (${tokenRecord.revokeReason || "superseded or reset"})`,
+        });
+      }
+      throw new HttpError(
+        410,
+        "Verification Failed: This QR token has been revoked"
+      );
     }
 
-    const student = await Student.findOne({ id: tokenRecord.studentId }).lean();
+    if (new Date(tokenRecord.expiresAt) < new Date()) {
+      if (recordHistory) {
+        await recordBlockedVerificationAttempt({
+          student,
+          token,
+          outcome: "Blocked (Expired Token)",
+          auditDetails: `Verification blocked: QR token ${token} expired at ${tokenRecord.expiresAt}`,
+        });
+      }
+      throw new HttpError(410, "Verification Failed: QR token has expired");
+    }
+
     if (!student) {
       throw new HttpError(404, "Verification Failed: Invalid or expired link");
     }
 
-    const instDoc = await Institution.findOne({ id: student.instituteId }).lean();
-    const institute = stripMongoMeta(instDoc);
-
     if (institute && institute.status !== "approved") {
+      if (recordHistory) {
+        await recordBlockedVerificationAttempt({
+          student,
+          token,
+          outcome: "Blocked (Institute Unapproved)",
+          auditDetails: `Verification blocked: institution status is ${institute.status}`,
+        });
+      }
       throw new HttpError(
         403,
         "Verification Failed: Institute accreditation is not active"
@@ -133,30 +263,30 @@ router.get("/:token", async (req, res, next) => {
 
     const eligibility = isStudentQrEligible(student, institute);
     if (!eligibility.eligible) {
+      if (recordHistory) {
+        const isIdentityMismatch =
+          eligibility.reason.toLowerCase().includes("changed") ||
+          eligibility.reason.toLowerCase().includes("snapshot") ||
+          eligibility.reason.toLowerCase().includes("re-verification");
+        await recordBlockedVerificationAttempt({
+          student,
+          token,
+          outcome: isIdentityMismatch
+            ? "Blocked (Re-verification Required)"
+            : "Blocked (Verification Required)",
+          auditDetails: `Verification blocked: ${eligibility.reason}`,
+        });
+      }
       throw new HttpError(403, `Verification Failed: ${eligibility.reason}`);
     }
 
     if (!student.consentGiven) {
       if (recordHistory) {
-        const now = new Date().toISOString();
-        await VerificationHistory.create({
-          id: createId("vh"),
-          studentId: student.id,
+        await recordBlockedVerificationAttempt({
+          student,
           token,
-          verifiedAt: now,
-          verifierLabel: "Public QR Verification",
           outcome: "Blocked (Consent Off)",
-          sortOrder: Date.now(),
-        });
-        await appendAuditLog({
-          actorName: "Public Verifier",
-          actorRole: "Verifier",
-          action: "VERIFY_BLOCKED",
-          target: `${student.name} (${maskApaarId(student.apaarId)})`,
-          details: "Verification blocked because student consent is turned OFF",
-          instituteId: student.instituteId,
-          studentId: student.id,
-          isDemo: Boolean(student.isDemo),
+          auditDetails: "Verification blocked because student consent is turned OFF",
         });
       }
       throw new HttpError(
@@ -218,6 +348,8 @@ router.get("/:token", async (req, res, next) => {
       );
     const latestAmended = amendedRecords[0] || null;
 
+    const verifiedPublic = buildPublicVerifiedAcademicFields(student, institute);
+
     res.json({
       valid: true,
       isDemo: Boolean(student.isDemo),
@@ -227,17 +359,22 @@ router.get("/:token", async (req, res, next) => {
           : student.isDemo
             ? "DEMO_SIMULATED"
             : "INSTITUTION_ONLY",
-      name: student.name,
-      apaarId: maskApaarId(student.apaarId),
-      course: student.course || "Not Provided",
-      branch: student.branch || "Not Provided",
-      admissionYear: Number(student.admissionYear),
+      name: verifiedPublic.name,
+      apaarId: verifiedPublic.apaarMasked,
+      course: verifiedPublic.course || "Not Provided",
+      branch: verifiedPublic.branch || "Not Provided",
+      enrollmentNo: verifiedPublic.enrollmentNo || "",
+      admissionYear: verifiedPublic.admissionYear || Number(student.admissionYear),
+      university: verifiedPublic.university || "",
       institute:
+        verifiedPublic.instituteName ||
         institute?.name ||
         (student.institutionLinkStatus === "pending_approval"
           ? "Institution Link Pending"
           : "Institution Not Linked"),
       instituteCode: institute?.code || "UNLINKED",
+      institutionVerifiedAt: verifiedPublic.verifiedAt,
+      institutionVerifiedBy: verifiedPublic.verifiedBy,
       verifiedAt,
       semestersCompleted: records.length,
       totalCredits,
@@ -254,6 +391,7 @@ router.get("/:token", async (req, res, next) => {
       officialApaarStatus:
         student.officialVerification?.status || "Not Connected (Simulation Only)",
       officialApaarMode: student.officialVerification?.mode || "SIMULATED",
+      officialNadStatus: "Not Connected (Simulation Only)",
       aicteStatus: institute
         ? institute.status === "approved"
           ? "Platform Admin Approved"
@@ -267,8 +405,8 @@ router.get("/:token", async (req, res, next) => {
         ? `${latestAmended.semester} updated (${latestAmended.correctionReason || "Academic revision"})`
         : "",
       consentNote: student.isDemo
-        ? "Data shared with student's consent · Demo / Simulated Official APAAR Verification"
-        : "Data shared with student's consent · Institution Verified Record (Official APAAR & AICTE APIs Not Connected)",
+        ? "Data shared with student's consent · Demo / Simulated Official APAAR Verification (Official APAAR, NAD & AICTE APIs Not Connected)"
+        : "Data shared with student's consent · Approved Institutional Record Only (Official APAAR, NAD & AICTE APIs Not Connected)",
     });
   } catch (err) {
     next(err);

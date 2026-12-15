@@ -9,6 +9,7 @@ import { AuditLog } from "../models/AuditLog.js";
 import { Department } from "../models/Department.js";
 import { Institution } from "../models/Institution.js";
 import { Notification } from "../models/Notification.js";
+import { ProfileCorrectionRequest } from "../models/ProfileCorrectionRequest.js";
 import { Student } from "../models/Student.js";
 import { User } from "../models/User.js";
 import { VerificationHistory } from "../models/VerificationHistory.js";
@@ -165,7 +166,7 @@ instituteDashboardRouter.get(
 
       const isSeededDemoInst = Boolean(institute.isDemo) || ["inst-1", "inst-2"].includes(institute.id);
 
-      const [departmentsRaw, announcementsRaw, auditLogsRaw, pendingLinkDocs] =
+      const [departmentsRaw, announcementsRaw, auditLogsRaw, pendingLinkDocs, correctionRequestsRaw] =
         await Promise.all([
           Department.find({ instituteId: institute.id })
             .sort({ sortOrder: -1 })
@@ -198,10 +199,16 @@ instituteDashboardRouter.get(
           })
             .sort({ sortOrder: -1 })
             .lean(),
+          ProfileCorrectionRequest.find({
+            instituteId: institute.id,
+          })
+            .sort({ sortOrder: -1 })
+            .lean(),
         ]);
 
       const departments = departmentsRaw.map(stripMongoMeta);
       const announcements = announcementsRaw.map(stripMongoMeta);
+      const correctionRequests = correctionRequestsRaw.map(stripMongoMeta);
       const pendingStudentLinks = pendingLinkDocs.map((s) => ({
         ...stripMongoMeta(s),
         apaarId: s.apaarId ? maskApaarId(s.apaarId) : "",
@@ -228,6 +235,7 @@ instituteDashboardRouter.get(
         documents,
         departments,
         verificationRequests,
+        correctionRequests,
         pendingStudentLinks,
         announcements,
         auditLogs,
@@ -236,6 +244,9 @@ instituteDashboardRouter.get(
           totalStudents: students.length,
           verifiedStudents,
           pendingVerifications,
+          pendingCorrectionRequests: correctionRequests.filter(
+            (r) => r.status === "Pending"
+          ).length,
           recordsAdded: recordsCount,
           totalRecords: recordsCount,
           documentsTotal: documents.length,
