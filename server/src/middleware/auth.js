@@ -51,96 +51,115 @@ export const signAuthToken = (user, sessionMeta = {}) =>
     { expiresIn: env.jwtExpiresIn }
   );
 
-export async function requireAuth(req, _res, next) {
-  try {
-    const cookies = parseCookies(req.headers.cookie);
-    const cookieToken = cookies[SESSION_COOKIE_NAME] || "";
-    const header = req.headers.authorization || "";
-    const bearerToken = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-
-    const rawToken = cookieToken || bearerToken;
-    const authTransport = cookieToken ? "cookie" : "bearer";
-
-    if (!rawToken) {
-      throw new HttpError(401, "Authentication required");
-    }
-
-    let payload;
+function createAuthMiddleware({ allowIncompleteOnboarding = false } = {}) {
+  return async (req, _res, next) => {
     try {
-      payload = jwt.verify(rawToken, env.jwtSecret);
-    } catch {
-      throw new HttpError(401, "Invalid or expired session token");
-    }
+      const cookies = parseCookies(req.headers.cookie);
+      const cookieToken = cookies[SESSION_COOKIE_NAME] || "";
+      const header = req.headers.authorization || "";
+      const bearerToken = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
 
-    if (!payload.sid || !payload.tid) {
-      throw new HttpError(401, "Session expired. Please sign in again.");
-    }
+      const rawToken = cookieToken || bearerToken;
+      const authTransport = cookieToken ? "cookie" : "bearer";
 
-    const session = await AuthSession.findOne({ id: payload.sid }).lean();
-    if (!session || session.revokedAt) {
-      throw new HttpError(401, "Session has been revoked. Please sign in again.");
-    }
-    if (new Date(session.expiresAt) <= new Date()) {
-      throw new HttpError(401, "Session expired. Please sign in again.");
-    }
-    if (!timingSafeStringEqual(session.tokenId, payload.tid)) {
-      throw new HttpError(
-        401,
-        "Session token rotated or invalidated. Please sign in again."
-      );
-    }
-
-    // Enforce CSRF protection on state-changing cookie-authenticated requests
-    if (
-      authTransport === "cookie" &&
-      !["GET", "HEAD", "OPTIONS"].includes(req.method)
-    ) {
-      const origin = String(req.headers.origin || "").replace(/\/+$/, "");
-      if (
-        origin &&
-        !env.clientOrigins.includes("*") &&
-        !env.clientOrigins.includes(origin)
-      ) {
-        throw new HttpError(403, "Blocked cross-origin state-changing request");
+      if (!rawToken) {
+        throw new HttpError(401, "Authentication required");
       }
 
-      const headerCsrf = String(req.headers["x-csrf-token"] || "").trim();
-      const cookieCsrf = String(cookies[CSRF_COOKIE_NAME] || "").trim();
-      if (
-        !headerCsrf ||
-        !timingSafeStringEqual(headerCsrf, session.csrfToken) ||
-        (cookieCsrf && !timingSafeStringEqual(cookieCsrf, headerCsrf))
-      ) {
-        throw new HttpError(403, "Invalid or missing CSRF protection token");
+      let payload;
+      try {
+        payload = jwt.verify(rawToken, env.jwtSecret);
+      } catch {
+        throw new HttpError(401, "Invalid or expired session token");
       }
-    }
 
-    const user = await User.findOne({ id: payload.sub }).lean();
-    if (!user) {
-      throw new HttpError(401, "Session account no longer exists");
-    }
-    if (user.status === "Suspended") {
-      throw new HttpError(
-        403,
-        "This account has been suspended by Platform Admin."
-      );
-    }
+      if (!payload.sid || !payload.tid) {
+        throw new HttpError(401, "Session expired. Please sign in again.");
+      }
 
-    let institution = null;
-    if (user.role === "institute" && user.instituteId) {
-      institution = await Institution.findOne({ id: user.instituteId })
-        .select("id name status")
-        .lean();
-    }
+      const session = await AuthSession.findOne({ id: payload.sid }).lean();
+      if (!session || session.revokedAt) {
+        throw new HttpError(401, "Session has been revoked. Please sign in again.");
+      }
+      if (new Date(session.expiresAt) <= new Date()) {
+        throw new HttpError(401, "Session expired. Please sign in again.");
+      }
+      if (!timingSafeStringEqual(session.tokenId, payload.tid)) {
+        throw new HttpError(
+          401,
+          "Session token rotated or invalidated. Please sign in again."
+        );
+      }
 
-    req.session = session;
-    req.authTransport = authTransport;
-    req.user = buildSafeSessionUser(user, institution);
-    return next();
-  } catch (err) {
-    return next(err);
-  }
+      // Enforce CSRF protection on state-changing cookie-authenticated requests
+      if (
+        authTransport === "cookie" &&
+        !["GET", "HEAD", "OPTIONS"].includes(req.method)
+      ) {
+        const origin = String(req.headers.origin || "").replace(/\/+$/, "");
+        if (
+          origin &&
+          !env.clientOrigins.includes("*") &&
+          !env.clientOrigins.includes(origin)
+        ) {
+          throw new HttpError(403, "Blocked cross-origin state-changing request");
+        }
+
+        const headerCsrf = String(req.headers["x-csrf-token"] || "").trim();
+        const cookieCsrf = String(cookies[CSRF_COOKIE_NAME] || "").trim();
+        if (
+          !headerCsrf ||
+          !timingSafeStringEqual(headerCsrf, session.csrfToken) ||
+          (cookieCsrf && !timingSafeStringEqual(cookieCsrf, headerCsrf))
+        ) {
+          throw new HttpError(403, "Invalid or missing CSRF protection token");
+        }
+      }
+
+      const user = await User.findOne({ id: payload.sub }).lean();
+      if (!user) {
+        throw new HttpError(401, "Session account no longer exists");
+      }
+      if (user.status === "Suspended") {
+        throw new HttpError(
+          403,
+          "This account has been suspended by Platform Admin."
+        );
+      }
+
+      if (user.onboardingRequired && !allowIncompleteOnboarding) {
+        const err = new HttpError(
+          403,
+          "Complete your student registration and onboarding before accessing dashboards."
+        );
+        err.code = "ONBOARDING_REQUIRED";
+        throw err;
+      }
+
+      let institution = null;
+      if (user.role === "institute" && user.instituteId) {
+        institution = await Institution.findOne({ id: user.instituteId })
+          .select("id name status")
+          .lean();
+      }
+
+      req.session = session;
+      req.authTransport = authTransport;
+      req.user = buildSafeSessionUser(user, institution);
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
 }
+
+export const requireAuth = createAuthMiddleware({
+  allowIncompleteOnboarding: false,
+});
+
+export const requireAuthAllowIncomplete = createAuthMiddleware({
+  allowIncompleteOnboarding: true,
+});
 
 export const requireRole = (...allowedRoles) => (req, _res, next) => {
   if (!req.user) {

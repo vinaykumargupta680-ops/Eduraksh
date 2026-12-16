@@ -4,6 +4,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { useAuth } from "./context/useAuth";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Login from "./pages/Login";
+import CompleteRegistration from "./pages/CompleteRegistration";
 import Verify from "./pages/Verify";
 import StudentDetail from "./pages/StudentDetail";
 import StudentDashboard from "./pages/student/StudentDashboard";
@@ -15,6 +16,9 @@ function RoleHomeRedirect() {
   const { isAuthenticated, user } = useAuth();
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />;
+  }
+  if (user.onboardingRequired) {
+    return <Navigate to="/complete-registration" replace />;
   }
   return <Navigate to={homeByRole[user.role] || "/institute/dashboard"} replace />;
 }
@@ -38,6 +42,7 @@ export default function App() {
           {/* Direct Login entry on website root (/), plus /login and public QR Verify */}
           <Route path="/" element={<Login />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/complete-registration" element={<CompleteRegistration />} />
           <Route path="/verify/:token" element={<Verify />} />
 
           {/* Smart /dashboard redirect by authenticated role */}

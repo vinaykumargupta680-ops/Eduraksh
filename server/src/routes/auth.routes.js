@@ -7,7 +7,11 @@ import {
   isEmailOtpConfigured,
 } from "../integrations/emailProvider.js";
 import { getSmsProviderStatus, sendSmsOtp } from "../integrations/smsProvider.js";
-import { buildSafeSessionUser, requireAuth } from "../middleware/auth.js";
+import {
+  buildSafeSessionUser,
+  requireAuth,
+  requireAuthAllowIncomplete,
+} from "../middleware/auth.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
 import { AuthSession } from "../models/AuthSession.js";
 import { Institution } from "../models/Institution.js";
@@ -19,14 +23,23 @@ import {
   prepareRegistrationPayload,
 } from "../services/accountService.js";
 import {
+  cancelPendingGoogleRegistration,
   consumeGoogleLinkChallenge,
   consumeOAuthStateTransaction,
+  consumePendingGoogleRegistration,
   createGoogleAuthTransaction,
   createGoogleLinkChallenge,
+  createPendingGoogleRegistration,
   exchangeGoogleCodeForTokens,
+  getPendingGoogleRegistration,
+  validateGoogleOnboardingInput,
   verifyGoogleIdToken,
 } from "../services/googleAuthService.js";
-import { createOtpChallenge, consumeOtpChallenge } from "../services/otpService.js";
+import {
+  buildClientBindHash,
+  createOtpChallenge,
+  consumeOtpChallenge,
+} from "../services/otpService.js";
 import {
   createSessionForUser,
   listUserSessions,
@@ -42,10 +55,15 @@ import {
 } from "../services/studentService.js";
 import { createId, isValidEmail } from "../utils/apaar.js";
 import {
+  clearPendingRegistrationCookies,
   clearSessionCookies,
+  CSRF_COOKIE_NAME,
   parseCookies,
+  readPendingRegistrationCookie,
   SESSION_COOKIE_NAME,
   setOAuthStateCookie,
+  setPendingRegistrationCookies,
+  timingSafeStringEqual,
   verifyAndClearOAuthStateCookie,
 } from "../utils/cookies.js";
 import { HttpError } from "../utils/httpError.js";
@@ -114,7 +132,7 @@ async function loadUserInstitution(user) {
     .lean();
 }
 
-function redirectToClientLogin(res, params = {}) {
+function redirectToClientRoute(res, routePath = "/login", params = {}) {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== "") {
@@ -122,7 +140,78 @@ function redirectToClientLogin(res, params = {}) {
     }
   }
   const base = env.primaryClientOrigin.replace(/\/+$/, "");
-  return res.redirect(302, `${base}/login?${qs.toString()}`);
+  const cleanRoute = routePath.startsWith("/") ? routePath : `/${routePath}`;
+  const query = qs.toString();
+  return res.redirect(302, `${base}${cleanRoute}${query ? `?${query}` : ""}`);
+}
+
+function redirectToClientLogin(res, params = {}) {
+  return redirectToClientRoute(res, "/login", params);
+}
+
+function assertPendingRegistrationCsrf(req, expectedCsrfToken) {
+  const origin = String(req.headers.origin || "").replace(/\/+$/, "");
+  if (
+    origin &&
+    !env.clientOrigins.includes("*") &&
+    !env.clientOrigins.includes(origin)
+  ) {
+    throw new HttpError(403, "Blocked cross-origin registration request.");
+  }
+  const cookies = parseCookies(req.headers.cookie);
+  const headerCsrf = String(req.headers["x-csrf-token"] || "").trim();
+  const cookieCsrf = String(cookies[CSRF_COOKIE_NAME] || "").trim();
+  if (
+    !headerCsrf ||
+    !timingSafeStringEqual(headerCsrf, expectedCsrfToken) ||
+    (cookieCsrf && !timingSafeStringEqual(cookieCsrf, headerCsrf))
+  ) {
+    throw new HttpError(403, "Invalid or missing registration CSRF token.");
+  }
+}
+
+async function resolveActiveOnboardingContext(req) {
+  const pendingId = readPendingRegistrationCookie(req);
+  if (pendingId) {
+    const pending = await getPendingGoogleRegistration(pendingId, {
+      clientBindHash: buildClientBindHash(req, "google-pending"),
+    });
+    if (pending) {
+      return { mode: "pending_google", pending };
+    }
+  }
+
+  const cookies = parseCookies(req.headers.cookie);
+  const cookieToken = cookies[SESSION_COOKIE_NAME] || "";
+  const header = req.headers.authorization || "";
+  const bearerToken = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  const rawToken = cookieToken || bearerToken;
+  const authTransport = cookieToken ? "cookie" : "bearer";
+
+  if (!rawToken) return null;
+
+  let payload;
+  try {
+    payload = jwt.verify(rawToken, env.jwtSecret);
+  } catch {
+    return null;
+  }
+  if (!payload?.sid || !payload?.tid) return null;
+
+  const session = await AuthSession.findOne({ id: payload.sid }).lean();
+  if (!session || session.revokedAt || new Date(session.expiresAt) <= new Date()) {
+    return null;
+  }
+  if (!timingSafeStringEqual(session.tokenId, payload.tid)) {
+    return null;
+  }
+
+  const user = await User.findOne({ id: payload.sub }).lean();
+  if (!user || user.status === "Suspended" || !user.onboardingRequired) {
+    return null;
+  }
+
+  return { mode: "incomplete_account", user, session, authTransport };
 }
 
 async function resolveGoogleIdentity({ googleProfile, req, res }) {
@@ -221,30 +310,37 @@ async function resolveGoogleIdentity({ googleProfile, req, res }) {
     };
   }
 
-  // 3. Register brand-new Student account (NEVER auto-assigns institute/admin privileges)
-  const { user: createdUser } = await finalizeAccountCreation({
-    name: googleProfile.name,
-    email: googleProfile.email,
-    passwordHash: "",
-    role: "student",
-    googleSub: googleProfile.sub,
-    authProviders: ["google"],
-    emailVerified: true,
-    onboardingRequired: true,
-    sourceAction: "USER_REGISTERED_GOOGLE",
+  // 3. Do NOT auto-create a permanent account; establish a short-lived pending registration session
+  const pendingTx = await createPendingGoogleRegistration({
+    googleProfile,
+    clientBindHash: buildClientBindHash(req, "google-pending"),
   });
 
-  const { sessionJwt, csrfToken } = await createSessionForUser(
-    createdUser,
-    req,
-    { authMethod: "google", res }
-  );
+  clearSessionCookies(res);
+  setPendingRegistrationCookies(res, {
+    pendingId: pendingTx.id,
+    csrfToken: pendingTx.csrfToken,
+  });
+
+  await appendAuditLog({
+    actorName: googleProfile.name || googleProfile.email,
+    actorRole: "GUEST",
+    action: "GOOGLE_PENDING_REGISTRATION",
+    target: googleProfile.email,
+    details:
+      "Established short-lived Google pending registration session; awaiting explicit student onboarding completion",
+  });
 
   return {
-    outcome: "registered",
-    user: buildSafeSessionUser(createdUser, null),
-    csrfToken,
-    token: sessionJwt,
+    outcome: "pending_registration",
+    pendingRegistration: {
+      name: pendingTx.name,
+      email: pendingTx.email,
+      picture: pendingTx.picture || "",
+      emailVerified: true,
+      expiresAt: pendingTx.expiresAt,
+    },
+    csrfToken: pendingTx.csrfToken,
     onboardingRequired: true,
   };
 }
@@ -1007,9 +1103,17 @@ router.get("/google/callback", loginLimiter, async (req, res) => {
       });
     }
 
+    if (
+      outcome.outcome === "pending_registration" ||
+      outcome.onboardingRequired
+    ) {
+      return redirectToClientRoute(res, "/complete-registration", {
+        source: "google",
+      });
+    }
+
     return redirectToClientLogin(res, {
       google: "success",
-      ...(outcome.onboardingRequired ? { onboarding: "1" } : {}),
     });
   } catch (err) {
     return redirectToClientLogin(res, {
@@ -1048,13 +1152,264 @@ router.post("/google/verify-token", loginLimiter, async (req, res, next) => {
       });
     }
 
-    const status = outcome.outcome === "registered" ? 201 : 200;
-    return res.status(status).json({
+    if (outcome.outcome === "pending_registration") {
+      return res.status(200).json({
+        outcome: "pending_registration",
+        pendingRegistration: outcome.pendingRegistration,
+        csrfToken: outcome.csrfToken,
+        onboardingRequired: true,
+      });
+    }
+
+    return res.status(200).json({
+      outcome: "authenticated",
       user: outcome.user,
       csrfToken: outcome.csrfToken,
       token: outcome.token,
       onboardingRequired: outcome.onboardingRequired,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Inspect active Google pending registration OR incomplete Google account onboarding state
+router.get("/google/pending", async (req, res, next) => {
+  try {
+    const context = await resolveActiveOnboardingContext(req);
+    if (!context) {
+      throw new HttpError(
+        401,
+        "Your Google registration session is missing or expired. Please click Continue with Google again."
+      );
+    }
+
+    if (context.mode === "pending_google") {
+      res.setHeader("X-CSRF-Token", context.pending.csrfToken);
+      return res.json({
+        mode: "pending_google",
+        pendingRegistration: {
+          name: context.pending.name,
+          email: context.pending.email,
+          picture: context.pending.picture || "",
+          emailVerified: true,
+          dob: "",
+          gender: "",
+          mobile: "",
+          mobileVerified: false,
+          expiresAt: context.pending.expiresAt,
+        },
+        csrfToken: context.pending.csrfToken,
+      });
+    }
+
+    const student = context.user.studentId
+      ? await Student.findOne({ id: context.user.studentId }).lean()
+      : null;
+    res.setHeader("X-CSRF-Token", context.session.csrfToken);
+    return res.json({
+      mode: "incomplete_account",
+      pendingRegistration: {
+        name: context.user.name || "",
+        email: context.user.email,
+        picture: "",
+        emailVerified: Boolean(context.user.emailVerified),
+        dob: student?.dob || "",
+        gender: student?.gender || "",
+        mobile: context.user.mobile || student?.mobile || "",
+        mobileVerified: Boolean(context.user.mobileVerified),
+        expiresAt: context.session.expiresAt,
+      },
+      csrfToken: context.session.csrfToken,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Complete mandatory Google student onboarding & create/activate the Student account
+router.post(
+  "/google/complete-registration",
+  loginLimiter,
+  async (req, res, next) => {
+    try {
+      const context = await resolveActiveOnboardingContext(req);
+      if (!context) {
+        throw new HttpError(
+          401,
+          "Your Google registration session expired or was cancelled. Please click Continue with Google again."
+        );
+      }
+
+      if (context.mode === "pending_google") {
+        assertPendingRegistrationCsrf(req, context.pending.csrfToken);
+        const validated = validateGoogleOnboardingInput(req.body);
+
+        const consumed = await consumePendingGoogleRegistration(context.pending.id);
+        const { user: createdUser } = await finalizeAccountCreation({
+          name: validated.name,
+          email: consumed.email,
+          passwordHash: "",
+          role: "student",
+          googleSub: consumed.googleSub,
+          authProviders: ["google"],
+          emailVerified: true,
+          onboardingRequired: false,
+          dob: validated.dob,
+          gender: validated.gender,
+          mobile: validated.mobile,
+          termsAcceptedAt: new Date().toISOString(),
+          privacyAcceptedAt: new Date().toISOString(),
+          sourceAction: "USER_REGISTERED_GOOGLE",
+        });
+
+        const { sessionJwt, csrfToken } = await createSessionForUser(
+          createdUser,
+          req,
+          { authMethod: "google", res }
+        );
+        clearPendingRegistrationCookies(res);
+
+        return res.status(201).json({
+          user: buildSafeSessionUser(createdUser, null),
+          csrfToken,
+          token: sessionJwt,
+          onboardingCompleted: true,
+        });
+      }
+
+      // Incomplete existing Google student account finishing mandatory onboarding
+      if (context.authTransport === "cookie") {
+        assertPendingRegistrationCsrf(req, context.session.csrfToken);
+      }
+      const validated = validateGoogleOnboardingInput(req.body);
+      const nowIso = new Date().toISOString();
+
+      await User.updateOne(
+        { id: context.user.id },
+        {
+          $set: {
+            name: validated.name,
+            mobile: validated.mobile,
+            mobileVerified: false,
+            mobileVerifiedAt: null,
+            onboardingRequired: false,
+            termsAcceptedAt: nowIso,
+            privacyAcceptedAt: nowIso,
+            lastLogin: nowIso,
+          },
+        }
+      );
+
+      if (context.user.studentId) {
+        await Student.updateOne(
+          { id: context.user.studentId },
+          {
+            $set: {
+              name: validated.name,
+              dob: validated.dob,
+              gender: validated.gender,
+              mobile: validated.mobile,
+              mobileVerified: false,
+              mobileVerifiedAt: null,
+              emailVerified: true,
+              emailVerifiedAt: context.user.emailVerifiedAt || nowIso,
+              onboardingCompleted: true,
+              termsAcceptedAt: nowIso,
+              privacyAcceptedAt: nowIso,
+            },
+          }
+        );
+        await pushStudentAccessActivity(context.user.studentId, {
+          device: "Google Onboarding",
+          location: "Registration Completed",
+          status: "Success",
+        });
+      }
+
+      const updatedUser = await User.findOne({ id: context.user.id }).lean();
+      const inst = await loadUserInstitution(updatedUser);
+
+      await appendAuditLog({
+        actorName: updatedUser.name,
+        actorRole: updatedUser.role.toUpperCase(),
+        action: "GOOGLE_ONBOARDING_COMPLETED",
+        target: updatedUser.email,
+        details:
+          "Completed mandatory onboarding details and policy consent for existing Google account",
+        instituteId: updatedUser.instituteId || null,
+        studentId: updatedUser.studentId || null,
+        isDemo: Boolean(updatedUser.isDemo),
+      });
+
+      const rotated = await rotateSession(
+        context.session,
+        updatedUser,
+        context.authTransport === "cookie" ? res : null
+      );
+
+      return res.json({
+        user: buildSafeSessionUser(updatedUser, inst),
+        csrfToken: rotated?.csrfToken || context.session.csrfToken,
+        ...(context.authTransport !== "cookie" && rotated?.sessionJwt
+          ? { token: rotated.sessionJwt }
+          : {}),
+        onboardingCompleted: true,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Cancel pending registration safely without leaving or deleting permanent accounts
+router.post("/google/cancel-registration", async (req, res, next) => {
+  try {
+    const context = await resolveActiveOnboardingContext(req);
+    if (!context) {
+      clearPendingRegistrationCookies(res);
+      return res.json({ ok: true, cancelled: true });
+    }
+
+    if (context.mode === "pending_google") {
+      assertPendingRegistrationCsrf(req, context.pending.csrfToken);
+      await cancelPendingGoogleRegistration(context.pending.id);
+      clearPendingRegistrationCookies(res);
+
+      await appendAuditLog({
+        actorName: context.pending.name || context.pending.email,
+        actorRole: "GUEST",
+        action: "GOOGLE_REGISTRATION_CANCELLED",
+        target: context.pending.email,
+        details:
+          "User cancelled Google registration before account creation; no permanent student record created",
+      });
+
+      return res.json({ ok: true, cancelled: true });
+    }
+
+    if (context.authTransport === "cookie") {
+      assertPendingRegistrationCsrf(req, context.session.csrfToken);
+    }
+    await revokeSessionById(
+      context.session.id,
+      "User cancelled incomplete onboarding session"
+    );
+    clearSessionCookies(res);
+
+    await appendAuditLog({
+      actorName: context.user.name,
+      actorRole: context.user.role.toUpperCase(),
+      action: "GOOGLE_ONBOARDING_CANCELLED",
+      target: context.user.email,
+      details:
+        "Signed out incomplete Google onboarding session while preserving existing account",
+      instituteId: context.user.instituteId || null,
+      studentId: context.user.studentId || null,
+      isDemo: Boolean(context.user.isDemo),
+    });
+
+    return res.json({ ok: true, cancelled: true, accountPreserved: true });
   } catch (err) {
     next(err);
   }
@@ -1176,7 +1531,7 @@ router.post("/google/link", loginLimiter, async (req, res, next) => {
 });
 
 // Active session verification + automatic periodic rotation
-router.get("/me", requireAuth, async (req, res, next) => {
+router.get("/me", requireAuthAllowIncomplete, async (req, res, next) => {
   try {
     let csrfToken = req.session.csrfToken;
     let activeSession = req.session;
@@ -1218,7 +1573,7 @@ router.get("/me", requireAuth, async (req, res, next) => {
   }
 });
 
-router.post("/session/rotate", requireAuth, async (req, res, next) => {
+router.post("/session/rotate", requireAuthAllowIncomplete, async (req, res, next) => {
   try {
     const userDoc = await User.findOne({ id: req.user.id }).lean();
     if (!userDoc) {
@@ -1242,7 +1597,7 @@ router.post("/session/rotate", requireAuth, async (req, res, next) => {
   }
 });
 
-router.get("/sessions", requireAuth, async (req, res, next) => {
+router.get("/sessions", requireAuthAllowIncomplete, async (req, res, next) => {
   try {
     const sessions = await listUserSessions(req.user.id, req.session.id);
     res.json({ sessions });
@@ -1251,7 +1606,7 @@ router.get("/sessions", requireAuth, async (req, res, next) => {
   }
 });
 
-router.delete("/sessions/:sessionId", requireAuth, async (req, res, next) => {
+router.delete("/sessions/:sessionId", requireAuthAllowIncomplete, async (req, res, next) => {
   try {
     const target = await AuthSession.findOne({
       id: req.params.sessionId,
@@ -1301,7 +1656,7 @@ router.post("/logout", async (req, res) => {
   res.json({ ok: true });
 });
 
-router.post("/logout-all", requireAuth, async (req, res, next) => {
+router.post("/logout-all", requireAuthAllowIncomplete, async (req, res, next) => {
   try {
     const result = await revokeAllUserSessions(req.user.id, {
       reason: "User signed out of all devices",

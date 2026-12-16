@@ -150,10 +150,9 @@ export default function Login() {
   // Redirect once authenticated
   useEffect(() => {
     if (isAuthenticated && user) {
-      const target =
-        user.role === "student" && user.onboardingRequired
-          ? "/student/dashboard?onboarding=1"
-          : homeByRole[user.role] || "/institute/dashboard";
+      const target = user.onboardingRequired
+        ? "/complete-registration"
+        : homeByRole[user.role] || "/institute/dashboard";
       navigate(target, { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
@@ -199,14 +198,15 @@ export default function Login() {
       refreshUser()
         .then((loggedIn) => {
           if (loggedIn) {
+            const needsOnboarding = onboarding || loggedIn.onboardingRequired;
             toast.success(
-              onboarding
-                ? `Welcome ${loggedIn.name}! Complete your Student Profile & APAAR onboarding.`
+              needsOnboarding
+                ? `Welcome ${loggedIn.name}! Complete your mandatory registration to continue.`
                 : `Welcome back, ${loggedIn.name}`
             );
             navigate(
-              onboarding || loggedIn.onboardingRequired
-                ? "/student/dashboard?onboarding=1"
+              needsOnboarding
+                ? "/complete-registration"
                 : homeByRole[loggedIn.role] || "/student/dashboard",
               { replace: true }
             );
@@ -398,9 +398,14 @@ export default function Login() {
         toast.success(`Welcome back, ${loggedInUser.name}`);
       }
 
-      navigate(homeByRole[loggedInUser.role] || "/institute/dashboard", {
-        replace: true,
-      });
+      navigate(
+        loggedInUser.onboardingRequired
+          ? "/complete-registration"
+          : homeByRole[loggedInUser.role] || "/institute/dashboard",
+        {
+          replace: true,
+        }
+      );
     } catch (err) {
       setCardBanner("");
       const message =
@@ -536,9 +541,14 @@ export default function Login() {
         toast.success(`Signed in with OTP as ${authedUser?.name}`);
       }
 
-      navigate(homeByRole[authedUser?.role] || "/student/dashboard", {
-        replace: true,
-      });
+      navigate(
+        authedUser?.onboardingRequired
+          ? "/complete-registration"
+          : homeByRole[authedUser?.role] || "/student/dashboard",
+        {
+          replace: true,
+        }
+      );
     } catch (err) {
       const message =
         err.response?.data?.message ||
@@ -567,7 +577,11 @@ export default function Login() {
       toast.success(
         `Google Sign-In securely linked! Welcome back, ${linkedUser?.name}`
       );
-      navigate(homeByRole[linkedUser?.role] || "/student/dashboard", {
+      navigate(
+        linkedUser?.onboardingRequired
+          ? "/complete-registration"
+          : homeByRole[linkedUser?.role] || "/student/dashboard",
+        {
         replace: true,
       });
     } catch (err) {

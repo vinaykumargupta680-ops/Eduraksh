@@ -4,6 +4,7 @@ import { env } from "../config/env.js";
 export const SESSION_COOKIE_NAME = "eduraksh_sid";
 export const CSRF_COOKIE_NAME = "eduraksh_csrf";
 export const OAUTH_COOKIE_NAME = "eduraksh_oauth";
+export const PENDING_REG_COOKIE_NAME = "eduraksh_pending_reg";
 
 export function parseCookies(cookieHeader = "") {
   const result = {};
@@ -65,14 +66,62 @@ export function clearSessionCookies(res) {
   res.clearCookie(CSRF_COOKIE_NAME, csrfOpts);
 }
 
-export function setOAuthStateCookie(res, stateValue) {
+export function signCookieToken(prefix, value) {
   const sig = crypto
     .createHmac("sha256", env.otpHmacSecret)
-    .update(`oauth:${stateValue}`)
+    .update(`${prefix}:${value}`)
     .digest("hex");
+  return `${value}.${sig}`;
+}
+
+export function verifySignedCookieToken(raw, prefix) {
+  const dotIdx = String(raw || "").lastIndexOf(".");
+  if (dotIdx <= 0) return "";
+  const val = raw.slice(0, dotIdx);
+  const sig = raw.slice(dotIdx + 1);
+  const expectedSig = crypto
+    .createHmac("sha256", env.otpHmacSecret)
+    .update(`${prefix}:${val}`)
+    .digest("hex");
+  const a = Buffer.from(sig, "utf8");
+  const b = Buffer.from(expectedSig, "utf8");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return "";
+  return val;
+}
+
+export function setPendingRegistrationCookies(
+  res,
+  { pendingId, csrfToken, maxAgeMs = 15 * 60 * 1000 }
+) {
+  res.cookie(
+    PENDING_REG_COOKIE_NAME,
+    signCookieToken("pending-google", pendingId),
+    buildCookieOptions({ httpOnly: true, maxAgeMs })
+  );
+  res.cookie(
+    CSRF_COOKIE_NAME,
+    csrfToken,
+    buildCookieOptions({ httpOnly: false, maxAgeMs })
+  );
+  res.setHeader("X-CSRF-Token", csrfToken);
+}
+
+export function readPendingRegistrationCookie(req) {
+  const cookies = parseCookies(req.headers.cookie);
+  const raw = cookies[PENDING_REG_COOKIE_NAME] || "";
+  return verifySignedCookieToken(raw, "pending-google");
+}
+
+export function clearPendingRegistrationCookies(res) {
+  const httpOnlyOpts = buildCookieOptions({ httpOnly: true });
+  delete httpOnlyOpts.maxAge;
+  res.clearCookie(PENDING_REG_COOKIE_NAME, httpOnlyOpts);
+}
+
+export function setOAuthStateCookie(res, stateValue) {
   res.cookie(
     OAUTH_COOKIE_NAME,
-    `${stateValue}.${sig}`,
+    signCookieToken("oauth", stateValue),
     buildCookieOptions({ httpOnly: true, maxAgeMs: 10 * 60 * 1000 })
   );
 }
@@ -84,20 +133,8 @@ export function verifyAndClearOAuthStateCookie(req, res, expectedState) {
   delete clearOpts.maxAge;
   res.clearCookie(OAUTH_COOKIE_NAME, clearOpts);
 
-  const dotIdx = raw.lastIndexOf(".");
-  if (dotIdx <= 0) return false;
-  const val = raw.slice(0, dotIdx);
-  const sig = raw.slice(dotIdx + 1);
-  if (val !== expectedState) return false;
-
-  const expectedSig = crypto
-    .createHmac("sha256", env.otpHmacSecret)
-    .update(`oauth:${val}`)
-    .digest("hex");
-  const a = Buffer.from(sig, "utf8");
-  const b = Buffer.from(expectedSig, "utf8");
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  const val = verifySignedCookieToken(raw, "oauth");
+  return Boolean(val && val === expectedState);
 }
 
 export function timingSafeStringEqual(a, b) {

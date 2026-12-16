@@ -5,12 +5,18 @@ const oauthTransactionSchema = new mongoose.Schema(
     id: { type: String, required: true, unique: true, index: true },
     kind: {
       type: String,
-      enum: ["oauth_state", "google_link_challenge"],
+      enum: [
+        "oauth_state",
+        "google_link_challenge",
+        "google_pending_registration",
+      ],
       required: true,
       index: true,
     },
     nonce: { type: String, default: "" },
     codeVerifier: { type: String, default: "" },
+    csrfToken: { type: String, default: "" },
+    clientBindHash: { type: String, default: "" },
     mode: {
       type: String,
       enum: ["signin", "signup", "link"],
@@ -20,6 +26,7 @@ const oauthTransactionSchema = new mongoose.Schema(
     googleSub: { type: String, default: "" },
     email: { type: String, default: "", lowercase: true, trim: true },
     name: { type: String, default: "" },
+    picture: { type: String, default: "" },
     expiresAt: { type: Date, required: true, index: true },
     usedAt: { type: Date, default: null },
   },

@@ -3,6 +3,7 @@ import { OAuth2Client } from "google-auth-library";
 import { env } from "../config/env.js";
 import { OAuthTransaction } from "../models/OAuthTransaction.js";
 import { createId } from "../utils/apaar.js";
+import { timingSafeStringEqual } from "../utils/cookies.js";
 import { HttpError } from "../utils/httpError.js";
 
 const VALID_GOOGLE_ISSUERS = new Set([
@@ -251,4 +252,195 @@ export async function consumeGoogleLinkChallenge(linkToken) {
     );
   }
   return challenge;
+}
+
+export async function createPendingGoogleRegistration({
+  googleProfile,
+  clientBindHash = "",
+}) {
+  const now = new Date();
+  const pendingId = `grp-${crypto.randomBytes(18).toString("base64url")}`;
+  const csrfToken = crypto.randomBytes(24).toString("base64url");
+  const expiresAt = new Date(now.getTime() + 15 * 60 * 1000);
+
+  // Invalidate any older uncompleted pending registrations for this same Google subject or email
+  await OAuthTransaction.updateMany(
+    {
+      kind: "google_pending_registration",
+      usedAt: null,
+      $or: [
+        { googleSub: googleProfile.sub },
+        { email: String(googleProfile.email || "").toLowerCase() },
+      ],
+    },
+    { $set: { usedAt: now } }
+  );
+
+  const doc = await OAuthTransaction.create({
+    id: pendingId,
+    kind: "google_pending_registration",
+    csrfToken,
+    clientBindHash,
+    googleSub: googleProfile.sub,
+    email: String(googleProfile.email || "").toLowerCase(),
+    name: String(googleProfile.name || "").trim(),
+    picture: String(googleProfile.picture || ""),
+    expiresAt,
+    usedAt: null,
+  });
+
+  return doc.toObject();
+}
+
+export async function getPendingGoogleRegistration(
+  pendingId,
+  { clientBindHash = "" } = {}
+) {
+  const cleanId = String(pendingId || "").trim();
+  if (!cleanId) return null;
+
+  const doc = await OAuthTransaction.findOne({
+    id: cleanId,
+    kind: "google_pending_registration",
+    usedAt: null,
+    expiresAt: { $gt: new Date() },
+  }).lean();
+
+  if (!doc) return null;
+  if (
+    doc.clientBindHash &&
+    clientBindHash &&
+    !timingSafeStringEqual(doc.clientBindHash, clientBindHash)
+  ) {
+    return null;
+  }
+  return doc;
+}
+
+export async function consumePendingGoogleRegistration(pendingId) {
+  const cleanId = String(pendingId || "").trim();
+  if (!cleanId) {
+    throw new HttpError(
+      401,
+      "Pending Google registration session is missing or expired."
+    );
+  }
+  const now = new Date();
+  const doc = await OAuthTransaction.findOneAndUpdate(
+    {
+      id: cleanId,
+      kind: "google_pending_registration",
+      usedAt: null,
+      expiresAt: { $gt: now },
+    },
+    { $set: { usedAt: now } },
+    { new: true }
+  ).lean();
+
+  if (!doc) {
+    throw new HttpError(
+      401,
+      "Pending Google registration session expired or was already completed. Please click Continue with Google again."
+    );
+  }
+  return doc;
+}
+
+export async function cancelPendingGoogleRegistration(pendingId) {
+  const cleanId = String(pendingId || "").trim();
+  if (!cleanId) return { modifiedCount: 0 };
+  const res = await OAuthTransaction.updateOne(
+    {
+      id: cleanId,
+      kind: "google_pending_registration",
+      usedAt: null,
+    },
+    { $set: { usedAt: new Date() } }
+  );
+  return { modifiedCount: res?.modifiedCount || 0 };
+}
+
+const ALLOWED_GENDERS = new Map([
+  ["male", "Male"],
+  ["female", "Female"],
+  ["other", "Other"],
+  ["prefer not to say", "Prefer not to say"],
+]);
+
+/**
+ * Validates mandatory onboarding inputs submitted on /complete-registration.
+ */
+export function validateGoogleOnboardingInput(body = {}) {
+  const name = String(body?.name || "").trim();
+  if (name.length < 2 || name.length > 120) {
+    throw new HttpError(400, "Full name must be between 2 and 120 characters.");
+  }
+
+  const rawDob = String(body?.dob || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDob)) {
+    throw new HttpError(400, "Valid date of birth (YYYY-MM-DD) is required.");
+  }
+  const parsedDob = new Date(`${rawDob}T00:00:00.000Z`);
+  if (
+    Number.isNaN(parsedDob.getTime()) ||
+    parsedDob.toISOString().slice(0, 10) !== rawDob
+  ) {
+    throw new HttpError(400, "Date of birth is not a valid calendar date.");
+  }
+  const now = new Date();
+  const minYear = 1920;
+  if (parsedDob.getUTCFullYear() < minYear || parsedDob > now) {
+    throw new HttpError(
+      400,
+      "Date of birth cannot be in the future or before 1920."
+    );
+  }
+
+  const rawGender = String(body?.gender || "").trim();
+  let gender = "";
+  if (rawGender) {
+    const normalizedGender = ALLOWED_GENDERS.get(rawGender.toLowerCase());
+    if (!normalizedGender) {
+      throw new HttpError(400, "Invalid gender selection provided.");
+    }
+    gender = normalizedGender;
+  }
+
+  const rawMobile = String(body?.mobile || "").trim();
+  if (!rawMobile) {
+    throw new HttpError(400, "Mobile number is required to complete registration.");
+  }
+  if (!/^[+\d\s\-()]+$/.test(rawMobile)) {
+    throw new HttpError(400, "Mobile number contains invalid characters.");
+  }
+  const mobileDigits = rawMobile.replace(/\D/g, "");
+  if (mobileDigits.length < 10 || mobileDigits.length > 15) {
+    throw new HttpError(
+      400,
+      "Mobile number must contain between 10 and 15 digits."
+    );
+  }
+  const mobile = rawMobile.startsWith("+") ? `+${mobileDigits}` : mobileDigits;
+
+  if (body?.acceptedTerms !== true) {
+    throw new HttpError(
+      400,
+      "You must accept the Terms and Conditions to create your account."
+    );
+  }
+  if (body?.acceptedPrivacy !== true) {
+    throw new HttpError(
+      400,
+      "You must accept the Privacy Policy to create your account."
+    );
+  }
+
+  return {
+    name,
+    dob: rawDob,
+    gender,
+    mobile,
+    acceptedTerms: true,
+    acceptedPrivacy: true,
+  };
 }

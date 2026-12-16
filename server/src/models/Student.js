@@ -23,6 +23,8 @@ const studentSchema = new mongoose.Schema(
     emailVerified: { type: Boolean, default: false },
     emailVerifiedAt: { type: String, default: null },
     onboardingCompleted: { type: Boolean, default: true },
+    termsAcceptedAt: { type: String, default: null },
+    privacyAcceptedAt: { type: String, default: null },
     university: { type: String, default: "" },
     enrollmentNo: { type: String, default: "" },
     course: { type: String, default: "" },

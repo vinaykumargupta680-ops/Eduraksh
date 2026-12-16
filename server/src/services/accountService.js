@@ -143,6 +143,10 @@ export async function finalizeAccountCreation({
   course: requestedCourse = "",
   branch: requestedBranch = "",
   dob: requestedDob = "",
+  gender: requestedGender = "",
+  mobile: requestedMobile = "",
+  termsAcceptedAt = null,
+  privacyAcceptedAt = null,
   requiredCredits: rawReqCredits = null,
   sourceAction = "USER_REGISTERED",
 }) {
@@ -150,11 +154,16 @@ export async function finalizeAccountCreation({
   const cleanName = String(name || "").trim() || normalized.split("@")[0];
   const allowedRole = ["student", "institute"].includes(role) ? role : "student";
 
-  const existing = await User.findOne({ email: normalized })
+  const existing = await User.findOne({
+    $or: [
+      { email: normalized },
+      ...(googleSub ? [{ googleSub }] : []),
+    ],
+  })
     .select("id")
     .lean();
   if (existing) {
-    throw new HttpError(409, "An account with this email already exists");
+    throw new HttpError(409, "An account with this email or Google identity already exists");
   }
 
   const now = new Date().toISOString();
@@ -333,9 +342,21 @@ export async function finalizeAccountCreation({
           {
             $set: {
               email: matchedPreEnrolled.email || normalized,
+              ...(requestedDob && !matchedPreEnrolled.dob ? { dob: requestedDob } : {}),
+              ...(requestedGender ? { gender: String(requestedGender).trim() } : {}),
+              ...(requestedMobile
+                ? {
+                    mobile: String(requestedMobile).trim(),
+                    mobileVerified: false,
+                    mobileVerifiedAt: null,
+                  }
+                : {}),
               ...(emailVerified
                 ? { emailVerified: true, emailVerifiedAt: now }
                 : {}),
+              onboardingCompleted: !onboardingRequired,
+              ...(termsAcceptedAt ? { termsAcceptedAt } : {}),
+              ...(privacyAcceptedAt ? { privacyAcceptedAt } : {}),
               institutionLinkStatus: instituteId ? "linked" : "unlinked",
               isDemo: false,
             },
@@ -355,14 +376,16 @@ export async function finalizeAccountCreation({
           name: cleanName,
           apaarId: requestedApaar,
           dob: requestedDob,
-          gender: "",
-          mobile: "",
+          gender: String(requestedGender || "").trim(),
+          mobile: String(requestedMobile || "").trim(),
           mobileVerified: false,
           mobileVerifiedAt: null,
           email: normalized,
           emailVerified: Boolean(emailVerified),
           emailVerifiedAt: emailVerified ? now : null,
           onboardingCompleted: !onboardingRequired,
+          termsAcceptedAt,
+          privacyAcceptedAt,
           university: targetInst?.university || "",
           enrollmentNo: requestedEnrollment,
           course: requestedCourse,
@@ -425,10 +448,12 @@ export async function finalizeAccountCreation({
       authProviders,
       emailVerified: Boolean(emailVerified),
       emailVerifiedAt: emailVerified ? now : null,
-      mobile: "",
+      mobile: String(requestedMobile || "").trim(),
       mobileVerified: false,
       mobileVerifiedAt: null,
       onboardingRequired: Boolean(onboardingRequired),
+      termsAcceptedAt,
+      privacyAcceptedAt,
       role: allowedRole,
       instituteId,
       studentId,

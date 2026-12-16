@@ -8,9 +8,11 @@ import { clearRateLimitStores } from "../src/middleware/rateLimit.js";
 import { AcademicRecord } from "../src/models/AcademicRecord.js";
 import { AuditLog } from "../src/models/AuditLog.js";
 import { AuthSession } from "../src/models/AuthSession.js";
+import { OAuthTransaction } from "../src/models/OAuthTransaction.js";
 import { OtpChallenge } from "../src/models/OtpChallenge.js";
 import { Student } from "../src/models/Student.js";
 import { User } from "../src/models/User.js";
+import { finalizeAccountCreation } from "../src/services/accountService.js";
 import {
   createGoogleAuthTransaction,
   setGoogleTestOverrides,
@@ -186,7 +188,9 @@ async function main() {
   const stuEmail = `auth.stu.${tag}@eduraksh.test`;
   const changedEmail = `auth.stu.new.${tag}@eduraksh.test`;
   const googleOnlyEmail = `auth.google.${tag}@eduraksh.test`;
+  const incompleteGoogleEmail = `auth.google.inc.${tag}@eduraksh.test`;
   const googleSubNew = `gsub-new-${tag}`;
+  const googleSubInc = `gsub-inc-${tag}`;
   const googleSubLink = `gsub-link-${tag}`;
 
   const createdUserIds = [];
@@ -482,7 +486,7 @@ async function main() {
     });
     assert.equal(expiredVerify.status, 400);
 
-    // 6. Google OAuth 2.0 / OIDC New Student Registration, Onboarding & Takeover Prevention
+    // 6. Google OAuth 2.0 / OIDC Pending Registration, Onboarding Enforcement & Takeover Prevention
     const futureExp = Math.floor(Date.now() / 1000) + 600;
     setGoogleTestOverrides({
       tokenVerifier: async (idToken) => {
@@ -496,6 +500,17 @@ async function main() {
             sub: googleSubNew,
             email: googleOnlyEmail,
             name: "Kavya Google Onboarding",
+          };
+        }
+        if (idToken === "tok-incomplete-google") {
+          return {
+            iss: "https://accounts.google.com",
+            aud: env.google.clientId || "test-google-aud",
+            exp: futureExp,
+            email_verified: true,
+            sub: googleSubInc,
+            email: incompleteGoogleEmail,
+            name: "Legacy Incomplete Google",
           };
         }
         if (idToken === "tok-existing-unlinked") {
@@ -513,46 +528,233 @@ async function main() {
       },
     });
 
-    // Verify new Google user registers ONLY as Student, requires onboarding, & does NOT spoof APAAR
     const prevGoogleAud = env.google.clientId;
     if (!env.google.clientId) env.google.clientId = "test-google-aud";
 
-    const googleNewStu = await httpJson(baseUrl, "/auth/google/verify-token", {
+    // 6A. New Google user establishes short-lived pending registration ONLY (zero DB User/Student yet)
+    const pendingRes1 = await httpJson(baseUrl, "/auth/google/verify-token", {
       method: "POST",
       body: { idToken: "tok-new-google-student", nonce: "nonce-oauth-1" },
     });
-    assert.equal(googleNewStu.status, 201);
-    assert.equal(googleNewStu.data.user.role, "student");
-    assert.equal(googleNewStu.data.user.googleLinked, true);
-    assert.equal(googleNewStu.data.user.onboardingRequired, true);
-    createdUserIds.push(googleNewStu.data.user.id);
-    createdStudentIds.push(googleNewStu.data.user.studentId);
+    assert.equal(pendingRes1.status, 200);
+    assert.equal(pendingRes1.data.outcome, "pending_registration");
+    assert.equal(pendingRes1.data.onboardingRequired, true);
+    assert.equal(pendingRes1.data.pendingRegistration.email, googleOnlyEmail);
+    assert.ok(pendingRes1.cookies.jar.eduraksh_pending_reg);
+    assert.ok(!pendingRes1.cookies.jar.eduraksh_sid);
+    assert.equal(await User.findOne({ email: googleOnlyEmail }).lean(), null);
+    assert.equal(await Student.findOne({ email: googleOnlyEmail }).lean(), null);
+
+    // 6B. Cancelled registration creates zero permanent records & invalidates pending cookie
+    const cancelRes = await httpJson(baseUrl, "/auth/google/cancel-registration", {
+      method: "POST",
+      jar: pendingRes1.cookies.jar,
+      csrf: pendingRes1.data.csrfToken,
+    });
+    assert.equal(cancelRes.status, 200);
+    assert.equal(cancelRes.data.cancelled, true);
+    assert.equal(await User.findOne({ email: googleOnlyEmail }).lean(), null);
+    const replayCancelled = await httpJson(baseUrl, "/auth/google/pending", {
+      jar: pendingRes1.cookies.jar,
+    });
+    assert.equal(replayCancelled.status, 401);
+
+    // 6C. Complete Registration enforces validation, ignores spoofed role/email, and creates Student
+    const pendingRes2 = await httpJson(baseUrl, "/auth/google/verify-token", {
+      method: "POST",
+      body: { idToken: "tok-new-google-student", nonce: "nonce-oauth-1" },
+    });
+    assert.equal(pendingRes2.status, 200);
+    const pendingJar = pendingRes2.cookies.jar;
+
+    const pendingInfo = await httpJson(baseUrl, "/auth/google/pending", {
+      jar: pendingJar,
+    });
+    assert.equal(pendingInfo.status, 200);
+    assert.equal(pendingInfo.data.mode, "pending_google");
+    assert.equal(pendingInfo.data.pendingRegistration.emailVerified, true);
+
+    const missingTerms = await httpJson(
+      baseUrl,
+      "/auth/google/complete-registration",
+      {
+        method: "POST",
+        jar: pendingJar,
+        csrf: pendingInfo.data.csrfToken,
+        body: {
+          name: "Kavya Google Verified",
+          dob: "2005-08-19",
+          mobile: "+91 9811122334",
+          acceptedTerms: false,
+          acceptedPrivacy: true,
+        },
+      }
+    );
+    assert.equal(missingTerms.status, 400);
+
+    const completedReg = await httpJson(
+      baseUrl,
+      "/auth/google/complete-registration",
+      {
+        method: "POST",
+        jar: pendingJar,
+        csrf: pendingInfo.data.csrfToken,
+        body: {
+          name: "Kavya Google Verified",
+          dob: "2005-08-19",
+          gender: "Female",
+          mobile: "+91 9811122334",
+          acceptedTerms: true,
+          acceptedPrivacy: true,
+          role: "admin",
+          email: "spoofed@evil.test",
+        },
+      }
+    );
+    assert.equal(completedReg.status, 201);
+    assert.equal(completedReg.data.user.role, "student");
+    assert.equal(completedReg.data.user.email, googleOnlyEmail);
+    assert.equal(completedReg.data.user.googleLinked, true);
+    assert.equal(completedReg.data.user.onboardingRequired, false);
+    assert.equal(completedReg.data.user.mobileVerified, false);
+    assert.ok(completedReg.cookies.jar.eduraksh_sid);
+    createdUserIds.push(completedReg.data.user.id);
+    createdStudentIds.push(completedReg.data.user.studentId);
+
+    // Replay of consumed pending cookie is rejected 401
+    const replayComplete = await httpJson(
+      baseUrl,
+      "/auth/google/complete-registration",
+      {
+        method: "POST",
+        jar: pendingJar,
+        csrf: pendingInfo.data.csrfToken,
+        body: {
+          name: "Replay User",
+          dob: "2005-08-19",
+          mobile: "9811122334",
+          acceptedTerms: true,
+          acceptedPrivacy: true,
+        },
+      }
+    );
+    assert.equal(replayComplete.status, 401);
 
     const gStuDossier = await httpJson(
       baseUrl,
-      `/students/${googleNewStu.data.user.studentId}`,
-      { jar: googleNewStu.cookies.jar }
+      `/students/${completedReg.data.user.studentId}`,
+      { jar: completedReg.cookies.jar }
     );
     assert.equal(gStuDossier.status, 200);
     assert.equal(gStuDossier.data.apaarVerification?.status, "Not Submitted");
     assert.equal(gStuDossier.data.institutionVerification?.status, "Not Submitted");
     assert.equal(gStuDossier.data.qrEligible, false);
+    assert.equal(gStuDossier.data.mobileVerified, false);
 
-    // Completing DOB onboarding clears onboardingRequired flag
-    await httpJson(
+    // 6D. Existing completed Google user signs in directly without duplicate creation
+    const repeatGoogleLogin = await httpJson(baseUrl, "/auth/google/verify-token", {
+      method: "POST",
+      body: { idToken: "tok-new-google-student", nonce: "nonce-oauth-1" },
+    });
+    assert.equal(repeatGoogleLogin.status, 200);
+    assert.equal(repeatGoogleLogin.data.outcome, "authenticated");
+    assert.equal(repeatGoogleLogin.data.onboardingRequired, false);
+    assert.equal(await User.countDocuments({ email: googleOnlyEmail }), 1);
+
+    // 6E. Existing incomplete Google account blocks dashboard APIs until onboarding completes
+    const { user: legacyIncomplete } = await finalizeAccountCreation({
+      name: "Legacy Incomplete Google",
+      email: incompleteGoogleEmail,
+      role: "student",
+      googleSub: googleSubInc,
+      authProviders: ["google"],
+      emailVerified: true,
+      onboardingRequired: true,
+      sourceAction: "USER_REGISTERED_GOOGLE",
+    });
+    createdUserIds.push(legacyIncomplete.id);
+    createdStudentIds.push(legacyIncomplete.studentId);
+
+    const incLogin = await httpJson(baseUrl, "/auth/google/verify-token", {
+      method: "POST",
+      body: { idToken: "tok-incomplete-google" },
+    });
+    assert.equal(incLogin.status, 200);
+    assert.equal(incLogin.data.onboardingRequired, true);
+    const incJar = incLogin.cookies.jar;
+
+    const incMe = await httpJson(baseUrl, "/auth/me", { jar: incJar });
+    assert.equal(incMe.status, 200);
+    assert.equal(incMe.data.user.onboardingRequired, true);
+
+    const bypassDossier = await httpJson(
       baseUrl,
-      `/students/${googleNewStu.data.user.studentId}/profile`,
+      `/students/${legacyIncomplete.studentId}`,
+      { jar: incJar }
+    );
+    assert.equal(bypassDossier.status, 403);
+    assert.equal(bypassDossier.data.code, "ONBOARDING_REQUIRED");
+
+    const bypassProfile = await httpJson(
+      baseUrl,
+      `/students/${legacyIncomplete.studentId}/profile`,
       {
         method: "PATCH",
-        jar: googleNewStu.cookies.jar,
-        csrf: googleNewStu.cookies.jar.eduraksh_csrf,
-        body: { dob: "2005-08-19" },
+        jar: incJar,
+        csrf: incJar.eduraksh_csrf,
+        body: { dob: "2004-02-10" },
       }
     );
-    const afterOnboardMe = await httpJson(baseUrl, "/auth/me", {
-      jar: googleNewStu.cookies.jar,
+    assert.equal(bypassProfile.status, 403);
+    assert.equal(bypassProfile.data.code, "ONBOARDING_REQUIRED");
+
+    // Cancelling incomplete onboarding revokes session while preserving existing MongoDB record
+    const cancelInc = await httpJson(baseUrl, "/auth/google/cancel-registration", {
+      method: "POST",
+      jar: incJar,
+      csrf: incJar.eduraksh_csrf,
     });
-    assert.equal(afterOnboardMe.data.user.onboardingRequired, false);
+    assert.equal(cancelInc.status, 200);
+    assert.equal(cancelInc.data.accountPreserved, true);
+    assert.ok(await User.findOne({ id: legacyIncomplete.id }).lean());
+
+    const incLogin2 = await httpJson(baseUrl, "/auth/google/verify-token", {
+      method: "POST",
+      body: { idToken: "tok-incomplete-google" },
+    });
+    const incJar2 = incLogin2.cookies.jar;
+    const incPendingInfo = await httpJson(baseUrl, "/auth/google/pending", {
+      jar: incJar2,
+    });
+    assert.equal(incPendingInfo.status, 200);
+    assert.equal(incPendingInfo.data.mode, "incomplete_account");
+
+    const incCompleted = await httpJson(
+      baseUrl,
+      "/auth/google/complete-registration",
+      {
+        method: "POST",
+        jar: incJar2,
+        csrf: incPendingInfo.data.csrfToken,
+        body: {
+          name: "Legacy Incomplete Completed",
+          dob: "2004-02-10",
+          gender: "Other",
+          mobile: "9822233445",
+          acceptedTerms: true,
+          acceptedPrivacy: true,
+        },
+      }
+    );
+    assert.equal(incCompleted.status, 200);
+    assert.equal(incCompleted.data.user.onboardingRequired, false);
+
+    const unlockedDossier = await httpJson(
+      baseUrl,
+      `/students/${legacyIncomplete.studentId}`,
+      { jar: incCompleted.cookies.jar }
+    );
+    assert.equal(unlockedDossier.status, 200);
 
     // Account takeover prevention: existing user with matching email CANNOT auto-login without password
     const linkReqRes = await httpJson(baseUrl, "/auth/google/verify-token", {
@@ -626,10 +828,29 @@ async function main() {
       await Student.deleteMany({ id: { $in: createdStudentIds } }).catch(() => {});
     }
     await OtpChallenge.deleteMany({
-      email: { $in: [stuEmail, changedEmail, googleOnlyEmail, `nobody.${tag}@eduraksh.test`] },
+      email: {
+        $in: [
+          stuEmail,
+          changedEmail,
+          googleOnlyEmail,
+          incompleteGoogleEmail,
+          `nobody.${tag}@eduraksh.test`,
+        ],
+      },
+    }).catch(() => {});
+    await OAuthTransaction.deleteMany({
+      email: { $in: [googleOnlyEmail, incompleteGoogleEmail, changedEmail] },
     }).catch(() => {});
     await AuditLog.deleteMany({
-      target: { $in: [stuEmail, changedEmail, googleOnlyEmail, `${stuEmail} -> ${changedEmail}`] },
+      target: {
+        $in: [
+          stuEmail,
+          changedEmail,
+          googleOnlyEmail,
+          incompleteGoogleEmail,
+          `${stuEmail} -> ${changedEmail}`,
+        ],
+      },
     }).catch(() => {});
 
     setMailTransportOverride(null);

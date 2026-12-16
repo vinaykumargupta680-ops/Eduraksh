@@ -22,6 +22,8 @@ const userSchema = new mongoose.Schema(
     mobileVerified: { type: Boolean, default: false },
     mobileVerifiedAt: { type: String, default: null },
     onboardingRequired: { type: Boolean, default: false },
+    termsAcceptedAt: { type: String, default: null },
+    privacyAcceptedAt: { type: String, default: null },
     role: {
       type: String,
       enum: ["student", "institute", "admin", "aicte"],

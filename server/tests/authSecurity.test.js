@@ -5,9 +5,11 @@ import {
   verifySmtpConnection,
 } from "../src/integrations/emailProvider.js";
 import { getSmsProviderStatus, isSmsProviderConfigured, sendSmsOtp } from "../src/integrations/smsProvider.js";
+import { buildSafeSessionUser } from "../src/middleware/auth.js";
 import {
   createPkceChallenge,
   setGoogleTestOverrides,
+  validateGoogleOnboardingInput,
   verifyGoogleIdToken,
 } from "../src/services/googleAuthService.js";
 import {
@@ -17,7 +19,9 @@ import {
 import { sendOtpEmail } from "../src/integrations/emailProvider.js";
 import {
   parseCookies,
+  readPendingRegistrationCookie,
   setOAuthStateCookie,
+  setPendingRegistrationCookies,
   timingSafeStringEqual,
   verifyAndClearOAuthStateCookie,
 } from "../src/utils/cookies.js";
@@ -179,5 +183,126 @@ describe("Eduraksh Google OAuth, OTP & Cookie Security Units", () => {
         }),
       /Failed to send verification email via configured SMTP provider/i
     );
+  });
+
+  it("enforces HMAC signing on pending Google registration cookies and rejects tampering", () => {
+    const cookieHeaderParts = [];
+    let pendingCookie = "";
+    const mockRes = {
+      headers: {},
+      setHeader(k, v) {
+        this.headers[k] = v;
+      },
+      cookie(name, val) {
+        const entry = `${name}=${encodeURIComponent(val)}`;
+        cookieHeaderParts.push(entry);
+        if (name === "eduraksh_pending_reg") pendingCookie = entry;
+      },
+      clearCookie() {},
+    };
+
+    setPendingRegistrationCookies(mockRes, {
+      pendingId: "grp-test-pending-01",
+      csrfToken: "csrf-pending-abc",
+    });
+
+    const cookieHeader = cookieHeaderParts.join("; ");
+    assert.ok(pendingCookie.startsWith("eduraksh_pending_reg=grp-test-pending-01."));
+    assert.equal(
+      readPendingRegistrationCookie({ headers: { cookie: cookieHeader } }),
+      "grp-test-pending-01"
+    );
+    assert.equal(
+      readPendingRegistrationCookie({ headers: { cookie: `${pendingCookie}bad` } }),
+      ""
+    );
+    assert.equal(readPendingRegistrationCookie({ headers: {} }), "");
+  });
+
+  it("validates mandatory Google onboarding fields strictly and normalizes safe output", () => {
+    assert.throws(
+      () =>
+        validateGoogleOnboardingInput({
+          name: "A",
+          dob: "2004-06-15",
+          mobile: "9876543210",
+          acceptedTerms: true,
+          acceptedPrivacy: true,
+        }),
+      /Full name/i
+    );
+    assert.throws(
+      () =>
+        validateGoogleOnboardingInput({
+          name: "Ananya Sharma",
+          dob: "2099-01-01",
+          mobile: "9876543210",
+          acceptedTerms: true,
+          acceptedPrivacy: true,
+        }),
+      /Date of birth cannot be in the future/i
+    );
+    assert.throws(
+      () =>
+        validateGoogleOnboardingInput({
+          name: "Ananya Sharma",
+          dob: "2004-06-15",
+          mobile: "12345",
+          acceptedTerms: true,
+          acceptedPrivacy: true,
+        }),
+      /10 and 15 digits/i
+    );
+    assert.throws(
+      () =>
+        validateGoogleOnboardingInput({
+          name: "Ananya Sharma",
+          dob: "2004-06-15",
+          mobile: "+91 98765 43210",
+          acceptedTerms: false,
+          acceptedPrivacy: true,
+        }),
+      /Terms and Conditions/i
+    );
+    assert.throws(
+      () =>
+        validateGoogleOnboardingInput({
+          name: "Ananya Sharma",
+          dob: "2004-06-15",
+          mobile: "+91 98765 43210",
+          acceptedTerms: true,
+          acceptedPrivacy: false,
+        }),
+      /Privacy Policy/i
+    );
+
+    const valid = validateGoogleOnboardingInput({
+      name: "  Ananya Sharma  ",
+      dob: "2004-06-15",
+      gender: "female",
+      mobile: "+91 98765-43210",
+      acceptedTerms: true,
+      acceptedPrivacy: true,
+    });
+    assert.deepEqual(valid, {
+      name: "Ananya Sharma",
+      dob: "2004-06-15",
+      gender: "Female",
+      mobile: "+919876543210",
+      acceptedTerms: true,
+      acceptedPrivacy: true,
+    });
+
+    const safeIncomplete = buildSafeSessionUser({
+      id: "usr-1",
+      name: "Incomplete User",
+      email: "inc@eduraksh.test",
+      role: "student",
+      googleSub: "sub-123",
+      onboardingRequired: true,
+      mobileVerified: true,
+    });
+    assert.equal(safeIncomplete.onboardingRequired, true);
+    assert.equal(safeIncomplete.googleLinked, true);
   });
 });

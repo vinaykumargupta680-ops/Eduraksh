@@ -71,6 +71,23 @@ export const apaarApi = {
     return res.data;
   },
 
+  async getPendingGoogleRegistration() {
+    const res = await api.get("/auth/google/pending");
+    if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
+    return res.data;
+  },
+
+  async completeGoogleRegistration(payload) {
+    const res = await api.post("/auth/google/complete-registration", payload);
+    if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
+    return res.data;
+  },
+
+  async cancelGoogleRegistration() {
+    const res = await api.post("/auth/google/cancel-registration");
+    return res.data;
+  },
+
   async requestMobileOtp(mobile) {
     const res = await api.post("/auth/mobile-otp/request", { mobile });
     return res.data;

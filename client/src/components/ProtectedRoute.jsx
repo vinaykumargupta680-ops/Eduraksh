@@ -18,6 +18,10 @@ export default function ProtectedRoute({ allowedRoles, children }) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  if (user.onboardingRequired) {
+    return <Navigate to="/complete-registration" replace />;
+  }
+
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     const target = homeByRole[user.role] || "/login";
     return <Navigate to={target} replace />;
