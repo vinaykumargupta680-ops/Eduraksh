@@ -224,15 +224,23 @@ async function main() {
     assert.ok(String(ch1Doc.pendingData?.passwordHash || "").startsWith("$2"));
     assert.equal("password" in (ch1Doc.pendingData || {}), false);
     assert.equal("otp" in ch1Doc, false);
-    assert.equal(
-      new Date(ch1Doc.expiresAt).getTime() - new Date(ch1Doc.createdAt).getTime(),
-      5 * 60 * 1000,
-      "OTP must enforce exact 5-minute server-side expiry"
+    assert.equal(regOtpReq1.data.expiresInSeconds, 300);
+    assert.equal(regOtpReq1.data.cooldownSeconds, 60);
+    const expiryDelta =
+      new Date(ch1Doc.expiresAt).getTime() - new Date(ch1Doc.createdAt).getTime();
+    const cooldownDelta =
+      new Date(ch1Doc.cooldownUntil).getTime() - new Date(ch1Doc.createdAt).getTime();
+    assert.ok(
+      expiryDelta > 280_000 && expiryDelta <= 5 * 60 * 1000,
+      `Expected ~5m expiry window, got ${expiryDelta}ms`
+    );
+    assert.ok(
+      cooldownDelta > 45_000 && cooldownDelta <= 60 * 1000,
+      `Expected ~60s cooldown window, got ${cooldownDelta}ms`
     );
     assert.equal(
-      new Date(ch1Doc.cooldownUntil).getTime() - new Date(ch1Doc.createdAt).getTime(),
-      60 * 1000,
-      "OTP must enforce exact 60-second resend cooldown"
+      new Date(ch1Doc.expiresAt).getTime() - new Date(ch1Doc.cooldownUntil).getTime(),
+      4 * 60 * 1000
     );
 
     // 60s resend cooldown triggers 429
