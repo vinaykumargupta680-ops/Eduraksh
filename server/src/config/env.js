@@ -205,4 +205,15 @@ export const env = {
     apiKey: (process.env.AICTE_API_KEY || "").trim(),
     timeoutMs: Math.max(2000, Number(process.env.AICTE_TIMEOUT_MS || 8000)),
   },
+  intelligenceProvider: {
+    enabled: process.env.INTELLIGENCE_PROVIDER_ENABLED === "true",
+    baseUrl: (process.env.INTELLIGENCE_PROVIDER_URL || "")
+      .trim()
+      .replace(/\/+$/, ""),
+    apiKey: (process.env.INTELLIGENCE_PROVIDER_KEY || "").trim(),
+  },
+  intelligenceScanIntervalMs: Math.max(
+    0,
+    Number(process.env.INTELLIGENCE_SCAN_INTERVAL_MS || 0)
+  ),
 };

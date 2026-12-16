@@ -3,6 +3,10 @@ import { createApp } from "./app.js";
 import { connectDatabase } from "./config/db.js";
 import { env } from "./config/env.js";
 import {
+  startIntelligenceScheduler,
+  stopIntelligenceScheduler,
+} from "./services/intelligenceEngine.js";
+import {
   auditAndMigrateIdentityIntegrity,
   repairLeakedDemoDefaults,
   seedIfEmpty,
@@ -28,11 +32,13 @@ async function startServer() {
     }
 
     const app = createApp();
+    startIntelligenceScheduler();
     const server = app.listen(env.port, () => {
       console.log(`Eduraksh API listening on http://localhost:${env.port}`);
     });
 
     const shutdown = async () => {
+      stopIntelligenceScheduler();
       server.close(async () => {
         await mongoose.disconnect().catch(() => {});
         process.exit(0);

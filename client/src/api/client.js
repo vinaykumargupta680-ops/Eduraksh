@@ -684,4 +684,44 @@ export const apaarApi = {
     }
     return (await getMockService()).resetDemo();
   },
+
+  async getAdminIntelligenceOverview(params = {}) {
+    const res = await api.get("/intelligence/admin/overview", { params });
+    return res.data;
+  },
+
+  async runAdminIntelligenceScan(payload = {}) {
+    const res = await api.post("/intelligence/admin/scan", payload);
+    return res.data;
+  },
+
+  async getInstituteIntelligenceOverview(params = {}) {
+    const res = await api.get("/intelligence/institute/overview", { params });
+    return res.data;
+  },
+
+  async runInstituteIntelligenceScan(payload = {}) {
+    const res = await api.post("/intelligence/institute/scan", payload);
+    return res.data;
+  },
+
+  async getIntelligenceAlertDetail(alertId) {
+    const res = await api.get(`/intelligence/alerts/${alertId}`);
+    return res.data;
+  },
+
+  async reviewIntelligenceAlert(alertId, payload) {
+    const res = await api.patch(`/intelligence/alerts/${alertId}/review`, payload);
+    return res.data;
+  },
+
+  async saveSeatIntakeConfig(payload) {
+    const res = await api.post("/intelligence/seat-intake", payload);
+    return res.data;
+  },
+
+  async verifySeatIntakeConfig(id, payload) {
+    const res = await api.patch(`/intelligence/seat-intake/${id}/verify`, payload);
+    return res.data;
+  },
 };

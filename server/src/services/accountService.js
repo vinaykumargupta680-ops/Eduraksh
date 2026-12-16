@@ -3,6 +3,7 @@ import { aicteRegistry } from "../integrations/index.js";
 import { Institution } from "../models/Institution.js";
 import { Student } from "../models/Student.js";
 import { User } from "../models/User.js";
+import { captureDuplicateApaarAttempt } from "./intelligenceEngine.js";
 import { appendAuditLog, stripMongoMeta } from "./studentService.js";
 import { createId, isValidApaar, isValidEmail } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
@@ -83,6 +84,15 @@ export async function prepareRegistrationPayload(rawBody = {}) {
         .select("id")
         .lean();
       if (claimed) {
+        await captureDuplicateApaarAttempt({
+          apaarId: requestedApaar,
+          attemptedName: name,
+          attemptedDob: String(rawBody.dob || "").trim(),
+          attemptedInstituteId: requestedInstId || null,
+          existingStudentId: existingApaarStudent.id,
+          sourceRoute: "POST /auth/otp/request(register)",
+          actorRole: roleAlias,
+        }).catch(() => {});
         throw new HttpError(
           409,
           "This 12-digit APAAR ID is already registered to another student account."
@@ -276,6 +286,15 @@ export async function finalizeAccountCreation({
             .select("id")
             .lean();
           if (alreadyClaimed) {
+            await captureDuplicateApaarAttempt({
+              apaarId: requestedApaar,
+              attemptedName: cleanName,
+              attemptedDob: requestedDob,
+              attemptedInstituteId: targetInst?.id || null,
+              existingStudentId: matchedPreEnrolled.id,
+              sourceRoute: "POST /auth/register",
+              actorRole: allowedRole,
+            }).catch(() => {});
             throw new HttpError(
               409,
               "This 12-digit APAAR ID is already registered to another student account."

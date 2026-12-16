@@ -12,6 +12,7 @@ import {
   Building2,
   History,
   Settings,
+  BrainCircuit,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../../api/client";
@@ -26,6 +27,7 @@ import CollegeDocumentsSection from "../../components/college/CollegeDocumentsSe
 import CollegeFacultySection from "../../components/college/CollegeFacultySection";
 import CollegeRequestsSection from "../../components/college/CollegeRequestsSection";
 import CollegeAnalyticsSection from "../../components/college/CollegeAnalyticsSection";
+import CollegeIntelligenceSection from "../../components/college/CollegeIntelligenceSection";
 import CollegeNotificationsSection from "../../components/college/CollegeNotificationsSection";
 import CollegeProfileSection from "../../components/college/CollegeProfileSection";
 import CollegeSettingsSection from "../../components/college/CollegeSettingsSection";
@@ -65,6 +67,11 @@ const TAB_META = {
   analytics: {
     title: "Reports & Analytics",
     subtitle: "Track APAAR completion metrics and export masked campus summaries.",
+  },
+  intelligence: {
+    title: "Risk & Anomaly Reports",
+    subtitle:
+      "Campus-scoped duplicate identity alerts, seat intake capacity checks, and statistical admission anomalies.",
   },
   notifications: {
     title: "Notifications",
@@ -181,6 +188,7 @@ export default function InstituteDashboard() {
         badge: s.pendingRequests || 0,
       },
       { id: "analytics", label: "Reports & Analytics", icon: TrendingUp },
+      { id: "intelligence", label: "Risk & Anomaly Reports", icon: BrainCircuit },
       {
         id: "notifications",
         label: "Notifications",
@@ -267,6 +275,12 @@ export default function InstituteDashboard() {
             students={data.students}
             stats={data.stats}
             onExported={loadDashboard}
+          />
+        );
+      case "intelligence":
+        return (
+          <CollegeIntelligenceSection
+            instituteId={data.institute?.id || instituteId}
           />
         );
       case "notifications":

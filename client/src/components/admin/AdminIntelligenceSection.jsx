@@ -1,0 +1,452 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  BrainCircuit,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  Database,
+  Eye,
+  FileWarning,
+  Play,
+  Search,
+  ShieldAlert,
+  Users,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import StatCard from "../common/StatCard";
+import DataTable from "../common/DataTable";
+import SectionBar from "../common/SectionBar";
+import IntelligenceAlertModal from "../intelligence/IntelligenceAlertModal";
+import SeatIntakeModal from "../intelligence/SeatIntakeModal";
+import {
+  IntelligenceChartsRow,
+  RiskScoreBadge,
+  SeatIntakeComparisonPanel,
+} from "../intelligence/IntelligenceChartsAndIntake";
+import { apaarApi } from "../../api/client";
+
+export default function AdminIntelligenceSection({ dataScope = "all" }) {
+  const [overview, setOverview] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [scanning, setScanning] = useState(false);
+
+  const [academicYear, setAcademicYear] = useState("");
+  const [riskCategory, setRiskCategory] = useState("All");
+  const [reviewStatus, setReviewStatus] = useState("All");
+  const [category, setCategory] = useState("All");
+  const [instituteId, setInstituteId] = useState("All");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+
+  const [selectedAlertId, setSelectedAlertId] = useState(null);
+  const [showIntakeModal, setShowIntakeModal] = useState(false);
+
+  const fetchOverview = useCallback(() => {
+    apaarApi
+      .getAdminIntelligenceOverview({
+        scope: dataScope,
+        academicYear: academicYear || undefined,
+        riskCategory,
+        reviewStatus,
+        category,
+        instituteId,
+        q,
+        page,
+        limit: 8,
+      })
+      .then((res) => {
+        setOverview(res);
+      })
+      .catch((err) => {
+        toast.error(err?.message || "Failed to load AI Intelligence metrics");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [
+    dataScope,
+    academicYear,
+    riskCategory,
+    reviewStatus,
+    category,
+    instituteId,
+    q,
+    page,
+  ]);
+
+  useEffect(() => {
+    fetchOverview();
+  }, [fetchOverview]);
+
+  const handleRunScan = async () => {
+    setScanning(true);
+    try {
+      const res = await apaarApi.runAdminIntelligenceScan({ scope: dataScope });
+      toast.success(
+        `Scan finished: ${res.scan?.recordsScanned || 0} students scanned (${res.scan?.alertsGenerated || 0} new, ${res.scan?.alertsUpdated || 0} updated).`
+      );
+      setPage(1);
+      fetchOverview();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || "Scan failed");
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleVerifySeatIntake = async (row) => {
+    try {
+      const nextStatus = row.verificationStatus === "Verified" ? "Unverified" : "Verified";
+      await apaarApi.verifySeatIntakeConfig(row.id, { verificationStatus: nextStatus });
+      toast.success(`Seat intake marked as ${nextStatus}`);
+      fetchOverview();
+    } catch (err) {
+      toast.error(err?.message || "Could not update intake verification");
+    }
+  };
+
+  const kpis = overview?.kpis || {};
+  const lastScan = overview?.lastScan;
+
+  const alertColumns = [
+    {
+      header: "Alert & Masked Refs",
+      key: "title",
+      render: (row) => (
+        <div>
+          <p className="font-bold text-slate-900">{row.title}</p>
+          <p className="text-[11px] text-slate-500">
+            {row.category} · {(row.maskedApaars || []).join(", ") || "No APAAR"} ·{" "}
+            {row.crossInstitution ? "Cross-Institution" : "Single Campus"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      header: "Risk Score",
+      key: "riskScore",
+      render: (row) => (
+        <RiskScoreBadge
+          riskScore={row.riskScore}
+          riskCategory={row.riskCategory}
+        />
+      ),
+    },
+    {
+      header: "Rules",
+      key: "rules",
+      render: (row) => (
+        <span className="text-xs font-semibold text-slate-700">
+          {(row.triggeredRules || []).length} signal(s)
+        </span>
+      ),
+    },
+    {
+      header: "Status",
+      key: "reviewStatus",
+      render: (row) => (
+        <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0F254A]">
+          {row.reviewStatus}
+        </span>
+      ),
+    },
+    {
+      header: "Inspect",
+      key: "action",
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => setSelectedAlertId(row.id)}
+          className="inline-flex items-center gap-1 rounded-full bg-[#0F254A] px-3 py-1 text-[11px] font-bold text-[#93C5FD] transition hover:bg-[#1D4ED8] hover:text-white"
+        >
+          <Eye className="h-3 w-3" />
+          Review
+        </button>
+      ),
+    },
+  ];
+
+  const instColumns = [
+    {
+      header: "Institution",
+      key: "instituteName",
+      render: (row) => (
+        <div>
+          <p className="font-semibold text-slate-900">{row.instituteName}</p>
+          <p className="text-[11px] text-slate-500">{row.instituteCode}</p>
+        </div>
+      ),
+    },
+    { header: "Active Alerts", key: "alertCount", accessor: "alertCount" },
+    { header: "Critical / High", key: "criticalHighCount", accessor: "criticalHighCount" },
+    {
+      header: "Peak Score",
+      key: "maxRiskScore",
+      render: (row) => (
+        <span className="font-extrabold text-[#0F254A]">{row.maxRiskScore}/100</span>
+      ),
+    },
+    { header: "Avg Score", key: "avgRiskScore", accessor: "avgRiskScore" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Governance Header & Scan Controls */}
+      <div className="v22-card flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5">
+        <div className="max-w-2xl space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-3 py-0.5 text-[10.5px] font-extrabold text-[#93C5FD]">
+              <BrainCircuit className="h-3.5 w-3.5" />
+              RULE-BASED &amp; STATISTICAL ENGINE ({overview?.providerStatus?.ruleVersion || "1.0.0-rules"})
+            </span>
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-600">
+              Official APAAR / AICTE APIs: Disconnected
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed text-slate-600">
+            {overview?.disclaimer ||
+              "Explainable rule-based and statistical risk prioritization (0–100). Not a trained ML model, not fraud probability, and never auto-revokes credentials."}
+          </p>
+        </div>
+
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <button
+            type="button"
+            disabled={scanning}
+            onClick={handleRunScan}
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#0F254A] to-[#1D4ED8] px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
+          >
+            <Play className="h-3.5 w-3.5" />
+            {scanning ? "Scanning MongoDB Cohorts..." : "Run Intelligence Scan"}
+          </button>
+          <p className="text-[11px] font-medium text-slate-500">
+            Last Scan:{" "}
+            {lastScan?.completedAt
+              ? `${new Date(lastScan.completedAt).toLocaleString()} (${lastScan.status})`
+              : lastScan?.startedAt
+                ? `${new Date(lastScan.startedAt).toLocaleString()} (${lastScan.status})`
+                : "No scans executed yet"}
+          </p>
+        </div>
+      </div>
+
+      {/* KPI Metrics */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <StatCard
+          title="Records Scanned"
+          value={kpis.totalRecordsScanned ?? 0}
+          subtitle="MongoDB-derived cohort count"
+          icon={Database}
+          highlight="blue"
+        />
+        <StatCard
+          title="Potential Duplicates"
+          value={kpis.potentialDuplicateStudents ?? 0}
+          subtitle="Active duplicate identity flags"
+          icon={Users}
+          highlight="amber"
+        />
+        <StatCard
+          title="Suspicious APAAR"
+          value={kpis.suspiciousApaarSubmissions ?? 0}
+          subtitle="Format & rejected attempt captures"
+          icon={FileWarning}
+          highlight="indigo"
+        />
+        <StatCard
+          title="Admission Anomalies"
+          value={kpis.admissionAnomalies ?? 0}
+          subtitle="Spikes, dates & excess intake"
+          icon={AlertTriangle}
+          highlight="slate"
+        />
+        <StatCard
+          title="Critical & High Alerts"
+          value={kpis.criticalAndHighAlerts ?? 0}
+          subtitle="Score ≥ 70 requiring priority review"
+          icon={ShieldAlert}
+          highlight="amber"
+        />
+      </div>
+
+      {/* Charts */}
+      <IntelligenceChartsRow
+        riskDistribution={overview?.riskDistribution}
+        admissionAnomalyTrends={overview?.admissionAnomalyTrends}
+      />
+
+      {/* Seat Intake Comparison */}
+      <SeatIntakeComparisonPanel
+        seatIntakeSummary={overview?.seatIntakeSummary}
+        availableYears={overview?.availableYears}
+        academicYear={academicYear}
+        onAcademicYearChange={setAcademicYear}
+        onOpenModal={() => setShowIntakeModal(true)}
+        isAdmin
+        onVerifySeatIntake={handleVerifySeatIntake}
+      />
+
+      {/* Institution-wise Risk Table */}
+      <div className="space-y-3">
+        <SectionBar
+          icon={Building2}
+          title="Institution-Wise Risk Analysis"
+          subtitle="Active non-resolved risk aggregation by campus"
+          badge={`${(overview?.institutionRiskBreakdown || []).length} Campuses`}
+        />
+        <DataTable
+          variant="emerald"
+          columns={instColumns}
+          data={overview?.institutionRiskBreakdown || []}
+          loading={loading && !overview}
+          emptyTitle="No active institution risk alerts"
+          emptyMessage="Run an intelligence scan to evaluate institutional risk distributions."
+        />
+      </div>
+
+      {/* Paginated Alert Explorer */}
+      <div className="space-y-3">
+        <SectionBar
+          icon={ShieldAlert}
+          title="Explainable Intelligence Alerts"
+          subtitle="Masked identifiers only · Human review and audit trail enforced"
+          badge={`${overview?.pagination?.total || 0} Alerts`}
+        />
+
+        {/* Filters */}
+        <div className="v22-card grid grid-cols-1 gap-2.5 rounded-2xl p-3.5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search ref, rule, APAAR mask..."
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-3 pl-8 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-[#1D4ED8]/25"
+            />
+          </div>
+
+          <select
+            value={riskCategory}
+            onChange={(e) => {
+              setRiskCategory(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none"
+          >
+            <option value="All">All Risk Levels</option>
+            <option value="Critical">Critical (90–100)</option>
+            <option value="High">High (70–89)</option>
+            <option value="Medium">Medium (40–69)</option>
+            <option value="Low">Low (0–39)</option>
+          </select>
+
+          <select
+            value={reviewStatus}
+            onChange={(e) => {
+              setReviewStatus(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none"
+          >
+            <option value="All">All Review Statuses</option>
+            <option value="Open">Open</option>
+            <option value="Under Review">Under Review</option>
+            <option value="Confirmed Issue">Confirmed Issue</option>
+            <option value="False Positive">False Positive</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+
+          <select
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none"
+          >
+            <option value="All">All Alert Categories</option>
+            <option value="Duplicate Identity">Duplicate Identity</option>
+            <option value="Suspicious APAAR">Suspicious APAAR</option>
+            <option value="Admission Anomaly">Admission Anomaly</option>
+            <option value="Seat Intake Excess">Seat Intake Excess</option>
+            <option value="Academic Inconsistency">Academic Inconsistency</option>
+          </select>
+
+          <select
+            value={instituteId}
+            onChange={(e) => {
+              setInstituteId(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none"
+          >
+            <option value="All">All Institutions</option>
+            {(overview?.institutes || []).map((inst) => (
+              <option key={inst.id} value={inst.id}>
+                {inst.name} ({inst.code})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <DataTable
+          variant="emerald"
+          columns={alertColumns}
+          data={overview?.alerts || []}
+          loading={loading && !overview}
+          emptyTitle="No intelligence alerts match filters"
+          emptyMessage="Click Run Intelligence Scan or relax filters to inspect historical signals."
+        />
+
+        {/* Pagination */}
+        {(overview?.pagination?.totalPages || 1) > 1 && (
+          <div className="flex items-center justify-between px-1 text-xs font-semibold text-slate-600">
+            <span>
+              Page {overview.pagination.page} of {overview.pagination.totalPages}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 hover:bg-slate-50 disabled:opacity-40"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" /> Prev
+              </button>
+              <button
+                type="button"
+                disabled={page >= overview.pagination.totalPages}
+                onClick={() =>
+                  setPage((p) => Math.min(overview.pagination.totalPages, p + 1))
+                }
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 hover:bg-slate-50 disabled:opacity-40"
+              >
+                Next <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <IntelligenceAlertModal
+        alertId={selectedAlertId}
+        isOpen={Boolean(selectedAlertId)}
+        onClose={() => setSelectedAlertId(null)}
+        onReviewed={fetchOverview}
+      />
+
+      <SeatIntakeModal
+        isOpen={showIntakeModal}
+        onClose={() => setShowIntakeModal(false)}
+        onSaved={fetchOverview}
+        isAdmin
+        institutes={overview?.institutes || []}
+      />
+    </div>
+  );
+}

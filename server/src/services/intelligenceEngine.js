@@ -1,0 +1,1914 @@
+import crypto from "node:crypto";
+import { getIntelligenceProviderStatus } from "../integrations/intelligenceProvider.js";
+import { env } from "../config/env.js";
+import { AcademicRecord } from "../models/AcademicRecord.js";
+import { DuplicateAttempt } from "../models/DuplicateAttempt.js";
+import { Institution } from "../models/Institution.js";
+import { IntelligenceAlert } from "../models/IntelligenceAlert.js";
+import { IntelligenceReview } from "../models/IntelligenceReview.js";
+import { IntelligenceScan } from "../models/IntelligenceScan.js";
+import { ProfileCorrectionRequest } from "../models/ProfileCorrectionRequest.js";
+import { RiskAssessment } from "../models/RiskAssessment.js";
+import { SeatIntake } from "../models/SeatIntake.js";
+import { Student } from "../models/Student.js";
+import {
+  calculateSgpa,
+  createId,
+  isValidApaar,
+  maskApaarId,
+  normalizeGradingConfig,
+  normalizeSemesterKey,
+} from "../utils/apaar.js";
+import { HttpError } from "../utils/httpError.js";
+import { hashApaarId, hasValidIdentitySnapshot } from "./integrityService.js";
+import { appendAuditLog } from "./studentService.js";
+
+export const INTELLIGENCE_RULE_VERSION = "1.0.0-rules";
+export const MODEL_DISCLAIMER =
+  "Explainable rule-based and statistical risk indicator (0-100 prioritization score). Not a trained machine learning model, not a probability of fraud, and not official APAAR/AICTE government verification.";
+
+export const RISK_RULES = {
+  CONFLICTING_DUPLICATE_APAAR: {
+    code: "CONFLICTING_DUPLICATE_APAAR",
+    label: "Conflicting duplicate APAAR submission/identifier",
+    weight: 95,
+    correlationGroup: "duplicate_identity_core",
+    category: "Duplicate Identity",
+    recommendedAction:
+      "Escalate for manual institutional & Platform Admin identity comparison with official admission registers.",
+  },
+  EXCESS_APPROVED_SEAT_INTAKE: {
+    code: "EXCESS_APPROVED_SEAT_INTAKE",
+    label: "Admissions exceed configured approved seat intake",
+    weight: 80,
+    correlationGroup: "seat_intake_capacity",
+    category: "Seat Intake Excess",
+    recommendedAction:
+      "Verify approved regulatory intake sanction letter and reconcile excess active admissions.",
+  },
+  INVALID_APAAR_FORMAT: {
+    code: "INVALID_APAAR_FORMAT",
+    label: "Invalid or synthetic APAAR identifier format",
+    weight: 40,
+    correlationGroup: "apaar_syntax",
+    category: "Suspicious APAAR",
+    recommendedAction:
+      "Request corrected 12-digit APAAR identifier from student via institutional verification flow.",
+  },
+  DUPLICATE_ADMISSION: {
+    code: "DUPLICATE_ADMISSION",
+    label: "Duplicate admission / enrollment identifier",
+    weight: 40,
+    correlationGroup: "admission_duplication",
+    category: "Admission Anomaly",
+    recommendedAction:
+      "Check campus admission register to confirm whether duplicate enrollment rows represent data-entry duplication.",
+  },
+  CONFLICTING_PROGRAM_ENROLLMENT: {
+    code: "CONFLICTING_PROGRAM_ENROLLMENT",
+    label: "Simultaneous conflicting program enrollment",
+    weight: 40,
+    correlationGroup: "admission_duplication",
+    category: "Admission Anomaly",
+    recommendedAction:
+      "Review transfer records or permitted dual-degree approvals across participating programs.",
+  },
+  ADMISSION_SPIKE_ANOMALY: {
+    code: "ADMISSION_SPIKE_ANOMALY",
+    label: "Statistical surge above historical admission cohort baseline",
+    weight: 40,
+    correlationGroup: "cohort_spike",
+    category: "Admission Anomaly",
+    recommendedAction:
+      "Review cohort intake batch approvals and bulk CSV upload logs for the flagged admission period.",
+  },
+  INVALID_ADMISSION_DATE: {
+    code: "INVALID_ADMISSION_DATE",
+    label: "Invalid or chronologically inconsistent admission/DOB date",
+    weight: 35,
+    correlationGroup: "admission_chronology",
+    category: "Admission Anomaly",
+    recommendedAction:
+      "Verify date of birth and admission year against matriculation documents.",
+  },
+  CONFLICTING_IDENTITY_DETAILS: {
+    code: "CONFLICTING_IDENTITY_DETAILS",
+    label: "Conflicting identity attributes across verification/correction logs",
+    weight: 35,
+    correlationGroup: "identity_conflict",
+    category: "Duplicate Identity",
+    recommendedAction:
+      "Compare identity correction history and verified institutional records before approving verification.",
+  },
+  VERIFICATION_STATUS_INCONSISTENCY: {
+    code: "VERIFICATION_STATUS_INCONSISTENCY",
+    label: "Inconsistent verification status or missing identity snapshot",
+    weight: 35,
+    correlationGroup: "verification_state",
+    category: "Suspicious APAAR",
+    recommendedAction:
+      "Re-verify institution approval track and ensure a valid approved snapshot exists.",
+  },
+  REPEATED_REJECTED_SUBMISSIONS: {
+    code: "REPEATED_REJECTED_SUBMISSIONS",
+    label: "Repeated rejected APAAR/identity submissions",
+    weight: 35,
+    correlationGroup: "rejected_history",
+    category: "Suspicious APAAR",
+    recommendedAction:
+      "Inspect rejection notes and contact student for documented verification support.",
+  },
+  SIMILAR_NAME_MATCHING_DOB: {
+    code: "SIMILAR_NAME_MATCHING_DOB",
+    label: "Similar normalized student name with matching date of birth",
+    weight: 30,
+    correlationGroup: "duplicate_identity_core",
+    category: "Duplicate Identity",
+    recommendedAction:
+      "Confirm manually whether records represent two distinct students sharing birth date or an unintended duplicate profile.",
+  },
+  ACADEMIC_RECORD_INCONSISTENCY: {
+    code: "ACADEMIC_RECORD_INCONSISTENCY",
+    label: "Academic marks, SGPA, credit, or semester sequence inconsistency",
+    weight: 25,
+    correlationGroup: "academic_records",
+    category: "Academic Inconsistency",
+    recommendedAction:
+      "Audit semester marksheet entries, grading scale formula, and credit totals with academic office.",
+  },
+};
+
+const HONORIFICS_RE = /^(mr|mrs|ms|miss|dr|prof|shri|smt|kumari)\.?$/i;
+
+export function normalizeStudentName(name = "") {
+  const cleaned = String(name || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .trim();
+  if (!cleaned) return "";
+  const tokens = cleaned
+    .split(/\s+/)
+    .filter((tok) => tok && !HONORIFICS_RE.test(tok));
+  return tokens.join(" ");
+}
+
+export function normalizeDob(dob = "") {
+  const raw = String(dob || "").trim();
+  if (!raw) return "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw.toLowerCase();
+  return parsed.toISOString().slice(0, 10);
+}
+
+/**
+ * Deterministic Jaro-Winkler similarity score in [0, 1].
+ */
+export function jaroWinklerSimilarity(leftRaw = "", rightRaw = "") {
+  const s1 = String(leftRaw || "");
+  const s2 = String(rightRaw || "");
+  if (!s1 || !s2) return 0;
+  if (s1 === s2) return 1;
+
+  const len1 = s1.length;
+  const len2 = s2.length;
+  const matchWindow = Math.max(0, Math.floor(Math.max(len1, len2) / 2) - 1);
+  const s1Matches = new Array(len1).fill(false);
+  const s2Matches = new Array(len2).fill(false);
+
+  let matches = 0;
+  for (let i = 0; i < len1; i++) {
+    const start = Math.max(0, i - matchWindow);
+    const end = Math.min(i + matchWindow + 1, len2);
+    for (let j = start; j < end; j++) {
+      if (s2Matches[j] || s1[i] !== s2[j]) continue;
+      s1Matches[i] = true;
+      s2Matches[j] = true;
+      matches++;
+      break;
+    }
+  }
+  if (matches === 0) return 0;
+
+  let k = 0;
+  let transpositions = 0;
+  for (let i = 0; i < len1; i++) {
+    if (!s1Matches[i]) continue;
+    while (!s2Matches[k]) k++;
+    if (s1[i] !== s2[k]) transpositions++;
+    k++;
+  }
+
+  const jaro =
+    (matches / len1 + matches / len2 + (matches - transpositions / 2) / matches) /
+    3;
+
+  let prefix = 0;
+  for (let i = 0; i < Math.min(4, len1, len2); i++) {
+    if (s1[i] === s2[i]) prefix++;
+    else break;
+  }
+
+  return Math.min(1, jaro + prefix * 0.1 * (1 - jaro));
+}
+
+export function tokenOverlapSimilarity(leftRaw = "", rightRaw = "") {
+  const t1 = normalizeStudentName(leftRaw).split(" ").filter(Boolean);
+  const t2 = normalizeStudentName(rightRaw).split(" ").filter(Boolean);
+  if (t1.length === 0 || t2.length === 0) return 0;
+  const set1 = new Set(t1);
+  const set2 = new Set(t2);
+  let intersect = 0;
+  for (const tok of set1) {
+    if (set2.has(tok)) intersect++;
+  }
+  const union = new Set([...set1, ...set2]).size;
+  return union > 0 ? intersect / union : 0;
+}
+
+export function computeNameSimilarity(nameA = "", nameB = "") {
+  const normA = normalizeStudentName(nameA);
+  const normB = normalizeStudentName(nameB);
+  if (!normA || !normB) return 0;
+  if (normA === normB) return 1;
+
+  const jw = jaroWinklerSimilarity(normA, normB);
+  const sortedA = normA.split(" ").sort().join(" ");
+  const sortedB = normB.split(" ").sort().join(" ");
+  const jwSorted = jaroWinklerSimilarity(sortedA, sortedB);
+  const tokSim = tokenOverlapSimilarity(normA, normB);
+
+  return Number(Math.max(jw, jwSorted * 0.96, tokSim * 0.95).toFixed(4));
+}
+
+export function validateApaarSyntax(apaarId = "") {
+  const cleaned = String(apaarId || "").trim();
+  if (!cleaned) {
+    return { provided: false, formatValid: true, suspiciousPattern: false, reason: "" };
+  }
+  if (!isValidApaar(cleaned)) {
+    return {
+      provided: true,
+      formatValid: false,
+      suspiciousPattern: true,
+      reason: "Identifier does not match the mandatory 12-digit numeric APAAR specification.",
+    };
+  }
+  if (/^(\d)\1{11}$/.test(cleaned) || cleaned === "123456789012" || cleaned === "012345678901") {
+    return {
+      provided: true,
+      formatValid: false,
+      suspiciousPattern: true,
+      reason: "12-digit identifier matches a synthetic sequential/repeated-digit test pattern.",
+    };
+  }
+  return { provided: true, formatValid: true, suspiciousPattern: false, reason: "" };
+}
+
+export function deriveRiskCategory(score = 0) {
+  const num = Number(score || 0);
+  if (num >= 90) return "Critical";
+  if (num >= 70) return "High";
+  if (num >= 40) return "Medium";
+  return "Low";
+}
+
+/**
+ * Computes deduplicated risk score (0-100) without double-counting correlated signals.
+ */
+export function calculateRiskScore(signals = []) {
+  if (!Array.isArray(signals) || signals.length === 0) {
+    return {
+      riskScore: 0,
+      riskCategory: "Low",
+      triggeredRules: [],
+    };
+  }
+
+  // Deduplicate exact same rule code first, keeping highest weight entry
+  const uniqueByCode = new Map();
+  for (const sig of signals) {
+    const def = RISK_RULES[sig.code] || {};
+    const weight = Number(sig.weight ?? def.weight ?? 0);
+    const correlationGroup = sig.correlationGroup || def.correlationGroup || sig.code;
+    const prev = uniqueByCode.get(sig.code);
+    if (!prev || weight > prev.weight) {
+      uniqueByCode.set(sig.code, {
+        code: sig.code,
+        label: sig.label || def.label || sig.code,
+        weight,
+        correlationGroup,
+        detail: sig.detail || "",
+        counted: true,
+      });
+    }
+  }
+
+  // Prevent double-counting within the same correlationGroup (keep highest-weight signal per group)
+  const bestInGroup = new Map();
+  for (const item of uniqueByCode.values()) {
+    const existing = bestInGroup.get(item.correlationGroup);
+    if (!existing || item.weight > existing.weight) {
+      bestInGroup.set(item.correlationGroup, item);
+    }
+  }
+
+  const countedCodes = new Set([...bestInGroup.values()].map((item) => item.code));
+  const triggeredRules = [...uniqueByCode.values()].map((item) => ({
+    code: item.code,
+    label: item.label,
+    weight: item.weight,
+    correlationGroup: item.correlationGroup,
+    counted: countedCodes.has(item.code),
+    detail: item.detail,
+  }));
+
+  const rawScore = [...bestInGroup.values()].reduce(
+    (sum, item) => sum + Number(item.weight || 0),
+    0
+  );
+  const riskScore = Math.min(100, Math.max(0, Math.round(rawScore)));
+
+  return {
+    riskScore,
+    riskCategory: deriveRiskCategory(riskScore),
+    triggeredRules,
+  };
+}
+
+function buildSuppressionFingerprint(triggeredRules = [], riskScore = 0, category = "") {
+  const codes = triggeredRules
+    .map((r) => `${r.code}:${r.weight}`)
+    .sort()
+    .join("|");
+  return crypto
+    .createHash("sha256")
+    .update(`${codes}#${riskScore}#${category}`)
+    .digest("hex");
+}
+
+function normalizeCourseKey(val = "") {
+  return String(val || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/**
+ * Compares approved seat intake entries against actual active linked admissions.
+ * Never invents approved intake figures; unconfigured programs explicitly display Not Configured.
+ */
+export function computeSeatIntakeAnalysis({
+  students = [],
+  seatIntakes = [],
+  institutionsMap = new Map(),
+  academicYearFilter = null,
+  instituteFilter = null,
+} = {}) {
+  const actualCounts = new Map();
+  const actualMeta = new Map();
+
+  for (const st of students) {
+    if (!st?.instituteId || st.institutionLinkStatus !== "linked" || st.recordStatus === "Inactive") {
+      continue;
+    }
+    if (instituteFilter && st.instituteId !== instituteFilter) continue;
+    const year = Number(st.admissionYear || 0);
+    if (!year) continue;
+    if (academicYearFilter && year !== Number(academicYearFilter)) continue;
+
+    const course = String(st.course || "Not Provided").trim() || "Not Provided";
+    const branch = String(st.branch || "").trim();
+    const fullKey = `${st.instituteId}||${year}||${normalizeCourseKey(course)}||${normalizeCourseKey(branch)}`;
+    actualCounts.set(fullKey, (actualCounts.get(fullKey) || 0) + 1);
+    if (!actualMeta.has(fullKey)) {
+      actualMeta.set(fullKey, {
+        instituteId: st.instituteId,
+        academicYear: year,
+        course,
+        branch,
+        isDemo: Boolean(st.isDemo),
+      });
+    }
+  }
+
+  const matchedKeys = new Set();
+  const rows = [];
+
+  for (const intake of seatIntakes) {
+    if (instituteFilter && intake.instituteId !== instituteFilter) continue;
+    const year = Number(intake.academicYear || 0);
+    if (academicYearFilter && year !== Number(academicYearFilter)) continue;
+
+    const inst = institutionsMap.get(intake.instituteId);
+    const normCourse = normalizeCourseKey(intake.course);
+    const normBranch = normalizeCourseKey(intake.branch);
+
+    let actualAdmissions = 0;
+    for (const [key, count] of actualCounts.entries()) {
+      const meta = actualMeta.get(key);
+      if (meta.instituteId !== intake.instituteId || meta.academicYear !== year) continue;
+      if (normalizeCourseKey(meta.course) !== normCourse) continue;
+      if (!normBranch || normalizeCourseKey(meta.branch) === normBranch) {
+        actualAdmissions += count;
+        matchedKeys.add(key);
+      }
+    }
+
+    const approvedSeats = Number(intake.approvedSeats || 0);
+    const availableSeats = Math.max(0, approvedSeats - actualAdmissions);
+    const excessAdmissions = Math.max(0, actualAdmissions - approvedSeats);
+    const occupancyPct =
+      approvedSeats > 0
+        ? Math.round((actualAdmissions / approvedSeats) * 1000) / 10
+        : 0;
+
+    rows.push({
+      id: intake.id,
+      instituteId: intake.instituteId,
+      instituteName: inst?.name || intake.instituteId,
+      instituteCode: inst?.code || "",
+      academicYear: year,
+      course: intake.course,
+      branch: intake.branch || "All Branches",
+      approvedSeats,
+      actualAdmissions,
+      availableSeats,
+      excessAdmissions,
+      occupancyPct,
+      source: intake.source || "Institution Self-Reported",
+      verificationStatus: intake.verificationStatus || "Unverified",
+      effectiveFrom: intake.effectiveFrom || "",
+      effectiveTo: intake.effectiveTo || "",
+      notes: intake.notes || "",
+      isDemo: Boolean(intake.isDemo ?? inst?.isDemo),
+    });
+  }
+
+  // Include active programs without configured approved intake (NEVER invent seat numbers!)
+  for (const [key, actualAdmissions] of actualCounts.entries()) {
+    if (matchedKeys.has(key)) continue;
+    const meta = actualMeta.get(key);
+    const inst = institutionsMap.get(meta.instituteId);
+    rows.push({
+      id: `unconf-${key}`,
+      instituteId: meta.instituteId,
+      instituteName: inst?.name || meta.instituteId,
+      instituteCode: inst?.code || "",
+      academicYear: meta.academicYear,
+      course: meta.course,
+      branch: meta.branch || "Not Provided",
+      approvedSeats: null,
+      actualAdmissions,
+      availableSeats: null,
+      excessAdmissions: null,
+      occupancyPct: null,
+      source: "No Intake Approval Configured",
+      verificationStatus: "Not Configured",
+      effectiveFrom: "",
+      effectiveTo: "",
+      notes: "Official approved seat intake data unavailable.",
+      isDemo: meta.isDemo,
+    });
+  }
+
+  rows.sort((a, b) => (b.excessAdmissions || 0) - (a.excessAdmissions || 0) || b.actualAdmissions - a.actualAdmissions);
+
+  return {
+    rows,
+    totals: {
+      configuredPrograms: rows.filter((r) => r.approvedSeats !== null).length,
+      unconfiguredPrograms: rows.filter((r) => r.approvedSeats === null).length,
+      totalApprovedSeats: rows.reduce((acc, r) => acc + (r.approvedSeats || 0), 0),
+      totalActualAdmissions: rows.reduce((acc, r) => acc + (r.actualAdmissions || 0), 0),
+      totalExcessAdmissions: rows.reduce((acc, r) => acc + (r.excessAdmissions || 0), 0),
+    },
+  };
+}
+
+/**
+ * Explainable cohort Z-score admission spike analyzer per institution.
+ * Explicitly returns insufficientData: true when historical baseline < 3 cohorts or < 10 admissions.
+ */
+export function detectHistoricalAdmissionAnomalies(students = [], institutionsMap = new Map()) {
+  const instCohortMap = new Map();
+  const instTotalMap = new Map();
+
+  for (const st of students) {
+    if (!st?.instituteId || st.institutionLinkStatus !== "linked") continue;
+    const rawTs =
+      (st.apaarVerification && st.apaarVerification.submittedAt) ||
+      st.createdAt ||
+      (st.admissionYear ? `${st.admissionYear}-07-01T00:00:00.000Z` : "");
+    const parsed = rawTs ? new Date(rawTs) : null;
+    if (!parsed || Number.isNaN(parsed.getTime())) continue;
+    const monthKey = parsed.toISOString().slice(0, 7); // YYYY-MM
+
+    instTotalMap.set(st.instituteId, (instTotalMap.get(st.instituteId) || 0) + 1);
+    if (!instCohortMap.has(st.instituteId)) {
+      instCohortMap.set(st.instituteId, new Map());
+    }
+    const buckets = instCohortMap.get(st.instituteId);
+    buckets.set(monthKey, (buckets.get(monthKey) || 0) + 1);
+  }
+
+  const instituteAnalyses = [];
+  const spikeAnomalies = [];
+  const monthlyTrendMap = new Map();
+
+  for (const [instId, buckets] of instCohortMap.entries()) {
+    const inst = institutionsMap.get(instId);
+    const total = instTotalMap.get(instId) || 0;
+    const entries = [...buckets.entries()].sort(([a], [b]) => a.localeCompare(b));
+
+    for (const [monthKey, count] of entries) {
+      monthlyTrendMap.set(monthKey, (monthlyTrendMap.get(monthKey) || 0) + count);
+    }
+
+    if (entries.length < 3 || total < 10) {
+      instituteAnalyses.push({
+        instituteId: instId,
+        instituteName: inst?.name || instId,
+        status: "insufficient_data",
+        insufficientData: true,
+        cohortsCount: entries.length,
+        totalAdmissions: total,
+        reason:
+          "Insufficient historical baseline (minimum 3 monthly cohorts and 10 admissions required for statistical spike analysis).",
+        cohorts: entries.map(([monthKey, count]) => ({ monthKey, count, zScore: null })),
+      });
+      continue;
+    }
+
+    const counts = entries.map(([, c]) => c);
+    const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
+    const variance =
+      counts.reduce((acc, c) => acc + (c - mean) ** 2, 0) / counts.length;
+    const stdDev = Math.sqrt(variance);
+
+    const cohorts = entries.map(([monthKey, count]) => {
+      const zScore = stdDev > 0 ? Number(((count - mean) / stdDev).toFixed(2)) : 0;
+      const isSpike = zScore >= 2.5 && count - mean >= 5;
+      if (isSpike) {
+        spikeAnomalies.push({
+          instituteId: instId,
+          instituteName: inst?.name || instId,
+          isDemo: Boolean(inst?.isDemo),
+          monthKey,
+          observedCount: count,
+          historicalMean: Number(mean.toFixed(2)),
+          stdDev: Number(stdDev.toFixed(2)),
+          zScore,
+        });
+      }
+      return { monthKey, count, zScore, isSpike };
+    });
+
+    instituteAnalyses.push({
+      instituteId: instId,
+      instituteName: inst?.name || instId,
+      status: spikeAnomalies.some((s) => s.instituteId === instId)
+        ? "spike_detected"
+        : "normal_baseline",
+      insufficientData: false,
+      cohortsCount: entries.length,
+      totalAdmissions: total,
+      historicalMean: Number(mean.toFixed(2)),
+      stdDev: Number(stdDev.toFixed(2)),
+      cohorts,
+    });
+  }
+
+  const trendSeries = [...monthlyTrendMap.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-8)
+    .map(([monthKey, count]) => ({
+      monthKey,
+      admissions: count,
+      anomalous: spikeAnomalies.some((s) => s.monthKey === monthKey),
+    }));
+
+  return {
+    insufficientData:
+      instituteAnalyses.length === 0 ||
+      instituteAnalyses.every((item) => item.insufficientData),
+    instituteAnalyses,
+    spikeAnomalies,
+    trendSeries,
+  };
+}
+
+/**
+ * Captures a rejected duplicate APAAR submission attempt securely without storing raw
+ * 12-digit APAAR numbers or allowing duplicate insertion.
+ */
+export async function captureDuplicateApaarAttempt({
+  apaarId,
+  attemptedName = "",
+  attemptedDob = "",
+  attemptedInstituteId = null,
+  existingStudentId = "",
+  attemptedStudentId = null,
+  sourceRoute = "unknown",
+  actorRole = "unknown",
+  isDemo = false,
+} = {}) {
+  const cleanApaar = String(apaarId || "").trim();
+  if (!cleanApaar) return null;
+
+  const apaarHash = hashApaarId(cleanApaar);
+  const maskedApaar = maskApaarId(cleanApaar);
+  const nowIso = new Date().toISOString();
+
+  const existing = existingStudentId
+    ? await Student.findOne({ id: existingStudentId })
+        .select("id name dob instituteId isDemo")
+        .lean()
+    : await Student.findOne({ apaarId: cleanApaar })
+        .select("id name dob instituteId isDemo")
+        .lean();
+
+  if (!existing) return null;
+
+  const sim = attemptedName
+    ? computeNameSimilarity(attemptedName, existing.name)
+    : 0;
+  const dobConflict = Boolean(
+    attemptedDob &&
+      existing.dob &&
+      normalizeDob(attemptedDob) !== normalizeDob(existing.dob)
+  );
+  const crossInstitution = Boolean(
+    attemptedInstituteId &&
+      existing.instituteId &&
+      attemptedInstituteId !== existing.instituteId
+  );
+  const identityConflict =
+    dobConflict ||
+    crossInstitution ||
+    (Boolean(attemptedName) && sim < 0.72);
+
+  const attemptDoc = await DuplicateAttempt.create({
+    id: createId("dpa"),
+    apaarHash,
+    maskedApaar,
+    sourceRoute,
+    existingStudentId: existing.id,
+    existingInstituteId: existing.instituteId || null,
+    attemptedStudentId: attemptedStudentId || null,
+    attemptedInstituteId: attemptedInstituteId || null,
+    attemptedNameNormalized: normalizeStudentName(attemptedName),
+    identityConflict,
+    nameSimilarity: sim,
+    dobConflict,
+    crossInstitution,
+    actorRole,
+    occurredAt: nowIso,
+    isDemo: Boolean(isDemo || existing.isDemo),
+  });
+
+  const signals = [
+    identityConflict
+      ? {
+          code: "CONFLICTING_DUPLICATE_APAAR",
+          detail: `Rejected duplicate submission for ${maskedApaar} via ${sourceRoute} (${dobConflict ? "DOB mismatch" : crossInstitution ? "cross-institution conflict" : `name similarity ${Math.round(sim * 100)}%`}).`,
+        }
+      : {
+          code: "DUPLICATE_ADMISSION",
+          detail: `Repeated duplicate submission of ${maskedApaar} rejected via ${sourceRoute}.`,
+        },
+  ];
+  if (!identityConflict && attemptedName && sim >= 0.84) {
+    signals.push({
+      code: "SIMILAR_NAME_MATCHING_DOB",
+      detail: `Attempted name similarity ${Math.round(sim * 100)}% with existing APAAR holder.`,
+    });
+  }
+
+  const scored = calculateRiskScore(signals);
+  const alertKey = `dup_apaar_attempt:${apaarHash}`;
+  const relatedInstIds = [
+    ...new Set(
+      [existing.instituteId, attemptedInstituteId].filter(Boolean)
+    ),
+  ];
+  const studentIds = [
+    ...new Set([existing.id, attemptedStudentId].filter(Boolean)),
+  ];
+
+  await upsertAlertIdempotent({
+    alertKey,
+    scope: crossInstitution ? "cross_institution" : "institution",
+    crossInstitution,
+    category: "Duplicate Identity",
+    title: crossInstitution
+      ? `Cross-Institution Duplicate APAAR Attempt (${maskedApaar})`
+      : `Rejected Duplicate APAAR Submission (${maskedApaar})`,
+    instituteId: crossInstitution ? null : existing.instituteId || attemptedInstituteId || null,
+    relatedInstituteIds: relatedInstIds,
+    studentIds,
+    maskedApaars: [maskedApaar],
+    subjectLabels: [
+      `Existing student ref ${existing.id}`,
+      ...(attemptedStudentId ? [`Attempted student ref ${attemptedStudentId}`] : []),
+    ],
+    riskScore: scored.riskScore,
+    riskCategory: scored.riskCategory,
+    triggeredRules: scored.triggeredRules,
+    explanation: `System blocked duplicate APAAR submission (${maskedApaar}) on ${sourceRoute}. Existing holder reference ${existing.id}${crossInstitution ? " belongs to another institution (escalated for Platform Admin review without cross-campus PII exposure)" : ""}.`,
+    evidenceRefs: [
+      {
+        type: "DuplicateAttempt",
+        refId: attemptDoc.id,
+        instituteId: attemptedInstituteId || null,
+        maskedApaar,
+        detail: `Source: ${sourceRoute} · Name similarity: ${Math.round(sim * 100)}%${dobConflict ? " · DOB conflict" : ""}`,
+      },
+    ],
+    recommendedAction: RISK_RULES.CONFLICTING_DUPLICATE_APAAR.recommendedAction,
+    isDemo: Boolean(isDemo || existing.isDemo),
+    nowIso,
+  });
+
+  return attemptDoc.toObject();
+}
+
+async function upsertAlertIdempotent({
+  alertKey,
+  scope,
+  crossInstitution,
+  category,
+  title,
+  instituteId,
+  relatedInstituteIds,
+  studentIds,
+  maskedApaars,
+  subjectLabels,
+  riskScore,
+  riskCategory,
+  triggeredRules,
+  explanation,
+  evidenceRefs,
+  recommendedAction,
+  scanId = null,
+  isDemo = false,
+  nowIso = new Date().toISOString(),
+}) {
+  const fingerprint = buildSuppressionFingerprint(triggeredRules, riskScore, category);
+  const existing = await IntelligenceAlert.findOne({ alertKey }).lean();
+
+  if (existing) {
+    const keepSuppressed =
+      existing.reviewStatus === "False Positive" &&
+      existing.suppressionFingerprint === fingerprint;
+
+    const nextReviewStatus = keepSuppressed
+      ? "False Positive"
+      : existing.reviewStatus === "Resolved" && existing.suppressionFingerprint !== fingerprint
+        ? "Open"
+        : existing.reviewStatus;
+
+    const updated = await IntelligenceAlert.findOneAndUpdate(
+      { id: existing.id },
+      {
+        $set: {
+          scope,
+          crossInstitution,
+          category,
+          title,
+          instituteId,
+          relatedInstituteIds,
+          studentIds,
+          maskedApaars,
+          subjectLabels,
+          riskScore,
+          riskCategory,
+          triggeredRules,
+          explanation,
+          evidenceRefs,
+          recommendedAction,
+          reviewStatus: nextReviewStatus,
+          suppressionFingerprint: fingerprint,
+          lastScanId: scanId || existing.lastScanId,
+          lastSeenAt: nowIso,
+          isDemo,
+        },
+        $inc: { occurrenceCount: 1 },
+      },
+      { new: true }
+    ).lean();
+
+    return { created: false, alert: updated };
+  }
+
+  const created = await IntelligenceAlert.create({
+    id: createId("alt"),
+    alertKey,
+    scope,
+    crossInstitution,
+    category,
+    title,
+    instituteId,
+    relatedInstituteIds,
+    studentIds,
+    maskedApaars,
+    subjectLabels,
+    riskScore,
+    riskCategory,
+    triggeredRules,
+    explanation,
+    evidenceRefs,
+    recommendedAction,
+    ruleVersion: INTELLIGENCE_RULE_VERSION,
+    modelDisclaimer: MODEL_DISCLAIMER,
+    reviewStatus: "Open",
+    suppressionFingerprint: fingerprint,
+    lastScanId: scanId,
+    detectedAt: nowIso,
+    lastSeenAt: nowIso,
+    occurrenceCount: 1,
+    isDemo,
+  });
+
+  return { created: true, alert: created.toObject() };
+}
+
+function evaluateSingleStudentSignals(
+  student,
+  { records = [], duplicateAttemptsCount = 0, rejectedCorrectionsCount = 0, instituteGradingConfig = null }
+) {
+  const signals = [];
+  const evidenceRefs = [];
+  const maskedApaar = student.apaarId ? maskApaarId(student.apaarId) : "Not Submitted";
+  const nowYear = new Date().getFullYear();
+
+  // 1. APAAR Format Check (distinct from official authenticity verification)
+  const syntax = validateApaarSyntax(student.apaarId);
+  if (syntax.provided && !syntax.formatValid) {
+    signals.push({
+      code: "INVALID_APAAR_FORMAT",
+      detail: syntax.reason,
+    });
+    evidenceRefs.push({
+      type: "StudentApaarSyntax",
+      refId: student.id,
+      instituteId: student.instituteId || null,
+      maskedApaar,
+      detail: syntax.reason,
+    });
+  }
+
+  // 2. Repeated rejected identity submissions
+  const rejectedHistCount = Array.isArray(student.apaarVerification?.history)
+    ? student.apaarVerification.history.filter((h) => h?.status === "Rejected").length
+    : 0;
+  if (rejectedHistCount + duplicateAttemptsCount >= 2) {
+    signals.push({
+      code: "REPEATED_REJECTED_SUBMISSIONS",
+      detail: `${rejectedHistCount} rejected verification attempt(s) and ${duplicateAttemptsCount} rejected duplicate attempt(s) recorded.`,
+    });
+    evidenceRefs.push({
+      type: "VerificationHistory",
+      refId: student.id,
+      instituteId: student.instituteId || null,
+      maskedApaar,
+      detail: `Rejected submissions count: ${rejectedHistCount + duplicateAttemptsCount}`,
+    });
+  }
+
+  // 3. Conflicting identity details (corrections rejected or status/snapshot contradiction)
+  const apaarSt = student.apaarVerification?.status || "Not Submitted";
+  const instSt = student.institutionVerification?.status || "Not Submitted";
+  const snapCheck = hasValidIdentitySnapshot(student);
+  if (
+    (instSt === "Verified" && (apaarSt === "Rejected" || apaarSt === "Not Submitted")) ||
+    ((instSt === "Verified" || apaarSt === "Verified") && !snapCheck.valid)
+  ) {
+    signals.push({
+      code: "VERIFICATION_STATUS_INCONSISTENCY",
+      detail:
+        !snapCheck.valid && (instSt === "Verified" || apaarSt === "Verified")
+          ? snapCheck.reason
+          : `Institution status (${instSt}) conflicts with APAAR verification status (${apaarSt}).`,
+    });
+    evidenceRefs.push({
+      type: "VerificationStatus",
+      refId: student.id,
+      instituteId: student.instituteId || null,
+      maskedApaar,
+      detail: `APAAR=${apaarSt}, Institution=${instSt}, SnapshotValid=${snapCheck.valid}`,
+    });
+  }
+
+  if (rejectedCorrectionsCount >= 2) {
+    signals.push({
+      code: "CONFLICTING_IDENTITY_DETAILS",
+      detail: `${rejectedCorrectionsCount} rejected profile/identity correction requests detected.`,
+    });
+    evidenceRefs.push({
+      type: "ProfileCorrectionRequest",
+      refId: student.id,
+      instituteId: student.instituteId || null,
+      maskedApaar,
+      detail: `Rejected corrections: ${rejectedCorrectionsCount}`,
+    });
+  }
+
+  // 4. Admission Date / Age Chronology Checks
+  const dobNorm = normalizeDob(student.dob);
+  const admYear = Number(student.admissionYear || 0);
+  if (dobNorm) {
+    const dobDate = new Date(`${dobNorm}T00:00:00.000Z`);
+    const dobYear = dobDate.getUTCFullYear();
+    if (dobDate > new Date()) {
+      signals.push({
+        code: "INVALID_ADMISSION_DATE",
+        detail: "Student date of birth is set in the future.",
+      });
+    } else if (admYear && (admYear - dobYear < 14 || admYear - dobYear > 85)) {
+      signals.push({
+        code: "INVALID_ADMISSION_DATE",
+        detail: `Implausible age (${admYear - dobYear} years) derived from DOB year ${dobYear} and admission year ${admYear}.`,
+      });
+    }
+  }
+  if (admYear && (admYear < 1950 || admYear > nowYear + 2)) {
+    signals.push({
+      code: "INVALID_ADMISSION_DATE",
+      detail: `Admission year (${admYear}) falls outside valid range [1950..${nowYear + 2}].`,
+    });
+  }
+
+  // 5. Academic Record Inconsistencies
+  const cfg = normalizeGradingConfig(instituteGradingConfig);
+  const semCounts = new Map();
+  for (const rec of records) {
+    const semKey = normalizeSemesterKey(rec.semester);
+    semCounts.set(semKey, (semCounts.get(semKey) || 0) + 1);
+
+    const marks = Number(rec.marks);
+    const sgpa = Number(rec.sgpa);
+    const credits = Number(rec.credits);
+    const expectedSgpa = Number(calculateSgpa(marks, cfg, rec.grade));
+
+    if (
+      !Number.isFinite(marks) ||
+      marks < 0 ||
+      marks > 100 ||
+      !Number.isFinite(sgpa) ||
+      sgpa < 0 ||
+      sgpa > cfg.scale ||
+      !Number.isFinite(credits) ||
+      credits < 1 ||
+      credits > 45 ||
+      (cfg.method === "percentage_direct" && Math.abs(sgpa - expectedSgpa) > 1.5)
+    ) {
+      signals.push({
+        code: "ACADEMIC_RECORD_INCONSISTENCY",
+        detail: `Semester "${rec.semester}" marks (${marks}), SGPA (${sgpa}), or credits (${credits}) inconsistent with grading scale (${cfg.scale}).`,
+      });
+      evidenceRefs.push({
+        type: "AcademicRecord",
+        refId: rec.id,
+        instituteId: student.instituteId || null,
+        maskedApaar,
+        detail: `Semester=${rec.semester}, Marks=${marks}, SGPA=${sgpa}, Expected~${expectedSgpa}`,
+      });
+    }
+  }
+  for (const [semKey, cnt] of semCounts.entries()) {
+    if (cnt > 1) {
+      signals.push({
+        code: "ACADEMIC_RECORD_INCONSISTENCY",
+        detail: `Duplicate semester records found (${cnt} rows for "${semKey}").`,
+      });
+      evidenceRefs.push({
+        type: "AcademicRecordDuplicateSemester",
+        refId: student.id,
+        instituteId: student.instituteId || null,
+        maskedApaar,
+        detail: `Duplicate semester: ${semKey} (${cnt} entries)`,
+      });
+    }
+  }
+
+  return { signals, evidenceRefs };
+}
+
+/**
+ * Batched, idempotent rule-based & statistical intelligence scan across platform or scoped cohorts.
+ */
+export async function runIntelligenceScan({
+  triggerType = "manual",
+  scope = "all",
+  targetId = null,
+  startedBy = "system",
+  throwOnConcurrent = true,
+} = {}) {
+  const threeMinAgo = new Date(Date.now() - 3 * 60 * 1000).toISOString();
+  const concurrent = await IntelligenceScan.findOne({
+    status: "running",
+    scope,
+    targetId: targetId || null,
+    startedAt: { $gt: threeMinAgo },
+  }).lean();
+
+  if (concurrent) {
+    if (throwOnConcurrent) {
+      throw new HttpError(
+        409,
+        "An intelligence scan is already running for this scope. Please wait for completion."
+      );
+    }
+    return { skipped: true, reason: "concurrent_scan_active" };
+  }
+
+  const scanStartMs = Date.now();
+  const nowIso = new Date().toISOString();
+  const scanId = createId("scn");
+
+  await IntelligenceScan.create({
+    id: scanId,
+    triggerType,
+    scope,
+    targetId: targetId || null,
+    status: "running",
+    progressPct: 5,
+    startedBy,
+    startedAt: nowIso,
+    isDemo: scope === "demo",
+  });
+
+  try {
+    const instDocs = await Institution.find({}).lean();
+    const instMap = new Map(instDocs.map((i) => [i.id, i]));
+
+    const studentFilter =
+      scope === "real"
+        ? { isDemo: { $ne: true } }
+        : scope === "demo"
+          ? { isDemo: true }
+          : scope === "institution" && targetId
+            ? { $or: [{ instituteId: targetId }, { pendingInstituteId: targetId }] }
+            : {};
+
+    const totalTargetStudents = await Student.countDocuments(studentFilter);
+    const BATCH_SIZE = 200;
+    const allStudents = [];
+
+    for (let skip = 0; skip < totalTargetStudents; skip += BATCH_SIZE) {
+      const chunk = await Student.find(studentFilter)
+        .sort({ sortOrder: 1 })
+        .skip(skip)
+        .limit(BATCH_SIZE)
+        .lean();
+      allStudents.push(...chunk);
+    }
+
+    // For targeted student scan, still compare cross-account identity/duplicates cleanly
+    const activeStudents =
+      scope === "student" && targetId
+        ? allStudents.filter((s) => s.id === targetId)
+        : allStudents;
+
+    const studentIds = activeStudents.map((s) => s.id);
+    const [records, corrections, dupAttempts, seatIntakes] = await Promise.all([
+      studentIds.length > 0
+        ? AcademicRecord.find({ studentId: { $in: studentIds } }).lean()
+        : [],
+      studentIds.length > 0
+        ? ProfileCorrectionRequest.find({
+            studentId: { $in: studentIds },
+            status: "Rejected",
+          }).lean()
+        : [],
+      DuplicateAttempt.find(
+        scope === "institution" && targetId
+          ? {
+              $or: [
+                { existingInstituteId: targetId },
+                { attemptedInstituteId: targetId },
+              ],
+            }
+          : {}
+      ).lean(),
+      SeatIntake.find(
+        scope === "institution" && targetId ? { instituteId: targetId } : {}
+      ).lean(),
+    ]);
+
+    const recordsByStudent = new Map();
+    for (const r of records) {
+      if (!recordsByStudent.has(r.studentId)) recordsByStudent.set(r.studentId, []);
+      recordsByStudent.get(r.studentId).push(r);
+    }
+    const rejectedCorrByStudent = new Map();
+    for (const c of corrections) {
+      rejectedCorrByStudent.set(
+        c.studentId,
+        (rejectedCorrByStudent.get(c.studentId) || 0) + 1
+      );
+    }
+    const dupCountByStudent = new Map();
+    for (const d of dupAttempts) {
+      if (d.existingStudentId) {
+        dupCountByStudent.set(
+          d.existingStudentId,
+          (dupCountByStudent.get(d.existingStudentId) || 0) + 1
+        );
+      }
+      if (d.attemptedStudentId) {
+        dupCountByStudent.set(
+          d.attemptedStudentId,
+          (dupCountByStudent.get(d.attemptedStudentId) || 0) + 1
+        );
+      }
+    }
+
+    let alertsGenerated = 0;
+    let alertsUpdated = 0;
+    const studentRiskSignalsMap = new Map();
+
+    // A. Evaluate individual student records (APAAR syntax, status consistency, academics, chronology)
+    for (const student of activeStudents) {
+      const inst = instMap.get(student.instituteId);
+      const { signals, evidenceRefs } = evaluateSingleStudentSignals(student, {
+        records: recordsByStudent.get(student.id) || [],
+        duplicateAttemptsCount: dupCountByStudent.get(student.id) || 0,
+        rejectedCorrectionsCount: rejectedCorrByStudent.get(student.id) || 0,
+        instituteGradingConfig: inst?.gradingConfig || null,
+      });
+
+      if (signals.length > 0) {
+        studentRiskSignalsMap.set(student.id, signals);
+        const scored = calculateRiskScore(signals);
+        const maskedApaar = student.apaarId ? maskApaarId(student.apaarId) : "Not Submitted";
+        const primaryRule = RISK_RULES[scored.triggeredRules[0]?.code] || {};
+        const up = await upsertAlertIdempotent({
+          alertKey: `student_integrity:${student.id}`,
+          scope: "institution",
+          crossInstitution: false,
+          category: primaryRule.category || "Suspicious APAAR",
+          title: `${primaryRule.label || "Record Integrity Alert"} (${maskedApaar})`,
+          instituteId: student.instituteId || student.pendingInstituteId || null,
+          relatedInstituteIds: [student.instituteId || student.pendingInstituteId].filter(Boolean),
+          studentIds: [student.id],
+          maskedApaars: student.apaarId ? [maskedApaar] : [],
+          subjectLabels: [`Student ref ${student.id}`],
+          riskScore: scored.riskScore,
+          riskCategory: scored.riskCategory,
+          triggeredRules: scored.triggeredRules,
+          explanation: scored.triggeredRules
+            .map((r) => `${r.label}${r.detail ? `: ${r.detail}` : ""}`)
+            .join(" | "),
+          evidenceRefs,
+          recommendedAction:
+            primaryRule.recommendedAction ||
+            "Review flagged identity and academic fields before granting approval.",
+          scanId,
+          isDemo: Boolean(student.isDemo),
+          nowIso,
+        });
+        if (up.created) alertsGenerated++;
+        else alertsUpdated++;
+      }
+    }
+
+    // B. Bucketed Pairwise Duplicate Detection (fuzzy name + matching DOB, duplicate admission, conflicting program)
+    // Bucket by normalized DOB and by enrollmentNo+instituteId for scalable O(N) average time
+    const dobBuckets = new Map();
+    const enrollmentBuckets = new Map();
+    const apaarBuckets = new Map();
+
+    for (const s of allStudents) {
+      const dobKey = normalizeDob(s.dob);
+      if (dobKey) {
+        if (!dobBuckets.has(dobKey)) dobBuckets.set(dobKey, []);
+        dobBuckets.get(dobKey).push(s);
+      }
+      if (s.instituteId && s.enrollmentNo) {
+        const enrKey = `${s.instituteId}::${String(s.enrollmentNo).trim().toLowerCase()}`;
+        if (!enrollmentBuckets.has(enrKey)) enrollmentBuckets.set(enrKey, []);
+        enrollmentBuckets.get(enrKey).push(s);
+      }
+      if (s.apaarId && isValidApaar(s.apaarId)) {
+        const aHash = hashApaarId(s.apaarId);
+        if (!apaarBuckets.has(aHash)) apaarBuckets.set(aHash, []);
+        apaarBuckets.get(aHash).push(s);
+      }
+    }
+
+    const handledPairs = new Set();
+    const evaluatePair = async (a, b, extraReason = "") => {
+      if (!a || !b || a.id === b.id) return;
+      if (
+        scope === "student" &&
+        targetId &&
+        a.id !== targetId &&
+        b.id !== targetId
+      ) {
+        return;
+      }
+      const pairIds = [a.id, b.id].sort();
+      const pairKey = `${pairIds[0]}::${pairIds[1]}`;
+      if (handledPairs.has(pairKey)) return;
+      handledPairs.add(pairKey);
+
+      const sim = computeNameSimilarity(a.name, b.name);
+      const dobMatch =
+        Boolean(normalizeDob(a.dob)) &&
+        normalizeDob(a.dob) === normalizeDob(b.dob);
+      const sameEmail =
+        Boolean(a.email && b.email) &&
+        a.email.toLowerCase() === b.email.toLowerCase();
+      const sameApaar =
+        Boolean(a.apaarId && b.apaarId) && a.apaarId === b.apaarId;
+      const sameEnrollmentSameInst =
+        Boolean(a.instituteId && b.instituteId && a.enrollmentNo && b.enrollmentNo) &&
+        a.instituteId === b.instituteId &&
+        String(a.enrollmentNo).trim().toLowerCase() ===
+          String(b.enrollmentNo).trim().toLowerCase();
+      const crossInstitution = Boolean(
+        a.instituteId && b.instituteId && a.instituteId !== b.instituteId
+      );
+
+      const signals = [];
+      const evidenceRefs = [];
+
+      if (sameApaar) {
+        signals.push({
+          code: "CONFLICTING_DUPLICATE_APAAR",
+          detail: `Multiple student accounts reference identical APAAR (${maskApaarId(a.apaarId)}).`,
+        });
+      }
+      if (sameEnrollmentSameInst) {
+        signals.push({
+          code: "DUPLICATE_ADMISSION",
+          detail: `Shared enrollment number ${a.enrollmentNo} inside the same institution.`,
+        });
+      }
+      if (sim >= 0.84 && dobMatch) {
+        signals.push({
+          code: "SIMILAR_NAME_MATCHING_DOB",
+          detail: `Normalized name similarity ${(sim * 100).toFixed(0)}% with matching date of birth.`,
+        });
+      }
+      if (
+        (sameEmail || (sim >= 0.86 && dobMatch)) &&
+        Number(a.admissionYear || 0) === Number(b.admissionYear || 0) &&
+        (crossInstitution ||
+          normalizeCourseKey(a.course) !== normalizeCourseKey(b.course) ||
+          normalizeCourseKey(a.branch) !== normalizeCourseKey(b.branch)) &&
+        a.recordStatus !== "Inactive" &&
+        b.recordStatus !== "Inactive"
+      ) {
+        signals.push({
+          code: "CONFLICTING_PROGRAM_ENROLLMENT",
+          detail: `Matching identity found across distinct programs (${a.course || "Unknown"} vs ${b.course || "Unknown"}) in admission year ${a.admissionYear || "N/A"}.`,
+        });
+      }
+
+      if (signals.length === 0) return;
+
+      for (const st of [a, b]) {
+        const list = studentRiskSignalsMap.get(st.id) || [];
+        studentRiskSignalsMap.set(st.id, [...list, ...signals]);
+      }
+
+      evidenceRefs.push(
+        {
+          type: "StudentRecord",
+          refId: a.id,
+          instituteId: a.instituteId || null,
+          maskedApaar: a.apaarId ? maskApaarId(a.apaarId) : "Not Submitted",
+          detail: `Program: ${a.course || "Not Provided"} · Year: ${a.admissionYear || "N/A"}`,
+        },
+        {
+          type: "StudentRecord",
+          refId: b.id,
+          instituteId: b.instituteId || null,
+          maskedApaar: b.apaarId ? maskApaarId(b.apaarId) : "Not Submitted",
+          detail: `Program: ${b.course || "Not Provided"} · Year: ${b.admissionYear || "N/A"}${extraReason ? ` · ${extraReason}` : ""}`,
+        }
+      );
+
+      const scored = calculateRiskScore(signals);
+      const relatedInsts = [...new Set([a.instituteId, b.instituteId].filter(Boolean))];
+      const up = await upsertAlertIdempotent({
+        alertKey: `pair_dup:${pairKey}`,
+        scope: crossInstitution ? "cross_institution" : "institution",
+        crossInstitution,
+        category: sameEnrollmentSameInst && !sameApaar ? "Admission Anomaly" : "Duplicate Identity",
+        title: crossInstitution
+          ? `Cross-Institution Potential Duplicate Student (${pairIds[0]} ↔ ${pairIds[1]})`
+          : `Potential Duplicate Student Record (${pairIds[0]} ↔ ${pairIds[1]})`,
+        instituteId: crossInstitution ? null : relatedInsts[0] || null,
+        relatedInstituteIds: relatedInsts,
+        studentIds: pairIds,
+        maskedApaars: [...new Set([a.apaarId, b.apaarId].filter(Boolean).map(maskApaarId))],
+        subjectLabels: [`Student ref ${pairIds[0]}`, `Student ref ${pairIds[1]}`],
+        riskScore: scored.riskScore,
+        riskCategory: scored.riskCategory,
+        triggeredRules: scored.triggeredRules,
+        explanation: `${scored.triggeredRules.map((r) => r.label).join("; ")}. ${crossInstitution ? "Cross-institution comparison is restricted to Platform Admin reviewers to protect campus privacy." : "Verify records manually before any adverse action."}`,
+        evidenceRefs,
+        recommendedAction:
+          "Confirm identity documents manually with both records; do not auto-merge or auto-suspend.",
+        scanId,
+        isDemo: Boolean(a.isDemo || b.isDemo),
+        nowIso,
+      });
+      if (up.created) alertsGenerated++;
+      else alertsUpdated++;
+    };
+
+    for (const bucket of apaarBuckets.values()) {
+      for (let i = 0; i < bucket.length; i++) {
+        for (let j = i + 1; j < bucket.length; j++) {
+          await evaluatePair(bucket[i], bucket[j], "Duplicate APAAR");
+        }
+      }
+    }
+    for (const bucket of enrollmentBuckets.values()) {
+      for (let i = 0; i < bucket.length; i++) {
+        for (let j = i + 1; j < bucket.length; j++) {
+          await evaluatePair(bucket[i], bucket[j], "Same enrollmentNo");
+        }
+      }
+    }
+    for (const bucket of dobBuckets.values()) {
+      if (bucket.length < 2) continue;
+      for (let i = 0; i < bucket.length; i++) {
+        for (let j = i + 1; j < bucket.length; j++) {
+          if (computeNameSimilarity(bucket[i].name, bucket[j].name) >= 0.84) {
+            await evaluatePair(bucket[i], bucket[j], "Similar name + matching DOB");
+          }
+        }
+      }
+    }
+
+    // C. Seat Intake Excess Alerts (strictly from configured SeatIntake records)
+    let seatAnalysis = null;
+    if (scope !== "student") {
+      seatAnalysis = computeSeatIntakeAnalysis({
+        students: allStudents,
+        seatIntakes,
+        institutionsMap: instMap,
+        instituteFilter: scope === "institution" ? targetId : null,
+      });
+      for (const row of seatAnalysis.rows) {
+        if (row.approvedSeats !== null && row.excessAdmissions > 0) {
+          const scored = calculateRiskScore([
+            {
+              code: "EXCESS_APPROVED_SEAT_INTAKE",
+              detail: `${row.actualAdmissions} active admissions exceed configured intake of ${row.approvedSeats} by ${row.excessAdmissions} seat(s) (${row.course} - ${row.branch}, ${row.academicYear}).`,
+            },
+          ]);
+          const alertKey = `seat_excess:${row.instituteId}:${row.academicYear}:${normalizeCourseKey(row.course)}:${normalizeCourseKey(row.branch)}`;
+          const up = await upsertAlertIdempotent({
+            alertKey,
+            scope: "institution",
+            crossInstitution: false,
+            category: "Seat Intake Excess",
+            title: `Seat Intake Exceeded: ${row.course} (${row.academicYear})`,
+            instituteId: row.instituteId,
+            relatedInstituteIds: [row.instituteId],
+            studentIds: [],
+            maskedApaars: [],
+            subjectLabels: [`${row.instituteName} · ${row.course}`],
+            riskScore: scored.riskScore,
+            riskCategory: scored.riskCategory,
+            triggeredRules: scored.triggeredRules,
+            explanation: `Active eligible admissions (${row.actualAdmissions}) exceed ${row.verificationStatus.toLowerCase()} approved seat intake (${row.approvedSeats}) by ${row.excessAdmissions} for ${row.course} (${row.branch}) in ${row.academicYear}. Source: ${row.source}.`,
+            evidenceRefs: [
+              {
+                type: "SeatIntake",
+                refId: row.id,
+                instituteId: row.instituteId,
+                maskedApaar: "",
+                detail: `Approved=${row.approvedSeats}, Actual=${row.actualAdmissions}, Excess=${row.excessAdmissions}, Status=${row.verificationStatus}`,
+              },
+            ],
+            recommendedAction: RISK_RULES.EXCESS_APPROVED_SEAT_INTAKE.recommendedAction,
+            scanId,
+            isDemo: Boolean(row.isDemo),
+            nowIso,
+          });
+          if (up.created) alertsGenerated++;
+          else alertsUpdated++;
+        }
+      }
+    }
+
+    // D. Statistical Cohort Admission Spike Analysis
+    let anomalyStats = null;
+    if (scope !== "student") {
+      anomalyStats = detectHistoricalAdmissionAnomalies(allStudents, instMap);
+      for (const spike of anomalyStats.spikeAnomalies) {
+        const scored = calculateRiskScore([
+          {
+            code: "ADMISSION_SPIKE_ANOMALY",
+            detail: `${spike.observedCount} admissions in ${spike.monthKey} vs historical mean ${spike.historicalMean} (z-score=${spike.zScore}).`,
+          },
+        ]);
+        const up = await upsertAlertIdempotent({
+          alertKey: `admission_spike:${spike.instituteId}:${spike.monthKey}`,
+          scope: "institution",
+          crossInstitution: false,
+          category: "Admission Anomaly",
+          title: `Admission Cohort Spike (${spike.monthKey})`,
+          instituteId: spike.instituteId,
+          relatedInstituteIds: [spike.instituteId],
+          studentIds: [],
+          maskedApaars: [],
+          subjectLabels: [`${spike.instituteName} (${spike.monthKey})`],
+          riskScore: scored.riskScore,
+          riskCategory: scored.riskCategory,
+          triggeredRules: scored.triggeredRules,
+          explanation: `Cohort admissions in ${spike.monthKey} reached ${spike.observedCount} compared to historical monthly mean ${spike.historicalMean} (σ=${spike.stdDev}, Z=${spike.zScore} ≥ 2.5). Statistical outlier signal only.`,
+          evidenceRefs: [
+            {
+              type: "CohortZScore",
+              refId: `${spike.instituteId}:${spike.monthKey}`,
+              instituteId: spike.instituteId,
+              maskedApaar: "",
+              detail: `Observed=${spike.observedCount}, Mean=${spike.historicalMean}, StdDev=${spike.stdDev}, Z=${spike.zScore}`,
+            },
+          ],
+          recommendedAction: RISK_RULES.ADMISSION_SPIKE_ANOMALY.recommendedAction,
+          scanId,
+          isDemo: Boolean(spike.isDemo),
+          nowIso,
+        });
+        if (up.created) alertsGenerated++;
+        else alertsUpdated++;
+      }
+    }
+
+    // E. Persist Point-In-Time Risk Assessments per Student
+    const assessmentOps = [];
+    for (const st of activeStudents) {
+      const signals = studentRiskSignalsMap.get(st.id) || [];
+      const scored = calculateRiskScore(signals);
+      assessmentOps.push({
+        updateOne: {
+          filter: { entityType: "student", entityId: st.id },
+          update: {
+            $set: {
+              id: createId("rsk"),
+              entityType: "student",
+              entityId: st.id,
+              instituteId: st.instituteId || null,
+              maskedIdentifier: st.apaarId ? maskApaarId(st.apaarId) : "Not Submitted",
+              riskScore: scored.riskScore,
+              riskCategory: scored.riskCategory,
+              triggeredRuleCodes: scored.triggeredRules.map((r) => r.code),
+              ruleVersion: INTELLIGENCE_RULE_VERSION,
+              scanId,
+              assessedAt: nowIso,
+              isDemo: Boolean(st.isDemo),
+            },
+          },
+          upsert: true,
+        },
+      });
+    }
+    if (assessmentOps.length > 0) {
+      await RiskAssessment.bulkWrite(assessmentOps);
+    }
+
+    const durationMs = Date.now() - scanStartMs;
+    const completedAt = new Date().toISOString();
+    const scanUpdate = {
+      status: "completed",
+      progressPct: 100,
+      recordsScanned: activeStudents.length,
+      academicRecordsScanned: records.length,
+      alertsGenerated,
+      alertsUpdated,
+      completedAt,
+      durationMs,
+      statisticsSnapshot: {
+        insufficientHistoricalBaseline: anomalyStats?.insufficientData ?? false,
+        cohortCount: anomalyStats?.trendSeries?.length || 0,
+        configuredSeatPrograms: seatAnalysis?.totals?.configuredPrograms || 0,
+      },
+    };
+
+    const finishedScan = await IntelligenceScan.findOneAndUpdate(
+      { id: scanId },
+      { $set: scanUpdate },
+      { new: true }
+    ).lean();
+
+    await appendAuditLog({
+      actorName: startedBy,
+      actorRole: triggerType === "scheduled" ? "SYSTEM" : "ADMIN",
+      action: "INTELLIGENCE_SCAN_COMPLETED",
+      target: `${scope}${targetId ? `:${targetId}` : ""}`,
+      details: `Scanned ${activeStudents.length} student records and ${records.length} academic records in ${durationMs}ms (${alertsGenerated} new, ${alertsUpdated} updated)`,
+      instituteId: scope === "institution" ? targetId : null,
+      isDemo: scope === "demo",
+    }).catch(() => {});
+
+    return finishedScan;
+  } catch (err) {
+    await IntelligenceScan.updateOne(
+      { id: scanId },
+      {
+        $set: {
+          status: "failed",
+          errorMessage: err?.message || "Intelligence scan failed",
+          completedAt: new Date().toISOString(),
+          durationMs: Date.now() - scanStartMs,
+        },
+      }
+    ).catch(() => {});
+    throw err;
+  }
+}
+
+export function scheduleTargetedScan({ scope = "student", targetId, startedBy = "system-hook" }) {
+  if (!targetId) return;
+  setImmediate(() => {
+    runIntelligenceScan({
+      triggerType: "targeted",
+      scope,
+      targetId,
+      startedBy,
+      throwOnConcurrent: false,
+    }).catch(() => {});
+  });
+}
+
+let schedulerTimer = null;
+export function startIntelligenceScheduler() {
+  if (schedulerTimer || !env.intelligenceScanIntervalMs || env.intelligenceScanIntervalMs < 60_000) {
+    return null;
+  }
+  schedulerTimer = setInterval(() => {
+    runIntelligenceScan({
+      triggerType: "scheduled",
+      scope: "all",
+      startedBy: "scheduled-job",
+      throwOnConcurrent: false,
+    }).catch(() => {});
+  }, env.intelligenceScanIntervalMs);
+  if (typeof schedulerTimer.unref === "function") schedulerTimer.unref();
+  return schedulerTimer;
+}
+
+export function stopIntelligenceScheduler() {
+  if (schedulerTimer) {
+    clearInterval(schedulerTimer);
+    schedulerTimer = null;
+  }
+}
+
+export async function reviewIntelligenceAlert({
+  alertId,
+  newStatus,
+  evidenceSummary = "",
+  reviewNotes = "",
+  reviewer,
+}) {
+  const validStatuses = ["Open", "Under Review", "Confirmed Issue", "False Positive", "Resolved"];
+  if (!validStatuses.includes(newStatus)) {
+    throw new HttpError(400, "Invalid alert review status.");
+  }
+  const sensitiveStatuses = ["Confirmed Issue", "False Positive", "Resolved"];
+  const cleanNotes = String(reviewNotes || "").trim();
+  const cleanEvidence = String(evidenceSummary || "").trim();
+
+  if (sensitiveStatuses.includes(newStatus)) {
+    if (cleanNotes.length < 5) {
+      throw new HttpError(
+        400,
+        `Review notes (minimum 5 characters) are required when marking an alert as "${newStatus}".`
+      );
+    }
+    if (!cleanEvidence) {
+      throw new HttpError(
+        400,
+        `Supporting evidence reference is required when marking an alert as "${newStatus}".`
+      );
+    }
+  }
+
+  const alert = await IntelligenceAlert.findOne({ id: alertId }).lean();
+  if (!alert) {
+    throw new HttpError(404, "Intelligence alert not found.");
+  }
+
+  const isAdmin = reviewer.role === "admin" || reviewer.role === "aicte";
+  if (!isAdmin) {
+    if (alert.crossInstitution || alert.instituteId !== reviewer.instituteId) {
+      throw new HttpError(
+        403,
+        "Forbidden: cross-institution and external-campus alerts are restricted to authorized Platform Admins."
+      );
+    }
+  }
+
+  const nowIso = new Date().toISOString();
+  const prevStatus = alert.reviewStatus;
+  const reviewDoc = await IntelligenceReview.create({
+    id: createId("irv"),
+    alertId: alert.id,
+    alertKey: alert.alertKey,
+    instituteId: alert.instituteId || null,
+    previousStatus: prevStatus,
+    newStatus,
+    reviewerId: reviewer.id,
+    reviewerName: reviewer.name,
+    reviewerRole: reviewer.role,
+    evidenceSummary: cleanEvidence,
+    reviewNotes: cleanNotes,
+    reviewedAt: nowIso,
+    isDemo: Boolean(alert.isDemo),
+  });
+
+  const updatedAlert = await IntelligenceAlert.findOneAndUpdate(
+    { id: alert.id },
+    {
+      $set: {
+        reviewStatus: newStatus,
+        lastReviewedBy: reviewer.name,
+        lastReviewedAt: nowIso,
+      },
+    },
+    { new: true }
+  ).lean();
+
+  await appendAuditLog({
+    actorName: reviewer.name,
+    actorRole: reviewer.role.toUpperCase(),
+    action: "INTELLIGENCE_ALERT_REVIEWED",
+    target: `${alert.id} (${alert.riskCategory} · ${alert.riskScore})`,
+    details: `Transitioned status from "${prevStatus}" to "${newStatus}" — Evidence: ${cleanEvidence || "None"}`,
+    instituteId: alert.instituteId || null,
+    isDemo: Boolean(alert.isDemo),
+  });
+
+  return {
+    alert: updatedAlert,
+    review: reviewDoc.toObject(),
+  };
+}
+
+export async function buildAdminIntelligenceOverview({
+  scope = "all",
+  academicYear = null,
+  riskCategory = "All",
+  reviewStatus = "All",
+  category = "All",
+  instituteId = "All",
+  q = "",
+  page = 1,
+  limit = 10,
+} = {}) {
+  const scopeFilter =
+    scope === "real"
+      ? { isDemo: { $ne: true } }
+      : scope === "demo"
+        ? { isDemo: true }
+        : {};
+
+  const [instDocs, students, seatIntakes, allScopedAlerts, lastScan, dupAttemptCount] =
+    await Promise.all([
+      Institution.find(scopeFilter).lean(),
+      Student.find(scopeFilter)
+        .select("id instituteId isDemo institutionLinkStatus recordStatus course branch admissionYear createdAt apaarVerification")
+        .lean(),
+      SeatIntake.find(scopeFilter).lean(),
+      IntelligenceAlert.find(scopeFilter).sort({ riskScore: -1, lastSeenAt: -1 }).lean(),
+      IntelligenceScan.findOne(scope === "all" ? {} : { scope }).sort({ startedAt: -1 }).lean(),
+      DuplicateAttempt.countDocuments(scopeFilter),
+    ]);
+
+  const instMap = new Map(instDocs.map((i) => [i.id, i]));
+  const seatIntakeSummary = computeSeatIntakeAnalysis({
+    students,
+    seatIntakes,
+    institutionsMap: instMap,
+    academicYearFilter: academicYear ? Number(academicYear) : null,
+    instituteFilter: instituteId && instituteId !== "All" ? instituteId : null,
+  });
+  const anomalyStats = detectHistoricalAdmissionAnomalies(students, instMap);
+
+  const openOrActive = allScopedAlerts.filter(
+    (a) => !["False Positive", "Resolved"].includes(a.reviewStatus)
+  );
+  const riskDistribution = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+  const instRiskMap = new Map();
+
+  for (const a of openOrActive) {
+    riskDistribution[a.riskCategory] = (riskDistribution[a.riskCategory] || 0) + 1;
+    const targets =
+      Array.isArray(a.relatedInstituteIds) && a.relatedInstituteIds.length > 0
+        ? a.relatedInstituteIds
+        : a.instituteId
+          ? [a.instituteId]
+          : [];
+    for (const targetInst of targets) {
+      if (!instRiskMap.has(targetInst)) {
+        const inst = instMap.get(targetInst);
+        instRiskMap.set(targetInst, {
+          instituteId: targetInst,
+          instituteName: inst?.name || targetInst,
+          instituteCode: inst?.code || "",
+          alertCount: 0,
+          criticalHighCount: 0,
+          maxRiskScore: 0,
+          scoreSum: 0,
+        });
+      }
+      const entry = instRiskMap.get(targetInst);
+      entry.alertCount++;
+      if (["Critical", "High"].includes(a.riskCategory)) entry.criticalHighCount++;
+      entry.maxRiskScore = Math.max(entry.maxRiskScore, a.riskScore || 0);
+      entry.scoreSum += a.riskScore || 0;
+    }
+  }
+
+  const institutionRiskBreakdown = [...instRiskMap.values()]
+    .map((e) => ({
+      ...e,
+      avgRiskScore: e.alertCount > 0 ? Math.round(e.scoreSum / e.alertCount) : 0,
+    }))
+    .sort((a, b) => b.maxRiskScore - a.maxRiskScore || b.alertCount - a.alertCount);
+
+  const cleanQ = String(q || "").trim().toLowerCase();
+  const filteredAlerts = allScopedAlerts.filter((a) => {
+    if (riskCategory !== "All" && a.riskCategory !== riskCategory) return false;
+    if (reviewStatus !== "All" && a.reviewStatus !== reviewStatus) return false;
+    if (category !== "All" && a.category !== category) return false;
+    if (
+      instituteId &&
+      instituteId !== "All" &&
+      a.instituteId !== instituteId &&
+      !(a.relatedInstituteIds || []).includes(instituteId)
+    ) {
+      return false;
+    }
+    if (cleanQ) {
+      const hay = `${a.id} ${a.title} ${a.category} ${a.explanation} ${(a.maskedApaars || []).join(" ")} ${(a.studentIds || []).join(" ")}`.toLowerCase();
+      if (!hay.includes(cleanQ)) return false;
+    }
+    return true;
+  });
+
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(50, Math.max(1, Number(limit) || 10));
+  const pagedAlerts = filteredAlerts.slice(
+    (safePage - 1) * safeLimit,
+    safePage * safeLimit
+  );
+
+  const availableYears = [
+    ...new Set([
+      ...students.map((s) => Number(s.admissionYear)).filter(Boolean),
+      ...seatIntakes.map((s) => Number(s.academicYear)).filter(Boolean),
+    ]),
+  ].sort((a, b) => b - a);
+
+  return {
+    providerStatus: getIntelligenceProviderStatus(),
+    disclaimer: MODEL_DISCLAIMER,
+    lastScan,
+    kpis: {
+      totalRecordsScanned: lastScan?.recordsScanned ?? students.length,
+      potentialDuplicateStudents: openOrActive.filter(
+        (a) => a.category === "Duplicate Identity"
+      ).length,
+      suspiciousApaarSubmissions:
+        openOrActive.filter((a) => a.category === "Suspicious APAAR").length +
+        dupAttemptCount,
+      admissionAnomalies: openOrActive.filter((a) =>
+        ["Admission Anomaly", "Seat Intake Excess"].includes(a.category)
+      ).length,
+      criticalAndHighAlerts:
+        (riskDistribution.Critical || 0) + (riskDistribution.High || 0),
+      totalActiveAlerts: openOrActive.length,
+    },
+    riskDistribution,
+    institutionRiskBreakdown,
+    admissionAnomalyTrends: anomalyStats,
+    seatIntakeSummary,
+    availableYears,
+    institutes: instDocs.map((i) => ({ id: i.id, name: i.name, code: i.code })),
+    alerts: pagedAlerts,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total: filteredAlerts.length,
+      totalPages: Math.max(1, Math.ceil(filteredAlerts.length / safeLimit)),
+    },
+  };
+}
+
+export async function buildInstituteIntelligenceOverview({
+  instituteId,
+  academicYear = null,
+  riskCategory = "All",
+  reviewStatus = "All",
+  q = "",
+  page = 1,
+  limit = 10,
+} = {}) {
+  const [instDoc, students, seatIntakes, singleInstAlerts, crossEscalationsCount, lastScan] =
+    await Promise.all([
+      Institution.findOne({ id: instituteId }).lean(),
+      Student.find({ instituteId })
+        .select("id instituteId isDemo institutionLinkStatus recordStatus course branch admissionYear createdAt apaarVerification")
+        .lean(),
+      SeatIntake.find({ instituteId }).lean(),
+      // STRICT isolation: institutions NEVER receive cross-institution alert details
+      IntelligenceAlert.find({ instituteId, crossInstitution: false })
+        .sort({ riskScore: -1, lastSeenAt: -1 })
+        .lean(),
+      IntelligenceAlert.countDocuments({
+        crossInstitution: true,
+        relatedInstituteIds: instituteId,
+        reviewStatus: { $nin: ["False Positive", "Resolved"] },
+      }),
+      IntelligenceScan.findOne({
+        $or: [
+          { scope: "institution", targetId: instituteId },
+          { scope: "all" },
+        ],
+      })
+        .sort({ startedAt: -1 })
+        .lean(),
+    ]);
+
+  const instMap = instDoc ? new Map([[instDoc.id, instDoc]]) : new Map();
+  const seatIntakeSummary = computeSeatIntakeAnalysis({
+    students,
+    seatIntakes,
+    institutionsMap: instMap,
+    academicYearFilter: academicYear ? Number(academicYear) : null,
+    instituteFilter: instituteId,
+  });
+  const anomalyStats = detectHistoricalAdmissionAnomalies(students, instMap);
+
+  const openOrActive = singleInstAlerts.filter(
+    (a) => !["False Positive", "Resolved"].includes(a.reviewStatus)
+  );
+  const riskDistribution = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+  for (const a of openOrActive) {
+    riskDistribution[a.riskCategory] = (riskDistribution[a.riskCategory] || 0) + 1;
+  }
+
+  const cleanQ = String(q || "").trim().toLowerCase();
+  const filteredAlerts = singleInstAlerts.filter((a) => {
+    if (riskCategory !== "All" && a.riskCategory !== riskCategory) return false;
+    if (reviewStatus !== "All" && a.reviewStatus !== reviewStatus) return false;
+    if (cleanQ) {
+      const hay = `${a.id} ${a.title} ${a.category} ${a.explanation} ${(a.maskedApaars || []).join(" ")} ${(a.studentIds || []).join(" ")}`.toLowerCase();
+      if (!hay.includes(cleanQ)) return false;
+    }
+    return true;
+  });
+
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(50, Math.max(1, Number(limit) || 10));
+  const pagedAlerts = filteredAlerts.slice(
+    (safePage - 1) * safeLimit,
+    safePage * safeLimit
+  );
+
+  const availableYears = [
+    ...new Set([
+      ...students.map((s) => Number(s.admissionYear)).filter(Boolean),
+      ...seatIntakes.map((s) => Number(s.academicYear)).filter(Boolean),
+    ]),
+  ].sort((a, b) => b - a);
+
+  return {
+    providerStatus: getIntelligenceProviderStatus(),
+    disclaimer: MODEL_DISCLAIMER,
+    institute: instDoc ? { id: instDoc.id, name: instDoc.name, code: instDoc.code, isDemo: Boolean(instDoc.isDemo) } : null,
+    lastScan,
+    kpis: {
+      totalCampusStudentsScanned: students.length,
+      campusOpenAlerts: openOrActive.length,
+      criticalAndHighAlerts:
+        (riskDistribution.Critical || 0) + (riskDistribution.High || 0),
+      escalatedCrossInstituteCount: crossEscalationsCount,
+      excessSeatPrograms: seatIntakeSummary.rows.filter(
+        (r) => (r.excessAdmissions || 0) > 0
+      ).length,
+    },
+    riskDistribution,
+    admissionAnomalyTrends: anomalyStats,
+    seatIntakeSummary,
+    availableYears,
+    alerts: pagedAlerts,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total: filteredAlerts.length,
+      totalPages: Math.max(1, Math.ceil(filteredAlerts.length / safeLimit)),
+    },
+  };
+}

@@ -36,6 +36,10 @@ import { VerificationHistory } from "../models/VerificationHistory.js";
 import { VerificationRequest } from "../models/VerificationRequest.js";
 import { VerificationToken } from "../models/VerificationToken.js";
 import {
+  captureDuplicateApaarAttempt,
+  scheduleTargetedScan,
+} from "../services/intelligenceEngine.js";
+import {
   appendAuditLog,
   findStudentOrThrow,
   hydrateStudents,
@@ -142,6 +146,16 @@ router.post(
         .select("id")
         .lean();
       if (existing) {
+        await captureDuplicateApaarAttempt({
+          apaarId: apaar,
+          attemptedName: name,
+          attemptedDob: dob,
+          attemptedInstituteId: targetInstituteId,
+          existingStudentId: existing.id,
+          sourceRoute: "POST /students",
+          actorRole: req.user.role,
+          isDemo: Boolean(institute.isDemo),
+        }).catch(() => {});
         throw new HttpError(409, "This 12-digit APAAR ID is already registered");
       }
 
@@ -228,6 +242,12 @@ router.post(
       const instMap = new Map([[institute.id, institute]]);
       const [hydrated] = await hydrateStudents([createdDoc.toObject()], instMap);
 
+      scheduleTargetedScan({
+        scope: "student",
+        targetId: studentId,
+        startedBy: req.user.name,
+      });
+
       res.status(201).json({
         ...hydrated,
         instituteName: institute.name,
@@ -260,10 +280,10 @@ async function importBulkStudentRows({
   }
 
   const [existingApaars, existingEmails] = await Promise.all([
-    Student.find({ apaarId: { $ne: "" } }).select("apaarId").lean(),
+    Student.find({ apaarId: { $ne: "" } }).select("id apaarId").lean(),
     Student.find({ email: { $ne: "" } }).select("email").lean(),
   ]);
-  const seenApaar = new Set(existingApaars.map((s) => s.apaarId));
+  const seenApaarMap = new Map(existingApaars.map((s) => [s.apaarId, s.id]));
   const seenEmail = new Set(existingEmails.map((s) => String(s.email).toLowerCase()));
 
   const toInsert = [];
@@ -286,8 +306,21 @@ async function importBulkStudentRows({
       skipped.push({ ...row, reason: "Invalid name or 12-digit APAAR ID" });
       return;
     }
-    if (seenApaar.has(apaar)) {
+    if (seenApaarMap.has(apaar)) {
       skipped.push({ ...row, reason: "Duplicate 12-digit APAAR ID already exists" });
+      const existingHolderId = seenApaarMap.get(apaar);
+      if (existingHolderId && existingHolderId !== "batch-pending") {
+        captureDuplicateApaarAttempt({
+          apaarId: apaar,
+          attemptedName: name,
+          attemptedDob: String(row.dob || "").trim(),
+          attemptedInstituteId: targetInstituteId,
+          existingStudentId: existingHolderId,
+          sourceRoute: "BULK_UPLOAD",
+          actorRole: user.role,
+          isDemo: Boolean(institute.isDemo),
+        }).catch(() => {});
+      }
       return;
     }
     if (email && seenEmail.has(email)) {
@@ -295,7 +328,7 @@ async function importBulkStudentRows({
       return;
     }
 
-    seenApaar.add(apaar);
+    seenApaarMap.set(apaar, "batch-pending");
     if (email) seenEmail.add(email);
 
     const studentId = createId("stu");
@@ -381,6 +414,12 @@ async function importBulkStudentRows({
       details: `${sourceLabel} at ${institute.code || targetInstituteId} (${skipped.length} skipped)`,
       instituteId: targetInstituteId,
       isDemo: Boolean(institute.isDemo),
+    });
+
+    scheduleTargetedScan({
+      scope: "institution",
+      targetId: targetInstituteId,
+      startedBy: user.name,
     });
   }
 
@@ -604,6 +643,17 @@ router.post(
           .select("id")
           .lean();
         if (dup) {
+          await captureDuplicateApaarAttempt({
+            apaarId,
+            attemptedName: student.name,
+            attemptedDob: student.dob,
+            attemptedInstituteId: instDoc.id,
+            existingStudentId: dup.id,
+            attemptedStudentId: student.id,
+            sourceRoute: "POST /students/:id/link-institution",
+            actorRole: req.user.role,
+            isDemo: Boolean(student.isDemo),
+          }).catch(() => {});
           throw new HttpError(
             409,
             "This 12-digit APAAR ID is already registered to another student."
@@ -1178,6 +1228,17 @@ router.patch(
           .select("id")
           .lean();
         if (dup) {
+          await captureDuplicateApaarAttempt({
+            apaarId: nextApaar,
+            attemptedName: String(patch.name || student.name || ""),
+            attemptedDob: String(patch.dob || student.dob || ""),
+            attemptedInstituteId: student.instituteId,
+            existingStudentId: dup.id,
+            attemptedStudentId: student.id,
+            sourceRoute: "PATCH /students/:id/profile",
+            actorRole: req.user.role,
+            isDemo: Boolean(student.isDemo),
+          }).catch(() => {});
           throw new HttpError(409, "This 12-digit APAAR ID is already registered");
         }
       }
@@ -1622,6 +1683,17 @@ router.post(
             .select("id")
             .lean();
           if (dup) {
+            await captureDuplicateApaarAttempt({
+              apaarId: cleaned,
+              attemptedName: String(rawRequested.name || student.name || ""),
+              attemptedDob: String(rawRequested.dob || student.dob || ""),
+              attemptedInstituteId: student.instituteId,
+              existingStudentId: dup.id,
+              attemptedStudentId: student.id,
+              sourceRoute: "POST /students/:id/correction-requests",
+              actorRole: req.user.role,
+              isDemo: Boolean(student.isDemo),
+            }).catch(() => {});
             throw new HttpError(
               409,
               "This 12-digit APAAR ID is already registered to another student."
@@ -1861,6 +1933,17 @@ router.post(
         .select("id")
         .lean();
       if (dup) {
+        await captureDuplicateApaarAttempt({
+          apaarId: cleaned,
+          attemptedName: student.name,
+          attemptedDob: student.dob,
+          attemptedInstituteId: student.instituteId,
+          existingStudentId: dup.id,
+          attemptedStudentId: student.id,
+          sourceRoute: "POST /students/:id/apaar-verify",
+          actorRole: req.user.role,
+          isDemo: Boolean(student.isDemo),
+        }).catch(() => {});
         throw new HttpError(409, "This 12-digit APAAR ID is already registered");
       }
 
@@ -1963,6 +2046,12 @@ router.post(
         instituteId: student.instituteId,
         studentId: student.id,
         isDemo: Boolean(student.isDemo),
+      });
+
+      scheduleTargetedScan({
+        scope: "student",
+        targetId: student.id,
+        startedBy: req.user.name,
       });
 
       res.json({

@@ -7,6 +7,7 @@ import { getIntegrationStatus } from "./integrations/index.js";
 import adminRouter from "./routes/admin.routes.js";
 import authRouter from "./routes/auth.routes.js";
 import demoRouter from "./routes/demo.routes.js";
+import intelligenceRouter from "./routes/intelligence.routes.js";
 import {
   instituteDashboardRouter,
   institutesRouter,
@@ -57,6 +58,7 @@ export function createApp({ clientOrigins = env.clientOrigins } = {}) {
   app.use("/verify", verifyRouter);
   app.use("/admin", adminRouter);
   app.use("/demo", demoRouter);
+  app.use("/intelligence", intelligenceRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

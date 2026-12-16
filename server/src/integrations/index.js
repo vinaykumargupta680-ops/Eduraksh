@@ -9,6 +9,7 @@ import {
   verifyInstitutionAffiliation,
 } from "./aicteRegistry.js";
 import { getEmailProviderStatus } from "./emailProvider.js";
+import { getIntelligenceProviderStatus } from "./intelligenceProvider.js";
 import { getSmsProviderStatus } from "./smsProvider.js";
 
 export function getIntegrationStatus() {
@@ -17,6 +18,7 @@ export function getIntegrationStatus() {
     aicteRegistry: getAicteGatewayStatus(),
     emailOtp: getEmailProviderStatus(),
     mobileOtp: getSmsProviderStatus(),
+    intelligenceEngine: getIntelligenceProviderStatus(),
   };
 }
 

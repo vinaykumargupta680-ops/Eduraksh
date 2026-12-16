@@ -11,6 +11,7 @@ import {
   Megaphone,
   UserCog,
   Settings,
+  BrainCircuit,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../../api/client";
@@ -22,6 +23,7 @@ import AdminStudentsSection from "../../components/admin/AdminStudentsSection";
 import AdminVerificationSection from "../../components/admin/AdminVerificationSection";
 import AdminAcademicsSection from "../../components/admin/AdminAcademicsSection";
 import AdminAnalyticsSection from "../../components/admin/AdminAnalyticsSection";
+import AdminIntelligenceSection from "../../components/admin/AdminIntelligenceSection";
 import AdminComplianceSection from "../../components/admin/AdminComplianceSection";
 import AdminAuditSection from "../../components/admin/AdminAuditSection";
 import AdminNotificationsSection from "../../components/admin/AdminNotificationsSection";
@@ -58,6 +60,11 @@ const TAB_META = {
     title: "Analytics & Permitted Reports",
     subtitle:
       "Completion rates, monthly trends, institutional comparisons, and audit-logged exports.",
+  },
+  intelligence: {
+    title: "AI Intelligence Engine",
+    subtitle:
+      "Explainable duplicate identity detection, suspicious APAAR flags, seat intake comparison, and anomaly review.",
   },
   compliance: {
     title: "Compliance Management",
@@ -167,6 +174,7 @@ export default function AdminDashboard() {
         badge: flaggedDocs,
       },
       { id: "analytics", label: "Analytics & Reports", icon: BarChart3 },
+      { id: "intelligence", label: "AI Intelligence", icon: BrainCircuit },
       { id: "compliance", label: "Compliance", icon: ClipboardCheck },
       { id: "audit", label: "Audit Logs", icon: ScrollText },
       { id: "notifications", label: "Notifications", icon: Megaphone },
@@ -228,6 +236,8 @@ export default function AdminDashboard() {
             onExported={loadData}
           />
         );
+      case "intelligence":
+        return <AdminIntelligenceSection dataScope={dataScope} />;
       case "compliance":
         return (
           <AdminComplianceSection

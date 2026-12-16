@@ -1,0 +1,364 @@
+import { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  BrainCircuit,
+  CheckCircle2,
+  ClipboardList,
+  ShieldAlert,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import EmeraldModal from "../common/EmeraldModal";
+import { apaarApi } from "../../api/client";
+
+const RISK_BADGE_CLASSES = {
+  Critical: "border-rose-200 bg-rose-50 text-rose-800",
+  High: "border-orange-200 bg-orange-50 text-orange-800",
+  Medium: "border-amber-200 bg-amber-50 text-amber-800",
+  Low: "border-slate-200 bg-slate-100 text-slate-700",
+};
+
+const STATUS_OPTIONS = [
+  "Open",
+  "Under Review",
+  "Confirmed Issue",
+  "False Positive",
+  "Resolved",
+];
+
+export default function IntelligenceAlertModal({
+  alertId,
+  isOpen,
+  onClose,
+  onReviewed,
+}) {
+  const [loading, setLoading] = useState(false);
+  const [alert, setAlert] = useState(null);
+  const [reviews, setReviews] = useState([]);
+  const [nextStatus, setNextStatus] = useState("Under Review");
+  const [evidenceSummary, setEvidenceSummary] = useState("");
+  const [reviewNotes, setReviewNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!isOpen || !alertId) return undefined;
+    let cancelled = false;
+    apaarApi
+      .getIntelligenceAlertDetail(alertId)
+      .then((res) => {
+        if (cancelled) return;
+        setAlert(res.alert || null);
+        setReviews(res.reviews || []);
+        setNextStatus(res.alert?.reviewStatus || "Under Review");
+        setEvidenceSummary("");
+        setReviewNotes("");
+        setError("");
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err?.message || "Could not load alert details");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, alertId]);
+
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+    setError("");
+    const sensitive = ["Confirmed Issue", "False Positive", "Resolved"].includes(
+      nextStatus
+    );
+    if (sensitive && !evidenceSummary.trim()) {
+      setError(
+        `Evidence reference is required before setting status to ${nextStatus}.`
+      );
+      return;
+    }
+    if (sensitive && reviewNotes.trim().length < 5) {
+      setError(
+        `Review justification notes (min 5 chars) are required for ${nextStatus}.`
+      );
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await apaarApi.reviewIntelligenceAlert(alert.id, {
+        status: nextStatus,
+        evidenceSummary: evidenceSummary.trim(),
+        reviewNotes: reviewNotes.trim(),
+      });
+      setAlert(res.alert);
+      setReviews((prev) => [res.review, ...prev]);
+      setEvidenceSummary("");
+      setReviewNotes("");
+      toast.success(`Alert updated to ${nextStatus} (logged to audit trail)`);
+      onReviewed?.();
+    } catch (err) {
+      const msg =
+        err?.response?.data?.message || err?.message || "Review update failed";
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <EmeraldModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={alert?.title || "Intelligence Alert Inspector"}
+      subtitle="Explainable rule-based risk analysis · Human review required before adverse action"
+      icon={BrainCircuit}
+      maxWidth="max-w-3xl"
+      disabled={saving}
+    >
+      {loading && !alert ? (
+        <div className="py-10 text-center text-xs text-slate-500">
+          Loading explainable risk breakdown...
+        </div>
+      ) : !alert ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
+          {error || "Alert details unavailable."}
+        </div>
+      ) : (
+        <div className="space-y-5 text-xs text-slate-700">
+          {/* Risk Header Card */}
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                    RISK_BADGE_CLASSES[alert.riskCategory] || RISK_BADGE_CLASSES.Low
+                  }`}
+                >
+                  {alert.riskCategory} Risk · Score {alert.riskScore}/100
+                </span>
+                <span className="rounded-full bg-[#E4EEFC] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F254A]">
+                  {alert.category}
+                </span>
+                <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                  Status: {alert.reviewStatus}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Alert ID: <code>{alert.id}</code> · Rule Version:{" "}
+                <code>{alert.ruleVersion}</code> · Occurrences:{" "}
+                <strong>{alert.occurrenceCount || 1}</strong> · Detected:{" "}
+                {alert.detectedAt ? new Date(alert.detectedAt).toLocaleString() : "N/A"}
+              </p>
+            </div>
+          </div>
+
+          {/* Disclaimer */}
+          <div className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50/75 px-3.5 py-2.5 text-[11.5px] text-blue-900">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]" />
+            <span>
+              {alert.modelDisclaimer} Official APAAR/NAD &amp; AICTE APIs are not connected;
+              risk scores never revoke APAAR verification, QR sharing, or admissions automatically.
+            </span>
+          </div>
+
+          {/* Human-readable explanation & Recommended Action */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+              <p className="text-[10.5px] font-bold tracking-wider text-slate-500 uppercase">
+                Explainable Findings
+              </p>
+              <p className="mt-1.5 leading-relaxed text-slate-800">{alert.explanation}</p>
+            </div>
+            <div className="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-3.5">
+              <p className="text-[10.5px] font-bold tracking-wider text-amber-800 uppercase">
+                Recommended Review Action
+              </p>
+              <p className="mt-1.5 leading-relaxed text-amber-950">
+                {alert.recommendedAction}
+              </p>
+            </div>
+          </div>
+
+          {/* Triggered Detection Rules */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <p className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#0B1D3A] uppercase">
+              <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+              Triggered Detection Rules (Capped at 100 · Anti-Double-Counted)
+            </p>
+            <div className="space-y-2">
+              {(alert.triggeredRules || []).map((r, idx) => (
+                <div
+                  key={`${r.code}-${idx}`}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2"
+                >
+                  <div>
+                    <p className="font-semibold text-slate-900">
+                      {r.label}{" "}
+                      <code className="ml-1 text-[10px] text-slate-500">{r.code}</code>
+                    </p>
+                    {r.detail && (
+                      <p className="mt-0.5 text-[11px] text-slate-600">{r.detail}</p>
+                    )}
+                    <p className="mt-0.5 text-[10px] text-slate-400">
+                      Correlation Group: {r.correlationGroup} ·{" "}
+                      {r.counted
+                        ? "Included in composite risk score"
+                        : "Correlated signal deduplicated (not double-counted)"}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                      r.counted
+                        ? "bg-[#0F254A] text-[#93C5FD]"
+                        : "bg-slate-200 text-slate-500 line-through"
+                    }`}
+                  >
+                    +{r.weight}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Masked Evidence References */}
+          {(alert.evidenceRefs || []).length > 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <p className="mb-2 text-[11px] font-bold tracking-wider text-[#0B1D3A] uppercase">
+                Masked Evidence References
+              </p>
+              <div className="space-y-1.5">
+                {alert.evidenceRefs.map((ev, i) => (
+                  <div
+                    key={`${ev.type}-${i}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-1.5 text-[11px]"
+                  >
+                    <span>
+                      <strong className="text-slate-900">{ev.type}</strong> · Ref:{" "}
+                      <code>{ev.refId || "N/A"}</code>
+                      {ev.maskedApaar ? ` · APAAR: ${ev.maskedApaar}` : ""}
+                    </span>
+                    <span className="text-slate-600">{ev.detail}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Review Decision Form */}
+          <form
+            onSubmit={handleSubmitReview}
+            className="space-y-3 rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF]/65 p-4"
+          >
+            <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#0F254A] uppercase">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              Human Review &amp; Audit Decision
+            </p>
+
+            {error && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700">
+                {error}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[10px] font-bold tracking-wider text-slate-600 uppercase">
+                  Review Status
+                </label>
+                <select
+                  value={nextStatus}
+                  onChange={(e) => setNextStatus(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-[#1D4ED8]/30"
+                >
+                  {STATUS_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-bold tracking-wider text-slate-600 uppercase">
+                  Supporting Evidence Ref
+                </label>
+                <input
+                  type="text"
+                  value={evidenceSummary}
+                  onChange={(e) => setEvidenceSummary(e.target.value)}
+                  placeholder="e.g. Admission Register #2025-44 / Doc checked"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-[#1D4ED8]/30"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[10px] font-bold tracking-wider text-slate-600 uppercase">
+                Reviewer Notes (Audit Logged)
+              </label>
+              <textarea
+                rows={2}
+                value={reviewNotes}
+                onChange={(e) => setReviewNotes(e.target.value)}
+                placeholder="Document findings, false-positive rationale, or follow-up steps..."
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-[#1D4ED8]/30"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={saving}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-xl bg-[#0F254A] px-4 py-2 text-xs font-bold text-[#93C5FD] transition hover:bg-[#1D4ED8] hover:text-white disabled:opacity-60"
+              >
+                {saving ? "Recording Decision..." : "Save Review Decision"}
+              </button>
+            </div>
+          </form>
+
+          {/* Review History */}
+          {reviews.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-slate-700 uppercase">
+                <ClipboardList className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                Review Audit Timeline
+              </p>
+              <div className="space-y-2">
+                {reviews.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-[11px]"
+                  >
+                    <p className="font-semibold text-slate-900">
+                      {rev.previousStatus} → {rev.newStatus} ·{" "}
+                      <span className="font-normal text-slate-600">
+                        {rev.reviewerName} ({rev.reviewerRole})
+                      </span>
+                    </p>
+                    {rev.evidenceSummary && (
+                      <p className="text-slate-600">Evidence: {rev.evidenceSummary}</p>
+                    )}
+                    {rev.reviewNotes && (
+                      <p className="text-slate-700">{rev.reviewNotes}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </EmeraldModal>
+  );
+}
