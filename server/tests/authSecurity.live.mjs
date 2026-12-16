@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { createApp } from "../src/app.js";
 import { env } from "../src/config/env.js";
@@ -18,6 +19,7 @@ import {
   setGoogleTestOverrides,
 } from "../src/services/googleAuthService.js";
 import { hashOtpValue } from "../src/services/otpService.js";
+import { createId } from "../src/utils/apaar.js";
 
 const LIVE_PORT_5000 = process.env.EDURAKSH_API_URL || "http://127.0.0.1:5000";
 
@@ -195,6 +197,11 @@ async function main() {
 
   const createdUserIds = [];
   const createdStudentIds = [];
+  const prevDemoMode = env.demoMode;
+  const runStartedAt = new Date();
+  const legacyStuEmail = `legacy.stu.${tag}@eduraksh.test`;
+  const recoveredEmail = `legacy.rec.${tag}@eduraksh.test`;
+  const tempAdminEmail = `rollout.admin.${tag}@eduraksh.test`;
 
   try {
     // 1. Email OTP Registration + Security Checks (Cooldown, Invalidation, Attempt Lockout, Hashing, Replay)
@@ -947,7 +954,280 @@ async function main() {
     assert.equal(loginRateLimited.status, 429);
     assert.ok(loginRateLimited.headers.get("retry-after"));
 
-    // 8. Existing data preservation check (Anshi Verma + Demo Admin)
+    // 8. Phase 2 Security Hardening: Role-Specific Login, Legacy Verification, Recovery & Demo Mode Blocking
+    // 8A. Role-specific login rejection (403 ROLE_MISMATCH) + anti-enumeration on wrong password (401)
+    const wrongRoleWrongPw = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: {
+        email: changedEmail,
+        password: "TotallyWrongPassword",
+        expectedRole: "institute",
+      },
+    });
+    assert.equal(wrongRoleWrongPw.status, 401);
+
+    const stuThroughCollege = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: {
+        email: changedEmail,
+        password: "NewStrongPassword!99",
+        expectedRole: "institute",
+      },
+    });
+    assert.equal(stuThroughCollege.status, 403);
+    assert.equal(stuThroughCollege.data.code, "ROLE_MISMATCH");
+
+    const stuThroughAdmin = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: {
+        email: changedEmail,
+        password: "NewStrongPassword!99",
+        expectedRole: "admin",
+      },
+    });
+    assert.equal(stuThroughAdmin.status, 403);
+    assert.equal(stuThroughAdmin.data.code, "ROLE_MISMATCH");
+
+    const instThroughStudent = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: {
+        email: "institute@eduraksh.edu.in",
+        password: "demo123",
+        expectedRole: "student",
+      },
+    });
+    assert.equal(instThroughStudent.status, 403);
+    assert.equal(instThroughStudent.data.code, "ROLE_MISMATCH");
+
+    const instValidTab = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: {
+        email: "institute@eduraksh.edu.in",
+        password: "demo123",
+        expectedRole: "institute",
+      },
+    });
+    assert.equal(instValidTab.status, 200);
+    assert.equal(instValidTab.data.user.role, "institute");
+
+    // 8B. Mandatory one-time email verification for legacy unverified Student account + Admin rollout safety
+    const { user: legacyStu } = await finalizeAccountCreation({
+      name: "Legacy Unverified Student",
+      email: legacyStuEmail,
+      passwordHash: await bcrypt.hash("LegacyPass123!", 10),
+      role: "student",
+      emailVerified: false,
+      onboardingRequired: false,
+      sourceAction: "USER_REGISTERED",
+    });
+    createdUserIds.push(legacyStu.id);
+    createdStudentIds.push(legacyStu.studentId);
+
+    const legacyLogin = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: {
+        email: legacyStuEmail,
+        password: "LegacyPass123!",
+        expectedRole: "student",
+      },
+    });
+    assert.equal(legacyLogin.status, 200);
+    assert.equal(legacyLogin.data.user.emailVerified, false);
+    assert.equal(legacyLogin.data.user.emailVerificationRequired, true);
+    const legacyJar = legacyLogin.cookies.jar;
+
+    // Dashboard / student routes MUST reject unverified legacy accounts with 403 EMAIL_VERIFICATION_REQUIRED
+    const blockedLegacyStu = await httpJson(
+      baseUrl,
+      `/students/${legacyStu.studentId}`,
+      { jar: legacyJar }
+    );
+    assert.equal(blockedLegacyStu.status, 403);
+    assert.equal(blockedLegacyStu.data.code, "EMAIL_VERIFICATION_REQUIRED");
+
+    const blockedLegacyPwChange = await httpJson(baseUrl, "/auth/change-password", {
+      method: "POST",
+      jar: legacyJar,
+      csrf: legacyJar.eduraksh_csrf,
+      body: { currentPassword: "LegacyPass123!", newPassword: "AnotherPassword1!" },
+    });
+    assert.equal(blockedLegacyPwChange.status, 403);
+    assert.equal(blockedLegacyPwChange.data.code, "EMAIL_VERIFICATION_REQUIRED");
+
+    // Submit recovery request with bad password -> 401; valid password -> pending_admin_review without verifying email
+    const badRec = await httpJson(baseUrl, "/auth/legacy-email/recovery-request", {
+      method: "POST",
+      jar: legacyJar,
+      csrf: legacyJar.eduraksh_csrf,
+      body: {
+        newEmail: recoveredEmail,
+        currentPassword: "WrongPassword",
+        reason: "Cannot access old campus inbox",
+      },
+    });
+    assert.equal(badRec.status, 401);
+
+    const okRec = await httpJson(baseUrl, "/auth/legacy-email/recovery-request", {
+      method: "POST",
+      jar: legacyJar,
+      csrf: legacyJar.eduraksh_csrf,
+      body: {
+        newEmail: recoveredEmail,
+        currentPassword: "LegacyPass123!",
+        reason: "Cannot access old campus inbox; verified enrollment record",
+      },
+    });
+    assert.equal(okRec.status, 200);
+    assert.equal(okRec.data.user.emailVerificationRequired, true);
+    assert.equal(okRec.data.user.emailRecoveryStatus, "pending_admin_review");
+
+    // Non-lockout for unverified Admin during rollout + Admin recovery approval keeps target unverified until OTP
+    const tempAdminId = createId("usr");
+    createdUserIds.push(tempAdminId);
+    await User.create({
+      id: tempAdminId,
+      name: "Rollout Test Admin",
+      email: tempAdminEmail,
+      passwordHash: await bcrypt.hash("AdminPass123!", 10),
+      role: "admin",
+      emailVerified: false,
+      isDemo: false,
+      status: "Active",
+    });
+
+    const tempAdminLogin = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: {
+        email: tempAdminEmail,
+        password: "AdminPass123!",
+        expectedRole: "admin",
+      },
+    });
+    assert.equal(tempAdminLogin.status, 200);
+    assert.equal(tempAdminLogin.data.user.emailVerificationRequired, false);
+    assert.equal(tempAdminLogin.data.user.adminRolloutEmailNotice, true);
+
+    const pendingList = await httpJson(baseUrl, "/auth/admin/recovery-requests", {
+      jar: tempAdminLogin.cookies.jar,
+    });
+    assert.equal(pendingList.status, 200);
+    assert.ok(pendingList.data.recoveryRequests.some((r) => r.id === legacyStu.id));
+
+    const resolveRec = await httpJson(
+      baseUrl,
+      `/auth/admin/recovery-requests/${legacyStu.id}/resolve`,
+      {
+        method: "POST",
+        jar: tempAdminLogin.cookies.jar,
+        csrf: tempAdminLogin.cookies.jar.eduraksh_csrf,
+        body: { decision: "approve", note: "Approved recovery email update" },
+      }
+    );
+    assert.equal(resolveRec.status, 200);
+    assert.equal(resolveRec.data.emailVerified, false);
+
+    // Log into updated email -> STILL requires 6-digit OTP verification -> verify -> dashboard unlocks!
+    const postApproveLogin = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: {
+        email: recoveredEmail,
+        password: "LegacyPass123!",
+        expectedRole: "student",
+      },
+    });
+    assert.equal(postApproveLogin.status, 200);
+    assert.equal(postApproveLogin.data.user.emailVerificationRequired, true);
+    const legJar2 = postApproveLogin.cookies.jar;
+
+    const legOtpReq = await httpJson(baseUrl, "/auth/legacy-email/request-otp", {
+      method: "POST",
+      jar: legJar2,
+      csrf: legJar2.eduraksh_csrf,
+    });
+    assert.equal(legOtpReq.status, 200);
+    const legOtpCode = extractSixDigitOtp(sentEmails.at(-1));
+
+    const legOtpVerify = await httpJson(baseUrl, "/auth/legacy-email/verify-otp", {
+      method: "POST",
+      jar: legJar2,
+      csrf: legJar2.cookies?.eduraksh_csrf || legJar2.eduraksh_csrf,
+      body: { challengeId: legOtpReq.data.challengeId, otp: legOtpCode },
+    });
+    assert.equal(legOtpVerify.status, 200);
+    assert.equal(legOtpVerify.data.user.emailVerified, true);
+    assert.equal(legOtpVerify.data.user.emailVerificationRequired, false);
+
+    const unlockedLegacyStu = await httpJson(
+      baseUrl,
+      `/students/${legacyStu.studentId}`,
+      { jar: legOtpVerify.cookies.jar }
+    );
+    assert.equal(unlockedLegacyStu.status, 200);
+
+    // 8C. Explicit server-side Demo Mode disabled enforcement (production block)
+    const activeDemoRes = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: {
+        email: "aarav.sharma@eduraksh.edu.in",
+        password: "demo123",
+        expectedRole: "student",
+      },
+    });
+    assert.equal(activeDemoRes.status, 200);
+    const activeDemoJar = activeDemoRes.cookies.jar;
+
+    env.demoMode = false;
+    const prodProviders = await httpJson(baseUrl, "/auth/providers");
+    assert.equal(prodProviders.status, 200);
+    assert.equal(prodProviders.data.demoEnabled, false);
+
+    const blockedDemoLogin = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: {
+        email: "aarav.sharma@eduraksh.edu.in",
+        password: "demo123",
+        expectedRole: "student",
+      },
+    });
+    assert.equal(blockedDemoLogin.status, 403);
+    assert.equal(blockedDemoLogin.data.code, "DEMO_DISABLED");
+
+    const blockedDemoAdminLogin = await httpJson(baseUrl, "/auth/login", {
+      method: "POST",
+      body: {
+        email: "admin@eduraksh.edu.in",
+        password: "demo123",
+        expectedRole: "admin",
+      },
+    });
+    assert.equal(blockedDemoAdminLogin.status, 403);
+    assert.equal(blockedDemoAdminLogin.data.code, "DEMO_DISABLED");
+
+    const blockedExistingDemoSession = await httpJson(baseUrl, "/auth/me", {
+      jar: activeDemoJar,
+    });
+    assert.equal(blockedExistingDemoSession.status, 403);
+    assert.equal(blockedExistingDemoSession.data.code, "DEMO_DISABLED");
+
+    const mailBeforeDemoOtp = sentEmails.length;
+    await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: {
+        purpose: "login",
+        email: "aarav.sharma@eduraksh.edu.in",
+        role: "student",
+      },
+    });
+    assert.equal(
+      sentEmails.length,
+      mailBeforeDemoOtp,
+      "Demo account must NOT dispatch email OTP when demoMode is disabled"
+    );
+
+    env.demoMode = prevDemoMode;
+    assert.ok(await User.findOne({ email: "aarav.sharma@eduraksh.edu.in" }).lean());
+
+    // 9. Existing data preservation check (Anshi Verma + Demo Admin)
     const anshi = await Student.findOne({ id: "stu-1797325863247-07419a" }).lean();
     assert.ok(anshi);
     assert.equal(anshi.instituteId, "inst-1797357501125-129530");
@@ -960,6 +1240,10 @@ async function main() {
       otpReplayBlocked: true,
       concurrentOtpSingleUseVerified: true,
       otpPurposeIsolationVerified: true,
+      roleSpecificLoginIsolation403: true,
+      legacyEmailVerificationEnforced: true,
+      adminRolloutNonLockoutVerified: true,
+      demoModeDisabledBlocksLoginAndSessions: true,
       roleEscalationBlocked403: true,
       rateLimiting429Verified: true,
       passwordResetSessionsRevoked: resetDone.data.sessionsRevoked,
@@ -968,6 +1252,7 @@ async function main() {
       anshiVermaPreserved: true,
     });
   } finally {
+    env.demoMode = prevDemoMode;
     // Cleanup ONLY test-created accounts/challenges/sessions so MongoDB Atlas remains clean
     if (createdUserIds.length > 0) {
       await AuthSession.deleteMany({ userId: { $in: createdUserIds } }).catch(() => {});
@@ -983,6 +1268,8 @@ async function main() {
           changedEmail,
           googleOnlyEmail,
           incompleteGoogleEmail,
+          legacyStuEmail,
+          recoveredEmail,
           `nobody.${tag}@eduraksh.test`,
         ],
       },
@@ -991,13 +1278,20 @@ async function main() {
       email: { $in: [googleOnlyEmail, incompleteGoogleEmail, changedEmail] },
     }).catch(() => {});
     await AuditLog.deleteMany({
+      createdAt: { $gte: runStartedAt },
       target: {
         $in: [
           stuEmail,
           changedEmail,
           googleOnlyEmail,
           incompleteGoogleEmail,
+          legacyStuEmail,
+          recoveredEmail,
+          `${legacyStuEmail} -> ${recoveredEmail}`,
           `${stuEmail} -> ${changedEmail}`,
+          "institute@eduraksh.edu.in",
+          "aarav.sharma@eduraksh.edu.in",
+          "admin@eduraksh.edu.in",
         ],
       },
     }).catch(() => {});

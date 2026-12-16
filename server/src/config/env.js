@@ -29,14 +29,77 @@ if (nodeEnv !== "production") {
   }
 }
 
-const port = Number(process.env.PORT || 5000);
-const jwtSecret =
-  process.env.JWT_SECRET || "eduraksh-dev-secret-change-this-in-production";
+const DEFAULT_DEV_JWT_SECRET =
+  "eduraksh-dev-secret-change-this-in-production";
 
+const port = Number(process.env.PORT || 5000);
+const rawJwtSecret = (process.env.JWT_SECRET || "").trim();
+const jwtSecret = rawJwtSecret || DEFAULT_DEV_JWT_SECRET;
+
+const rawOtpHmacSecret = (process.env.OTP_HMAC_SECRET || "").trim();
 const otpHmacSecret = (
-  process.env.OTP_HMAC_SECRET ||
+  rawOtpHmacSecret ||
   crypto.createHash("sha256").update(`eduraksh-otp:${jwtSecret}`).digest("hex")
 ).trim();
+
+const demoMode =
+  nodeEnv !== "production" &&
+  String(process.env.DEMO_MODE || "true").trim().toLowerCase() !== "false";
+
+export function assessSecretPolicy({
+  nodeEnv: targetEnv = "development",
+  jwtSecret: candidateJwt = "",
+  otpHmacSecret: candidateOtp = "",
+  otpHmacExplicit = false,
+} = {}) {
+  const cleanJwt = String(candidateJwt || "").trim();
+  const cleanOtp = String(candidateOtp || "").trim();
+  const jwtStrong = Boolean(
+    cleanJwt &&
+      cleanJwt !== DEFAULT_DEV_JWT_SECRET &&
+      cleanJwt.length >= 32
+  );
+  const otpStrong = Boolean(cleanOtp && cleanOtp.length >= 32);
+  const otpIndependent = Boolean(otpHmacExplicit && cleanOtp !== cleanJwt);
+  const productionReady = jwtStrong && otpStrong && otpIndependent;
+  const issues = [];
+  if (!jwtStrong) {
+    issues.push("JWT_SECRET must be set to a non-default secret of at least 32 characters.");
+  }
+  if (!otpHmacExplicit) {
+    issues.push("OTP_HMAC_SECRET must be explicitly configured (not derived from JWT_SECRET).");
+  }
+  if (!otpStrong) {
+    issues.push("OTP_HMAC_SECRET must be at least 32 characters.");
+  }
+  if (otpHmacExplicit && cleanOtp === cleanJwt) {
+    issues.push("OTP_HMAC_SECRET must be distinct from JWT_SECRET.");
+  }
+  if (targetEnv === "production" && !productionReady) {
+    throw new Error(`Security secret policy failure in production: ${issues.join(" ")}`);
+  }
+  return {
+    jwtConfigured: jwtStrong,
+    otpHmacExplicit: Boolean(otpHmacExplicit),
+    otpHmacIndependent: otpIndependent,
+    otpHmacStrong: otpStrong,
+    productionReadySecrets: productionReady,
+    issues,
+  };
+}
+
+const secretAudit = assessSecretPolicy({
+  nodeEnv,
+  jwtSecret,
+  otpHmacSecret,
+  otpHmacExplicit: Boolean(rawOtpHmacSecret),
+});
+
+if (nodeEnv === "development" && !secretAudit.otpHmacExplicit) {
+  console.warn(
+    "[Security Config] OTP_HMAC_SECRET is not explicitly set in .env; using derived dev fallback. Set an independent >=32-char OTP_HMAC_SECRET before production."
+  );
+}
 
 const googleClientId = (process.env.GOOGLE_CLIENT_ID || "").trim();
 const googleClientSecret = (process.env.GOOGLE_CLIENT_SECRET || "").trim();
@@ -79,8 +142,16 @@ export const env = {
   ),
   cookieSameSite: (process.env.COOKIE_SAMESITE || "lax").trim().toLowerCase(),
   cookieDomain: (process.env.COOKIE_DOMAIN || "").trim() || undefined,
+  demoMode,
   enableDemoReset:
-    process.env.ALLOW_DEMO_RESET !== "false" && nodeEnv !== "production",
+    demoMode && process.env.ALLOW_DEMO_RESET !== "false",
+  secretAudit: {
+    jwtConfigured: secretAudit.jwtConfigured,
+    otpHmacExplicit: secretAudit.otpHmacExplicit,
+    otpHmacIndependent: secretAudit.otpHmacIndependent,
+    otpHmacStrong: secretAudit.otpHmacStrong,
+    productionReadySecrets: secretAudit.productionReadySecrets,
+  },
   clientOrigins: [...new Set(parsedOrigins)],
   primaryClientOrigin: parsedOrigins[0] || "http://localhost:5173",
   uploadDir: path.join(SERVER_ROOT, "uploads"),

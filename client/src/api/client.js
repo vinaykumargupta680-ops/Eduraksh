@@ -21,16 +21,37 @@ export const apaarApi = {
       googleIdTokenEnabled: false,
       emailOtpEnabled: false,
       mobileOtpEnabled: false,
+      demoEnabled: false,
     };
   },
 
-  async login(email, password) {
+  async login(email, password, expectedRole = null) {
     if (USE_REAL_API) {
-      const res = await api.post("/auth/login", { email, password });
+      const res = await api.post("/auth/login", {
+        email,
+        password,
+        ...(expectedRole ? { expectedRole } : {}),
+      });
       if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
       return res.data;
     }
     return (await getMockService()).login(email, password);
+  },
+
+  async requestLegacyEmailOtp() {
+    const res = await api.post("/auth/legacy-email/request-otp");
+    return res.data;
+  },
+
+  async verifyLegacyEmailOtp(payload) {
+    const res = await api.post("/auth/legacy-email/verify-otp", payload);
+    if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
+    return res.data;
+  },
+
+  async requestLegacyEmailRecovery(payload) {
+    const res = await api.post("/auth/legacy-email/recovery-request", payload);
+    return res.data;
   },
 
   async requestEmailOtp(payload) {

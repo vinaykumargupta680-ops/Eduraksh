@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import { assessSecretPolicy } from "../src/config/env.js";
 import {
   setMailTransportOverride,
   verifySmtpConnection,
@@ -304,5 +305,75 @@ describe("Eduraksh Google OAuth, OTP & Cookie Security Units", () => {
     });
     assert.equal(safeIncomplete.onboardingRequired, true);
     assert.equal(safeIncomplete.googleLinked, true);
+  });
+
+  it("enforces Phase 2 production secret policy and legacy verification eligibility flags", () => {
+    const devWeak = assessSecretPolicy({
+      nodeEnv: "development",
+      jwtSecret: "eduraksh-dev-secret-change-this-in-production",
+      otpHmacSecret: "short",
+      otpHmacExplicit: false,
+    });
+    assert.equal(devWeak.productionReadySecrets, false);
+    assert.equal(devWeak.otpHmacExplicit, false);
+
+    assert.throws(
+      () =>
+        assessSecretPolicy({
+          nodeEnv: "production",
+          jwtSecret: "x".repeat(48),
+          otpHmacSecret: "y".repeat(48),
+          otpHmacExplicit: false,
+        }),
+      /OTP_HMAC_SECRET must be explicitly configured/i
+    );
+    assert.throws(
+      () =>
+        assessSecretPolicy({
+          nodeEnv: "production",
+          jwtSecret: "z".repeat(48),
+          otpHmacSecret: "z".repeat(48),
+          otpHmacExplicit: true,
+        }),
+      /distinct from JWT_SECRET/i
+    );
+    const prodReady = assessSecretPolicy({
+      nodeEnv: "production",
+      jwtSecret: "a".repeat(48),
+      otpHmacSecret: "b".repeat(48),
+      otpHmacExplicit: true,
+    });
+    assert.equal(prodReady.productionReadySecrets, true);
+
+    const legacyStudent = buildSafeSessionUser({
+      id: "usr-leg-stu",
+      name: "Legacy Student",
+      email: "leg@eduraksh.test",
+      role: "student",
+      emailVerified: false,
+      isDemo: false,
+    });
+    assert.equal(legacyStudent.emailVerificationRequired, true);
+
+    const demoCollege = buildSafeSessionUser({
+      id: "usr-demo-inst",
+      name: "Demo College",
+      email: "institute@eduraksh.edu.in",
+      role: "institute",
+      emailVerified: false,
+      isDemo: true,
+    });
+    assert.equal(demoCollege.emailVerificationRequired, false);
+
+    const rolloutAdmin = buildSafeSessionUser({
+      id: "usr-admin-real",
+      name: "Rollout Admin",
+      email: "admin.real@eduraksh.edu.in",
+      role: "admin",
+      emailVerified: false,
+      isDemo: false,
+    });
+    assert.equal(rolloutAdmin.emailVerificationRequired, false);
+    assert.equal(rolloutAdmin.adminRolloutEmailNotice, true);
   });
 });

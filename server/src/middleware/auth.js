@@ -12,30 +12,40 @@ import {
 } from "../utils/cookies.js";
 import { HttpError } from "../utils/httpError.js";
 
-export const buildSafeSessionUser = (user, institution = null) => ({
-  id: user.id,
-  name: user.name,
-  email: user.email,
-  role: user.role,
-  instituteId: user.instituteId || null,
-  studentId: user.studentId || null,
-  isDemo: Boolean(user.isDemo),
-  emailVerified: Boolean(user.emailVerified),
-  mobileVerified: Boolean(user.mobileVerified),
-  googleLinked: Boolean(user.googleSub),
-  authProviders: Array.isArray(user.authProviders)
-    ? user.authProviders
-    : user.googleSub
-      ? ["google"]
-      : ["password"],
-  onboardingRequired: Boolean(user.onboardingRequired),
-  ...(user.role === "institute"
-    ? {
-        institutionStatus: institution?.status || "pending",
-        institutionName: institution?.name || "",
-      }
-    : {}),
-});
+export const buildSafeSessionUser = (user, institution = null) => {
+  const emailVerified = Boolean(user.emailVerified);
+  const isPrivileged = ["admin", "aicte"].includes(user.role);
+  const emailVerificationRequired =
+    !Boolean(user.isDemo) && !isPrivileged && !emailVerified;
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    instituteId: user.instituteId || null,
+    studentId: user.studentId || null,
+    isDemo: Boolean(user.isDemo),
+    emailVerified,
+    emailVerificationRequired,
+    adminRolloutEmailNotice: isPrivileged && !emailVerified,
+    emailRecoveryStatus: user.emailRecoveryRequest?.status || "none",
+    emailRecoveryRequestedEmail: user.emailRecoveryRequest?.requestedEmail || "",
+    mobileVerified: Boolean(user.mobileVerified),
+    googleLinked: Boolean(user.googleSub),
+    authProviders: Array.isArray(user.authProviders)
+      ? user.authProviders
+      : user.googleSub
+        ? ["google"]
+        : ["password"],
+    onboardingRequired: Boolean(user.onboardingRequired),
+    ...(user.role === "institute"
+      ? {
+          institutionStatus: institution?.status || "pending",
+          institutionName: institution?.name || "",
+        }
+      : {}),
+  };
+};
 
 export const signAuthToken = (user, sessionMeta = {}) =>
   jwt.sign(
@@ -51,7 +61,10 @@ export const signAuthToken = (user, sessionMeta = {}) =>
     { expiresIn: env.jwtExpiresIn }
   );
 
-function createAuthMiddleware({ allowIncompleteOnboarding = false } = {}) {
+function createAuthMiddleware({
+  allowIncompleteOnboarding = false,
+  allowUnverifiedEmail = false,
+} = {}) {
   return async (req, _res, next) => {
     try {
       const cookies = parseCookies(req.headers.cookie);
@@ -126,6 +139,27 @@ function createAuthMiddleware({ allowIncompleteOnboarding = false } = {}) {
           "This account has been suspended by Platform Admin."
         );
       }
+      if (user.isDemo && !env.demoMode) {
+        const err = new HttpError(
+          403,
+          "Demo accounts and demo authentication are disabled in production."
+        );
+        err.code = "DEMO_DISABLED";
+        throw err;
+      }
+
+      const requiresLegacyVerify =
+        !user.isDemo &&
+        !["admin", "aicte"].includes(user.role) &&
+        !user.emailVerified;
+      if (requiresLegacyVerify && !allowUnverifiedEmail) {
+        const err = new HttpError(
+          403,
+          "One-time email verification is required before accessing dashboards."
+        );
+        err.code = "EMAIL_VERIFICATION_REQUIRED";
+        throw err;
+      }
 
       if (user.onboardingRequired && !allowIncompleteOnboarding) {
         const err = new HttpError(
@@ -155,11 +189,15 @@ function createAuthMiddleware({ allowIncompleteOnboarding = false } = {}) {
 
 export const requireAuth = createAuthMiddleware({
   allowIncompleteOnboarding: false,
+  allowUnverifiedEmail: false,
 });
 
 export const requireAuthAllowIncomplete = createAuthMiddleware({
   allowIncompleteOnboarding: true,
+  allowUnverifiedEmail: true,
 });
+
+export const requireAuthAllowRestricted = requireAuthAllowIncomplete;
 
 export const requireRole = (...allowedRoles) => (req, _res, next) => {
   if (!req.user) {

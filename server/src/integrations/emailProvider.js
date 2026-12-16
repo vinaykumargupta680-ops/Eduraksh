@@ -82,6 +82,11 @@ const PURPOSE_META = {
     heading: "Verify New Email Address",
     action: "update the verified email address on your account",
   },
+  verify_legacy_email: {
+    subject: "Eduraksh — One-Time Email Verification Required",
+    heading: "Verify Your Account Email",
+    action: "complete mandatory one-time email verification for your account",
+  },
 };
 
 export async function sendOtpEmail({

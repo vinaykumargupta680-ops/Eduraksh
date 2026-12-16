@@ -24,6 +24,25 @@ const userSchema = new mongoose.Schema(
     onboardingRequired: { type: Boolean, default: false },
     termsAcceptedAt: { type: String, default: null },
     privacyAcceptedAt: { type: String, default: null },
+    emailRecoveryRequest: {
+      type: new mongoose.Schema(
+        {
+          requestedEmail: { type: String, lowercase: true, trim: true, default: "" },
+          reason: { type: String, default: "" },
+          status: {
+            type: String,
+            enum: ["none", "pending_admin_review", "approved", "rejected"],
+            default: "none",
+          },
+          requestedAt: { type: String, default: null },
+          reviewedBy: { type: String, default: null },
+          reviewedAt: { type: String, default: null },
+          reviewNote: { type: String, default: "" },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
     role: {
       type: String,
       enum: ["student", "institute", "admin", "aicte"],

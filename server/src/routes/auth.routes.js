@@ -11,6 +11,7 @@ import {
   buildSafeSessionUser,
   requireAuth,
   requireAuthAllowIncomplete,
+  requireRole,
 } from "../middleware/auth.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
 import { AuthSession } from "../models/AuthSession.js";
@@ -210,6 +211,9 @@ async function resolveActiveOnboardingContext(req) {
   if (!user || user.status === "Suspended" || !user.onboardingRequired) {
     return null;
   }
+  if (user.isDemo && !env.demoMode) {
+    return null;
+  }
 
   return { mode: "incomplete_account", user, session, authTransport };
 }
@@ -222,6 +226,11 @@ async function resolveGoogleIdentity({ googleProfile, req, res }) {
   if (user) {
     if (user.status === "Suspended") {
       throw new HttpError(403, "This account has been suspended by Platform Admin.");
+    }
+    if (user.isDemo && !env.demoMode) {
+      const err = new HttpError(403, "Demo accounts are disabled in this environment.");
+      err.code = "DEMO_DISABLED";
+      throw err;
     }
     const inst = await loadUserInstitution(user);
     await User.updateOne(
@@ -280,6 +289,11 @@ async function resolveGoogleIdentity({ googleProfile, req, res }) {
     }
     if (existingByEmail.status === "Suspended") {
       throw new HttpError(403, "This account has been suspended by Platform Admin.");
+    }
+    if (existingByEmail.isDemo && !env.demoMode) {
+      const err = new HttpError(403, "Demo accounts are disabled in this environment.");
+      err.code = "DEMO_DISABLED";
+      throw err;
     }
 
     const linkToken = await createGoogleLinkChallenge({
@@ -352,6 +366,8 @@ router.get("/providers", (_req, res) => {
     emailOtpEnabled: isEmailOtpConfigured(),
     mobileOtpEnabled: getSmsProviderStatus().enabled,
     mobileProviderStatus: getSmsProviderStatus(),
+    demoEnabled: env.demoMode,
+    secretsConfigured: Boolean(env.secretAudit?.productionReadySecrets),
     csrfHeaderName: "X-CSRF-Token",
   });
 });
@@ -409,6 +425,20 @@ router.post("/login", loginLimiter, loginEmailLimiter, async (req, res, next) =>
       .trim()
       .toLowerCase();
     const password = String(req.body?.password || "");
+    const rawExpectedRole = String(
+      req.body?.expectedRole || req.body?.portalRole || req.body?.role || ""
+    )
+      .trim()
+      .toLowerCase();
+    const expectedRole =
+      rawExpectedRole === "college" ? "institute" : rawExpectedRole;
+
+    if (
+      expectedRole &&
+      !["student", "institute", "admin", "aicte"].includes(expectedRole)
+    ) {
+      throw new HttpError(400, "Invalid workspace role specified.");
+    }
 
     if (!normalized || !password) {
       throw new HttpError(400, "Email and password are required");
@@ -417,6 +447,14 @@ router.post("/login", loginLimiter, loginEmailLimiter, async (req, res, next) =>
     const user = await User.findOne({ email: normalized }).lean();
     if (!user) {
       throw new HttpError(401, "Invalid email or password");
+    }
+    if (user.isDemo && !env.demoMode) {
+      const demoErr = new HttpError(
+        403,
+        "Demo authentication and demo accounts are disabled in production."
+      );
+      demoErr.code = "DEMO_DISABLED";
+      throw demoErr;
     }
     if (!user.passwordHash) {
       throw new HttpError(
@@ -442,6 +480,31 @@ router.post("/login", loginLimiter, loginEmailLimiter, async (req, res, next) =>
         403,
         "Account role is invalid. Contact Platform Admin."
       );
+    }
+
+    const roleMatches =
+      !expectedRole ||
+      (expectedRole === "student" && user.role === "student") ||
+      (expectedRole === "institute" && user.role === "institute") ||
+      (["admin", "aicte"].includes(expectedRole) &&
+        ["admin", "aicte"].includes(user.role));
+    if (!roleMatches) {
+      await appendAuditLog({
+        actorName: user.name,
+        actorRole: user.role.toUpperCase(),
+        action: "LOGIN_ROLE_MISMATCH_BLOCKED",
+        target: user.email,
+        details: `Blocked ${user.role} credential sign-in attempt on ${expectedRole} portal flow`,
+        instituteId: user.instituteId || null,
+        studentId: user.studentId || null,
+        isDemo: Boolean(user.isDemo),
+      });
+      const mismatchErr = new HttpError(
+        403,
+        `These credentials belong to a ${user.role === "institute" ? "College" : user.role} account. Please use the matching login tab.`
+      );
+      mismatchErr.code = "ROLE_MISMATCH";
+      throw mismatchErr;
     }
 
     const institution = await loadUserInstitution(user);
@@ -538,7 +601,8 @@ router.post(
         const eligible = Boolean(
           existingUser &&
             existingUser.role === "student" &&
-            existingUser.status !== "Suspended"
+            existingUser.status !== "Suspended" &&
+            (!existingUser.isDemo || env.demoMode)
         );
         const challenge = await createOtpChallenge({
           req,
@@ -560,7 +624,9 @@ router.post(
 
       // purpose === "reset_password" (anti-enumeration response)
       const resetEligible = Boolean(
-        existingUser && existingUser.status !== "Suspended"
+        existingUser &&
+          existingUser.status !== "Suspended" &&
+          (!existingUser.isDemo || env.demoMode)
       );
       const challenge = await createOtpChallenge({
         req,
@@ -654,6 +720,11 @@ router.post(
         if (!user || user.role !== "student" || user.status === "Suspended") {
           throw new HttpError(403, "Account is not eligible for student OTP sign-in");
         }
+        if (user.isDemo && !env.demoMode) {
+          const demoErr = new HttpError(403, "Demo accounts are disabled in this environment.");
+          demoErr.code = "DEMO_DISABLED";
+          throw demoErr;
+        }
 
         const now = new Date().toISOString();
         await User.updateOne(
@@ -711,6 +782,11 @@ router.post(
       const user = await User.findOne({ id: consumed.userId }).lean();
       if (!user || user.status === "Suspended") {
         throw new HttpError(404, "Target account unavailable");
+      }
+      if (user.isDemo && !env.demoMode) {
+        const demoErr = new HttpError(403, "Demo accounts are disabled in this environment.");
+        demoErr.code = "DEMO_DISABLED";
+        throw demoErr;
       }
 
       const nextHash = await bcrypt.hash(newPassword, 10);
@@ -1450,6 +1526,11 @@ router.post("/google/link", loginLimiter, async (req, res, next) => {
     if (user.status === "Suspended") {
       throw new HttpError(403, "This account has been suspended");
     }
+    if (user.isDemo && !env.demoMode) {
+      const demoErr = new HttpError(403, "Demo accounts are disabled in this environment.");
+      demoErr.code = "DEMO_DISABLED";
+      throw demoErr;
+    }
     if (user.email !== challenge.email) {
       throw new HttpError(403, "Account email mismatch during Google linking");
     }
@@ -1775,5 +1856,393 @@ router.post("/change-password", requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
+// Phase 2: One-time mandatory Email OTP verification for eligible legacy unverified accounts
+router.post(
+  "/legacy-email/request-otp",
+  requireAuthAllowIncomplete,
+  otpRequestIpLimiter,
+  otpRequestEmailLimiter,
+  async (req, res, next) => {
+    try {
+      const user = await User.findOne({ id: req.user.id }).lean();
+      if (!user || user.status === "Suspended") {
+        throw new HttpError(404, "Account not found");
+      }
+      if (user.isDemo) {
+        throw new HttpError(400, "Demo accounts do not require legacy email verification.");
+      }
+      if (user.emailVerified) {
+        throw new HttpError(400, "Your email address is already verified.");
+      }
+
+      const challenge = await createOtpChallenge({
+        req,
+        email: user.email,
+        purpose: "verify_legacy_email",
+        userId: user.id,
+        sessionId: req.session.id,
+        recipientName: user.name,
+        isSynthetic: false,
+      });
+
+      res.json({
+        ok: true,
+        purpose: "verify_legacy_email",
+        ...challenge,
+        message: `6-digit verification code sent to ${user.email}.`,
+      });
+    } catch (err) {
+      if (err?.retryAfterSeconds) {
+        res.setHeader("Retry-After", String(err.retryAfterSeconds));
+      }
+      next(err);
+    }
+  }
+);
+
+router.post(
+  "/legacy-email/verify-otp",
+  requireAuthAllowIncomplete,
+  otpVerifyIpLimiter,
+  otpVerifyEmailLimiter,
+  async (req, res, next) => {
+    try {
+      const challengeId = String(req.body?.challengeId || "").trim();
+      const otp = String(req.body?.otp || "").trim();
+
+      const user = await User.findOne({ id: req.user.id }).lean();
+      if (!user || user.status === "Suspended") {
+        throw new HttpError(404, "Account not found");
+      }
+      if (user.emailVerified) {
+        throw new HttpError(400, "Your email address is already verified.");
+      }
+
+      await consumeOtpChallenge({
+        req,
+        challengeId,
+        email: user.email,
+        purpose: "verify_legacy_email",
+        otp,
+        sessionId: req.session.id,
+        expectedUserId: user.id,
+      });
+
+      const nowIso = new Date().toISOString();
+      await User.updateOne(
+        { id: user.id },
+        {
+          $set: {
+            emailVerified: true,
+            emailVerifiedAt: nowIso,
+            ...(user.emailRecoveryRequest?.status === "pending_admin_review"
+              ? {
+                  "emailRecoveryRequest.status": "approved",
+                  "emailRecoveryRequest.reviewedAt": nowIso,
+                  "emailRecoveryRequest.reviewNote":
+                    "Resolved via direct OTP confirmation of registered email",
+                }
+              : {}),
+          },
+        }
+      );
+
+      if (user.studentId) {
+        await Student.updateOne(
+          { id: user.studentId },
+          { $set: { emailVerified: true, emailVerifiedAt: nowIso } }
+        );
+        await pushStudentAccessActivity(user.studentId, {
+          device: "Legacy Security Audit",
+          location: "Verified Email via OTP",
+          status: "Verified",
+        });
+      }
+
+      await appendAuditLog({
+        actorName: user.name,
+        actorRole: user.role.toUpperCase(),
+        action: "LEGACY_EMAIL_VERIFIED",
+        target: user.email,
+        details: "Completed mandatory one-time legacy account email verification via OTP",
+        instituteId: user.instituteId || null,
+        studentId: user.studentId || null,
+        isDemo: false,
+      });
+
+      const updatedUser = await User.findOne({ id: user.id }).lean();
+      const inst = await loadUserInstitution(updatedUser);
+      const rotated = await rotateSession(
+        req.session,
+        updatedUser,
+        req.authTransport === "cookie" ? res : null
+      );
+
+      res.json({
+        ok: true,
+        user: buildSafeSessionUser(updatedUser, inst),
+        csrfToken: rotated?.csrfToken || req.session.csrfToken,
+        ...(req.authTransport !== "cookie" && rotated?.sessionJwt
+          ? { token: rotated.sessionJwt }
+          : {}),
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Account recovery submission for unverified legacy accounts whose registered email is inaccessible
+router.post(
+  "/legacy-email/recovery-request",
+  requireAuthAllowIncomplete,
+  loginLimiter,
+  async (req, res, next) => {
+    try {
+      const requestedEmail = String(req.body?.newEmail || "")
+        .trim()
+        .toLowerCase();
+      const currentPassword = String(req.body?.currentPassword || "");
+      const reason = String(req.body?.reason || "").trim();
+
+      if (!isValidEmail(requestedEmail)) {
+        throw new HttpError(400, "Please enter a valid accessible recovery email address.");
+      }
+      if (reason.length < 5 || reason.length > 500) {
+        throw new HttpError(
+          400,
+          "Provide a clear recovery reason (5 to 500 characters) for verification review."
+        );
+      }
+
+      const user = await User.findOne({ id: req.user.id }).lean();
+      if (!user || user.status === "Suspended") {
+        throw new HttpError(404, "Account not found");
+      }
+      if (user.isDemo) {
+        throw new HttpError(400, "Demo accounts cannot submit legacy email recovery requests.");
+      }
+      if (requestedEmail === user.email) {
+        throw new HttpError(
+          400,
+          "Recovery email must differ from your inaccessible registered email."
+        );
+      }
+
+      if (user.passwordHash) {
+        if (!currentPassword) {
+          throw new HttpError(
+            400,
+            "Enter your current account password to authenticate the recovery request."
+          );
+        }
+        const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+        if (!matches) {
+          throw new HttpError(401, "Current password is incorrect.");
+        }
+      }
+
+      const conflict = await User.findOne({
+        email: requestedEmail,
+        id: { $ne: user.id },
+      })
+        .select("id")
+        .lean();
+      if (conflict) {
+        throw new HttpError(
+          409,
+          "This recovery email is already associated with another Eduraksh account."
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      const recoveryDoc = {
+        requestedEmail,
+        reason,
+        status: "pending_admin_review",
+        requestedAt: nowIso,
+        reviewedBy: null,
+        reviewedAt: null,
+        reviewNote: "",
+      };
+
+      await User.updateOne(
+        { id: user.id },
+        { $set: { emailRecoveryRequest: recoveryDoc } }
+      );
+
+      await appendAuditLog({
+        actorName: user.name,
+        actorRole: user.role.toUpperCase(),
+        action: "LEGACY_EMAIL_RECOVERY_REQUESTED",
+        target: `${user.email} -> ${requestedEmail}`,
+        details: `Submitted inaccessible legacy email recovery request: ${reason}`,
+        instituteId: user.instituteId || null,
+        studentId: user.studentId || null,
+        isDemo: false,
+      });
+
+      const updatedUser = await User.findOne({ id: user.id }).lean();
+      const inst = await loadUserInstitution(updatedUser);
+
+      res.json({
+        ok: true,
+        user: buildSafeSessionUser(updatedUser, inst),
+        recoveryRequest: recoveryDoc,
+        message:
+          "Recovery request recorded for Platform Admin review. Your account remains protected until reviewed and OTP-verified.",
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Admin recovery review endpoints (never auto-marks emailVerified: true)
+router.get(
+  "/admin/recovery-requests",
+  requireAuth,
+  requireRole("admin"),
+  async (_req, res, next) => {
+    try {
+      const users = await User.find({
+        "emailRecoveryRequest.status": "pending_admin_review",
+      })
+        .select(
+          "id name email role instituteId studentId emailVerified emailRecoveryRequest"
+        )
+        .lean();
+
+      res.json({ recoveryRequests: users });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  "/admin/recovery-requests/:userId/resolve",
+  requireAuth,
+  requireRole("admin"),
+  async (req, res, next) => {
+    try {
+      const decision = String(req.body?.decision || "").trim().toLowerCase();
+      const reviewNote = String(req.body?.note || "").trim();
+      if (!["approve", "reject"].includes(decision)) {
+        throw new HttpError(400, "Decision must be approve or reject.");
+      }
+
+      const targetUser = await User.findOne({ id: req.params.userId }).lean();
+      if (!targetUser) {
+        throw new HttpError(404, "Target user account not found.");
+      }
+      const reqDoc = targetUser.emailRecoveryRequest;
+      if (!reqDoc || reqDoc.status !== "pending_admin_review" || !reqDoc.requestedEmail) {
+        throw new HttpError(400, "No pending email recovery request found for this user.");
+      }
+
+      const nowIso = new Date().toISOString();
+      if (decision === "reject") {
+        await User.updateOne(
+          { id: targetUser.id },
+          {
+            $set: {
+              "emailRecoveryRequest.status": "rejected",
+              "emailRecoveryRequest.reviewedBy": req.user.id,
+              "emailRecoveryRequest.reviewedAt": nowIso,
+              "emailRecoveryRequest.reviewNote": reviewNote || "Rejected by Admin",
+            },
+          }
+        );
+
+        await appendAuditLog({
+          actorName: req.user.name,
+          actorRole: "ADMIN",
+          action: "LEGACY_EMAIL_RECOVERY_REJECTED",
+          target: targetUser.email,
+          details: `Rejected legacy recovery request to ${reqDoc.requestedEmail}`,
+          instituteId: targetUser.instituteId || null,
+          studentId: targetUser.studentId || null,
+        });
+
+        return res.json({ ok: true, status: "rejected" });
+      }
+
+      const conflict = await User.findOne({
+        email: reqDoc.requestedEmail,
+        id: { $ne: targetUser.id },
+      })
+        .select("id")
+        .lean();
+      if (conflict) {
+        throw new HttpError(
+          409,
+          "Requested recovery email is now claimed by another account."
+        );
+      }
+
+      // Transfer email cleanly while keeping emailVerified: false until user verifies new inbox via OTP
+      await User.updateOne(
+        { id: targetUser.id },
+        {
+          $set: {
+            email: reqDoc.requestedEmail,
+            emailVerified: false,
+            emailVerifiedAt: null,
+            "emailRecoveryRequest.status": "approved",
+            "emailRecoveryRequest.reviewedBy": req.user.id,
+            "emailRecoveryRequest.reviewedAt": nowIso,
+            "emailRecoveryRequest.reviewNote":
+              reviewNote || "Approved by Admin; user must confirm new email via OTP.",
+          },
+        }
+      );
+
+      if (targetUser.studentId) {
+        await Student.updateOne(
+          { id: targetUser.studentId },
+          {
+            $set: {
+              email: reqDoc.requestedEmail,
+              emailVerified: false,
+              emailVerifiedAt: null,
+            },
+          }
+        );
+      }
+      if (targetUser.role === "institute" && targetUser.instituteId) {
+        await Institution.updateOne(
+          { id: targetUser.instituteId },
+          { $set: { "nodalOfficer.email": reqDoc.requestedEmail } }
+        );
+      }
+
+      await revokeAllUserSessions(targetUser.id, {
+        reason: "Admin updated account recovery email; OTP re-verification required",
+      });
+
+      await appendAuditLog({
+        actorName: req.user.name,
+        actorRole: "ADMIN",
+        action: "LEGACY_EMAIL_RECOVERY_APPROVED",
+        target: `${targetUser.email} -> ${reqDoc.requestedEmail}`,
+        details:
+          "Approved recovery email update; user must sign in and verify new email with 6-digit OTP",
+        instituteId: targetUser.instituteId || null,
+        studentId: targetUser.studentId || null,
+      });
+
+      return res.json({
+        ok: true,
+        status: "approved",
+        updatedEmail: reqDoc.requestedEmail,
+        emailVerified: false,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 export default router;

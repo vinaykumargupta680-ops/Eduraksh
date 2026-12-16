@@ -57,6 +57,13 @@ function formatCountdown(seconds) {
   return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
+function resolvePostAuthRoute(user) {
+  if (!user) return "/login";
+  if (user.emailVerificationRequired) return "/verify-email";
+  if (user.onboardingRequired) return "/complete-registration";
+  return homeByRole[user.role] || "/institute/dashboard";
+}
+
 /**
  * Editorial Frosted Glass & Interactive Optical Canvas Login page for Eduraksh:
  * Supports Password Sign-In, Passwordless Student Email OTP, Email-OTP Verified Account
@@ -104,6 +111,8 @@ export default function Login() {
     googleEnabled: true,
     emailOtpEnabled: true,
     mobileOtpEnabled: false,
+    demoEnabled:
+      !import.meta.env.PROD && import.meta.env.VITE_DEMO_MODE !== "false",
   });
 
   const [error, setError] = useState(initialGoogleError);
@@ -150,10 +159,7 @@ export default function Login() {
   // Redirect once authenticated
   useEffect(() => {
     if (isAuthenticated && user) {
-      const target = user.onboardingRequired
-        ? "/complete-registration"
-        : homeByRole[user.role] || "/institute/dashboard";
-      navigate(target, { replace: true });
+      navigate(resolvePostAuthRoute(user), { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
 
@@ -205,9 +211,11 @@ export default function Login() {
                 : `Welcome back, ${loggedIn.name}`
             );
             navigate(
-              needsOnboarding
-                ? "/complete-registration"
-                : homeByRole[loggedIn.role] || "/student/dashboard",
+              loggedIn.emailVerificationRequired
+                ? "/verify-email"
+                : needsOnboarding
+                  ? "/complete-registration"
+                  : homeByRole[loggedIn.role] || "/student/dashboard",
               { replace: true }
             );
           }
@@ -369,7 +377,8 @@ export default function Login() {
   const performSignIn = async (
     loginEmail,
     loginPassword,
-    roleLabel = currentRole.label
+    roleLabel = currentRole.label,
+    expectedRole = currentRole.authRole
   ) => {
     setError("");
     setSubmitting(true);
@@ -382,7 +391,7 @@ export default function Login() {
       if (!cleanEmail || !loginPassword) {
         throw new Error("Please enter both your email address and password.");
       }
-      const loggedInUser = await login(cleanEmail, loginPassword);
+      const loggedInUser = await login(cleanEmail, loginPassword, expectedRole);
       const actualRoleLabel =
         loggedInUser.role === "student"
           ? "Student"
@@ -391,7 +400,11 @@ export default function Login() {
             : "Admin";
       setCardBanner(`${actualRoleLabel || roleLabel} workspace verified`);
 
-      if (
+      if (loggedInUser.emailVerificationRequired) {
+        toast("Please verify your registered email via 6-digit OTP to continue.", {
+          icon: "🔐",
+        });
+      } else if (
         loggedInUser.role === "institute" &&
         loggedInUser.institutionStatus &&
         loggedInUser.institutionStatus !== "approved"
@@ -406,14 +419,9 @@ export default function Login() {
         toast.success(`Welcome back, ${loggedInUser.name}`);
       }
 
-      navigate(
-        loggedInUser.onboardingRequired
-          ? "/complete-registration"
-          : homeByRole[loggedInUser.role] || "/institute/dashboard",
-        {
-          replace: true,
-        }
-      );
+      navigate(resolvePostAuthRoute(loggedInUser), {
+        replace: true,
+      });
     } catch (err) {
       setCardBanner("");
       const message =
@@ -564,14 +572,9 @@ export default function Login() {
         toast.success(`Signed in with OTP as ${authedUser?.name}`);
       }
 
-      navigate(
-        authedUser?.onboardingRequired
-          ? "/complete-registration"
-          : homeByRole[authedUser?.role] || "/student/dashboard",
-        {
-          replace: true,
-        }
-      );
+      navigate(resolvePostAuthRoute(authedUser), {
+        replace: true,
+      });
     } catch (err) {
       const message =
         err.response?.data?.message ||
@@ -600,11 +603,7 @@ export default function Login() {
       toast.success(
         `Google Sign-In securely linked! Welcome back, ${linkedUser?.name}`
       );
-      navigate(
-        linkedUser?.onboardingRequired
-          ? "/complete-registration"
-          : homeByRole[linkedUser?.role] || "/student/dashboard",
-        {
+      navigate(resolvePostAuthRoute(linkedUser), {
         replace: true,
       });
     } catch (err) {
@@ -622,7 +621,7 @@ export default function Login() {
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (authMode === "signin" && signInMethod === "password") {
-      await performSignIn(email, password, currentRole.label);
+      await performSignIn(email, password, currentRole.label, currentRole.authRole);
       return;
     }
     if (authMode === "signin" && signInMethod === "otp") {
@@ -657,7 +656,10 @@ export default function Login() {
   };
 
   const handleDemoQuickSignIn = () => {
-    if (!activeDemoCred) return;
+    if (!providers.demoEnabled || import.meta.env.PROD || !activeDemoCred) {
+      toast.error("Quick Demo login is disabled in this environment.");
+      return;
+    }
     setAuthMode("signin");
     setSignInMethod("password");
     resetOtpFlow();
@@ -666,7 +668,8 @@ export default function Login() {
     performSignIn(
       activeDemoCred.email,
       activeDemoCred.password,
-      currentRole.label
+      currentRole.label,
+      currentRole.authRole
     );
   };
 
@@ -1011,18 +1014,23 @@ export default function Login() {
                           />
                         )}
 
-                        {authMode === "signin" && (
+                        {authMode === "signin" &&
+                          (providers.demoEnabled ||
+                            (currentRole.authRole === "student" &&
+                              providers.emailOtpEnabled !== false)) && (
                           <div className="flex flex-wrap items-center justify-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={submitting}
-                              onClick={handleDemoQuickSignIn}
-                              title={`${activeDemoCred?.email} / ${activeDemoCred?.password}`}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/65 px-2.5 py-1 text-[10px] font-semibold text-[#0F254A] shadow-xs transition hover:border-[#1D4ED8]/45 hover:bg-white disabled:opacity-50"
-                            >
-                              <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
-                              <span>Quick Demo ({currentRole.label}) →</span>
-                            </button>
+                            {providers.demoEnabled && !import.meta.env.PROD && (
+                              <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={handleDemoQuickSignIn}
+                                title={`${activeDemoCred?.email} / ${activeDemoCred?.password}`}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/65 px-2.5 py-1 text-[10px] font-semibold text-[#0F254A] shadow-xs transition hover:border-[#1D4ED8]/45 hover:bg-white disabled:opacity-50"
+                              >
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                                <span>Quick Demo ({currentRole.label}) →</span>
+                              </button>
+                            )}
 
                             {currentRole.authRole === "student" &&
                               providers.emailOtpEnabled !== false && (
@@ -1451,6 +1459,10 @@ export default function Login() {
                       >
                         <ArrowLeft className="h-3 w-3" /> Back to Sign In
                       </button>
+                    ) : authMode === "signin" && currentRole.authRole === "admin" ? (
+                      <p className="text-[11px] text-[#556B8D]">
+                        Restricted to authorized AICTE / Platform Administrators
+                      </p>
                     ) : (
                       <p>
                         {authMode === "signin"

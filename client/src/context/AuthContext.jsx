@@ -92,8 +92,8 @@ export function AuthProvider({ children }) {
     return data?.user || null;
   };
 
-  const login = async (email, password) => {
-    const data = await apaarApi.login(email, password);
+  const login = async (email, password, expectedRole = null) => {
+    const data = await apaarApi.login(email, password, expectedRole);
     return applyAuthenticatedData(data);
   };
 

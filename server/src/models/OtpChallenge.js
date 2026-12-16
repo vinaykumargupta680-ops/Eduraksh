@@ -7,7 +7,13 @@ const otpChallengeSchema = new mongoose.Schema(
     email: { type: String, required: true, lowercase: true, trim: true, index: true },
     purpose: {
       type: String,
-      enum: ["register", "login", "reset_password", "change_email"],
+      enum: [
+        "register",
+        "login",
+        "reset_password",
+        "change_email",
+        "verify_legacy_email",
+      ],
       required: true,
       index: true,
     },

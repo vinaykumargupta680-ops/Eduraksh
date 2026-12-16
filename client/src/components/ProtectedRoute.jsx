@@ -18,6 +18,10 @@ export default function ProtectedRoute({ allowedRoles, children }) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  if (user.emailVerificationRequired) {
+    return <Navigate to="/verify-email" replace />;
+  }
+
   if (user.onboardingRequired) {
     return <Navigate to="/complete-registration" replace />;
   }
