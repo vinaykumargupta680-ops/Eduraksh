@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import {
+  setMailTransportOverride,
+  verifySmtpConnection,
+} from "../src/integrations/emailProvider.js";
 import { getSmsProviderStatus, isSmsProviderConfigured, sendSmsOtp } from "../src/integrations/smsProvider.js";
 import {
   createPkceChallenge,
   setGoogleTestOverrides,
   verifyGoogleIdToken,
 } from "../src/services/googleAuthService.js";
-import { generateSixDigitOtp, hashOtpValue } from "../src/services/otpService.js";
+import {
+  generateSixDigitOtp,
+  hashOtpValue,
+} from "../src/services/otpService.js";
+import { sendOtpEmail } from "../src/integrations/emailProvider.js";
 import {
   parseCookies,
   setOAuthStateCookie,
@@ -16,6 +24,7 @@ import {
 
 afterEach(() => {
   setGoogleTestOverrides({});
+  setMailTransportOverride(null);
 });
 
 describe("Eduraksh Google OAuth, OTP & Cookie Security Units", () => {
@@ -148,5 +157,27 @@ describe("Eduraksh Google OAuth, OTP & Cookie Security Units", () => {
     assert.equal(status.configured, false);
     assert.deepEqual(status.supportedProviders, ["twilio", "msg91"]);
     await assert.rejects(() => sendSmsOtp({ mobile: "+919810012345", otp: "123456" }), /disabled/i);
+  });
+
+  it("never falls back to simulated OTP delivery when SMTP transport fails", async () => {
+    setMailTransportOverride({
+      async verify() {
+        return true;
+      },
+      async sendMail() {
+        throw new Error("Simulated SMTP socket timeout");
+      },
+    });
+    assert.deepEqual(await verifySmtpConnection(), { ok: true, mode: "SMTP" });
+    await assert.rejects(
+      () =>
+        sendOtpEmail({
+          to: "student@eduraksh.edu.in",
+          otp: "654321",
+          purpose: "login",
+          recipientName: "Test Student",
+        }),
+      /Failed to send verification email via configured SMTP provider/i
+    );
   });
 });
