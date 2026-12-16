@@ -522,6 +522,18 @@ router.post(
 
       const existingUser = await User.findOne({ email: normalized }).lean();
       if (purpose === "login") {
+        const requestedRole = String(
+          req.body?.role || req.body?.portalRole || ""
+        )
+          .trim()
+          .toLowerCase();
+        if (requestedRole && requestedRole !== "student") {
+          throw new HttpError(
+            403,
+            "Passwordless Email OTP login is permitted only for Student accounts."
+          );
+        }
+
         // Passwordless OTP login is reserved for active student accounts; synthetic response prevents enumeration
         const eligible = Boolean(
           existingUser &&
@@ -1042,6 +1054,15 @@ router.post(
 // Google OAuth 2.0 Authorization Code + PKCE + State + Nonce Start
 router.get("/google/start", loginLimiter, async (req, res) => {
   try {
+    const requestedRole = String(req.query.role || "")
+      .trim()
+      .toLowerCase();
+    if (requestedRole && requestedRole !== "student") {
+      return redirectToClientLogin(res, {
+        googleError:
+          "Google authentication is supported only for Student onboarding.",
+      });
+    }
     const mode = String(req.query.mode || "signin").trim().toLowerCase();
     const { state, url } = await createGoogleAuthTransaction({ mode });
     setOAuthStateCookie(res, state);

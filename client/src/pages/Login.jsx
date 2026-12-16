@@ -74,7 +74,7 @@ export default function Login() {
   ); // "signin" | "signup" | "forgot" | "google_link"
   const [signInMethod, setSignInMethod] = useState("password"); // "password" | "otp"
   const [bgMode, setBgMode] = useState("education");
-  const [activeRoleIndex, setActiveRoleIndex] = useState(0);
+  const [activeRoleIndex, setActiveRoleIndex] = useState(1); // Student default role
 
   const [fullName, setFullName] = useState("");
   const [signupRole, setSignupRole] = useState("student");
@@ -272,9 +272,14 @@ export default function Login() {
     resetOtpFlow();
     setError("");
     setCardBanner("");
+    setPassword("");
+    setNewPassword("");
+    setConfirmNewPassword("");
     if (nextMode === "signup") {
-      const targetIdx = signupRole === "institute" ? 0 : 1;
-      setActiveRoleIndex(targetIdx);
+      const nextSignupRole =
+        currentRole.authRole === "institute" ? "institute" : "student";
+      setSignupRole(nextSignupRole);
+      setActiveRoleIndex(nextSignupRole === "institute" ? 0 : 1);
     }
     if (cardRef.current) {
       const rect = cardRef.current.getBoundingClientRect();
@@ -284,15 +289,18 @@ export default function Login() {
 
   const handleSelectRole = (idx, pill) => {
     setActiveRoleIndex(idx);
+    setError("");
+    setCardBanner("");
+    setSignInMethod("password");
+    resetOtpFlow();
+    setPassword("");
+    setNewPassword("");
+    setConfirmNewPassword("");
+
     if (pill.authRole === "student" || pill.authRole === "institute") {
       setSignupRole(pill.authRole);
     } else if (authMode === "signup") {
       setAuthMode("signin");
-      resetOtpFlow();
-    }
-    if (pill.authRole !== "student" && signInMethod === "otp") {
-      setSignInMethod("password");
-      resetOtpFlow();
     }
     if (cardRef.current) {
       const rect = cardRef.current.getBoundingClientRect();
@@ -419,6 +427,15 @@ export default function Login() {
 
   const handleRequestOtp = async (purposeToRequest) => {
     setError("");
+    if (purposeToRequest === "login" && currentRole.authRole !== "student") {
+      setSignInMethod("password");
+      resetOtpFlow();
+      const msg = "Email OTP sign-in is only available for Student accounts.";
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail) {
       const msg = "Please enter a valid email address first.";
@@ -456,7 +473,13 @@ export default function Login() {
                     instituteName: signupInstitutionName.trim() || undefined,
                   }),
             }
-          : { purpose: purposeToRequest, email: cleanEmail };
+          : {
+              purpose: purposeToRequest,
+              email: cleanEmail,
+              ...(purposeToRequest === "login"
+                ? { role: currentRole.authRole }
+                : {}),
+            };
 
       const res = await apaarApi.requestEmailOtp(payload);
       setOtpChallengeId(res.challengeId);
@@ -603,6 +626,12 @@ export default function Login() {
       return;
     }
     if (authMode === "signin" && signInMethod === "otp") {
+      if (currentRole.authRole !== "student") {
+        setSignInMethod("password");
+        resetOtpFlow();
+        setError("Email OTP sign-in is only available for Student accounts.");
+        return;
+      }
       if (!otpChallengeId) {
         await handleRequestOtp("login");
       } else {
@@ -656,14 +685,20 @@ export default function Login() {
     authMode === "signup"
       ? otpChallengeId
         ? `Enter the 6-digit code sent to ${email.trim().toLowerCase()}`
-        : "Register a Student or College Admin account with Email OTP or Google."
+        : signupRole === "institute"
+          ? "Register a College Admin account verified with Email OTP."
+          : "Register a Student account with Google or Email OTP."
       : authMode === "forgot"
         ? otpChallengeId
           ? `Verify 6-digit code & set a new password for ${email.trim().toLowerCase()}`
           : "Receive a 6-digit Email OTP to reset your password safely."
         : authMode === "google_link"
           ? `Confirm your password for ${googleLinkEmail} before linking Google.`
-          : "Sign in with Google, Password, or Student Email OTP.";
+          : currentRole.authRole === "student"
+            ? "Sign in with Google, Password, or Student Email OTP."
+            : currentRole.authRole === "institute"
+              ? "Sign in to your College portal using Email & Password."
+              : "Sign in to Platform Admin using authorized credentials.";
 
   return (
     <div
@@ -958,18 +993,23 @@ export default function Login() {
                         })}
                       </div>
 
-                      {/* Official Continue with Google + Quick Demo */}
+                      {/* Role-appropriate Continue with Google + Quick Demo + Student Email OTP */}
                       <div className="relative z-10 space-y-2">
-                        <GoogleContinueButton
-                          loading={googleLoading}
-                          disabled={submitting}
-                          label={
-                            authMode === "signup"
-                              ? "Continue with Google (Student)"
-                              : "Continue with Google"
-                          }
-                          onClick={handleGoogleContinue}
-                        />
+                        {((authMode === "signin" &&
+                          currentRole.authRole === "student") ||
+                          (authMode === "signup" &&
+                            signupRole === "student")) && (
+                          <GoogleContinueButton
+                            loading={googleLoading}
+                            disabled={submitting}
+                            label={
+                              authMode === "signup"
+                                ? "Continue with Google (Student)"
+                                : "Continue with Google"
+                            }
+                            onClick={handleGoogleContinue}
+                          />
+                        )}
 
                         {authMode === "signin" && (
                           <div className="flex flex-wrap items-center justify-center gap-1.5">
@@ -984,29 +1024,32 @@ export default function Login() {
                               <span>Quick Demo ({currentRole.label}) →</span>
                             </button>
 
-                            <button
-                              type="button"
-                              disabled={submitting}
-                              onClick={() => {
-                                setError("");
-                                resetOtpFlow();
-                                setSignInMethod((prev) =>
-                                  prev === "otp" ? "password" : "otp"
-                                );
-                              }}
-                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${
-                                signInMethod === "otp"
-                                  ? "border-[#1D4ED8] bg-[#0F254A] text-white"
-                                  : "border-white/80 bg-white/65 text-[#1D4ED8] hover:bg-white"
-                              }`}
-                            >
-                              <KeyRound className="h-2.5 w-2.5" />
-                              <span>
-                                {signInMethod === "otp"
-                                  ? "Use Password"
-                                  : "Login with OTP"}
-                              </span>
-                            </button>
+                            {currentRole.authRole === "student" &&
+                              providers.emailOtpEnabled !== false && (
+                                <button
+                                  type="button"
+                                  disabled={submitting}
+                                  onClick={() => {
+                                    setError("");
+                                    resetOtpFlow();
+                                    setSignInMethod((prev) =>
+                                      prev === "otp" ? "password" : "otp"
+                                    );
+                                  }}
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${
+                                    signInMethod === "otp"
+                                      ? "border-[#1D4ED8] bg-[#0F254A] text-white"
+                                      : "border-white/80 bg-white/65 text-[#1D4ED8] hover:bg-white"
+                                  }`}
+                                >
+                                  <KeyRound className="h-2.5 w-2.5" />
+                                  <span>
+                                    {signInMethod === "otp"
+                                      ? "Use Password"
+                                      : "Login with OTP"}
+                                  </span>
+                                </button>
+                              )}
                           </div>
                         )}
                       </div>
@@ -1014,9 +1057,17 @@ export default function Login() {
                       <div className="relative z-10 my-2.5 flex items-center justify-center">
                         <div className="w-full border-t border-[#0F254A]/[0.08]" />
                         <span className="bg-transparent px-2.5 text-[9px] font-semibold tracking-[0.16em] whitespace-nowrap text-[#556B8D] uppercase">
-                          {authMode === "signin" && signInMethod === "otp"
+                          {authMode === "signin" &&
+                          currentRole.authRole === "student" &&
+                          signInMethod === "otp"
                             ? "Student Email OTP"
-                            : "Or With Email"}
+                            : authMode === "signin" &&
+                                currentRole.authRole === "institute"
+                              ? "College Email & Password"
+                              : authMode === "signin" &&
+                                  currentRole.authRole === "admin"
+                                ? "Admin Credentials"
+                                : "Or With Email"}
                         </span>
                         <div className="w-full border-t border-[#0F254A]/[0.08]" />
                       </div>
@@ -1074,6 +1125,9 @@ export default function Login() {
                               onClick={() => {
                                 setSignupRole(r.id);
                                 setActiveRoleIndex(r.id === "institute" ? 0 : 1);
+                                setError("");
+                                setCardBanner("");
+                                resetOtpFlow();
                               }}
                               className={`rounded-xl border px-2.5 py-1.5 text-[10.5px] font-semibold transition-all ${
                                 signupRole === r.id

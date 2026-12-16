@@ -223,6 +223,17 @@ async function main() {
     );
     assert.ok(String(ch1Doc.pendingData?.passwordHash || "").startsWith("$2"));
     assert.equal("password" in (ch1Doc.pendingData || {}), false);
+    assert.equal("otp" in ch1Doc, false);
+    assert.equal(
+      new Date(ch1Doc.expiresAt).getTime() - new Date(ch1Doc.createdAt).getTime(),
+      5 * 60 * 1000,
+      "OTP must enforce exact 5-minute server-side expiry"
+    );
+    assert.equal(
+      new Date(ch1Doc.cooldownUntil).getTime() - new Date(ch1Doc.createdAt).getTime(),
+      60 * 1000,
+      "OTP must enforce exact 60-second resend cooldown"
+    );
 
     // 60s resend cooldown triggers 429
     const immediateResend = await httpJson(baseUrl, "/auth/otp/request", {
@@ -359,25 +370,114 @@ async function main() {
       "Must NOT allow passwordless OTP login for Admin/College accounts"
     );
 
-    // Valid student OTP login
+    // Backend role enforcement on OTP login, self-registration escalation & Google role query
+    const blockedInstOtpLogin = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: { purpose: "login", role: "institute", email: stuEmail },
+    });
+    assert.equal(blockedInstOtpLogin.status, 403);
+
+    const blockedAdminOtpLogin = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: { purpose: "login", role: "admin", email: stuEmail },
+    });
+    assert.equal(blockedAdminOtpLogin.status, 403);
+
+    const blockedAdminSignup = await httpJson(baseUrl, "/auth/otp/request", {
+      method: "POST",
+      body: {
+        purpose: "register",
+        name: "Privilege Escalation",
+        email: `escalate.${tag}@eduraksh.test`,
+        password: "Password123!",
+        role: "admin",
+      },
+    });
+    assert.equal(blockedAdminSignup.status, 403);
+
+    const blockedGoogleRole = await httpJson(
+      baseUrl,
+      "/auth/google/start?mode=signup&role=institute"
+    );
+    assert.equal(blockedGoogleRole.status, 302);
+    assert.match(blockedGoogleRole.headers.get("location") || "", /googleError=/);
+
+    // Valid student OTP request
     const stuLoginOtpReq = await httpJson(baseUrl, "/auth/otp/request", {
       method: "POST",
-      body: { purpose: "login", email: stuEmail },
+      body: { purpose: "login", email: stuEmail, role: "student" },
     });
     assert.equal(stuLoginOtpReq.status, 200);
     assert.equal(sentEmails.length, mailCountBeforeEnum + 1);
     const loginOtpCode = extractSixDigitOtp(sentEmails.at(-1));
 
-    const stuOtpSignIn = await httpJson(baseUrl, "/auth/otp/verify", {
+    // OTP Purpose Isolation: valid login OTP MUST be rejected across reset_password, register, & change_email
+    const crossPurposeReset = await httpJson(baseUrl, "/auth/otp/verify", {
       method: "POST",
       body: {
-        purpose: "login",
+        purpose: "reset_password",
+        email: stuEmail,
+        challengeId: stuLoginOtpReq.data.challengeId,
+        otp: loginOtpCode,
+        newPassword: "NewStrongPassword!99",
+      },
+    });
+    assert.equal(crossPurposeReset.status, 400);
+
+    const crossPurposeReg = await httpJson(baseUrl, "/auth/otp/verify", {
+      method: "POST",
+      body: {
+        purpose: "register",
         email: stuEmail,
         challengeId: stuLoginOtpReq.data.challengeId,
         otp: loginOtpCode,
       },
     });
-    assert.equal(stuOtpSignIn.status, 200);
+    assert.equal(crossPurposeReg.status, 400);
+
+    const crossPurposeEmailChange = await httpJson(
+      baseUrl,
+      "/auth/email-change/verify-otp",
+      {
+        method: "POST",
+        jar: regComplete.cookies.jar,
+        csrf: regComplete.cookies.jar.eduraksh_csrf,
+        body: {
+          newEmail: stuEmail,
+          challengeId: stuLoginOtpReq.data.challengeId,
+          otp: loginOtpCode,
+        },
+      }
+    );
+    assert.equal(crossPurposeEmailChange.status, 400);
+
+    // Concurrent atomic single-use OTP consumption (5 simultaneous replay attempts)
+    const concurrentVerifies = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        httpJson(baseUrl, "/auth/otp/verify", {
+          method: "POST",
+          body: {
+            purpose: "login",
+            email: stuEmail,
+            challengeId: stuLoginOtpReq.data.challengeId,
+            otp: loginOtpCode,
+          },
+        })
+      )
+    );
+    const successConcurrent = concurrentVerifies.filter((r) => r.status === 200);
+    const rejectedConcurrent = concurrentVerifies.filter((r) => r.status === 400);
+    assert.equal(
+      successConcurrent.length,
+      1,
+      "Exactly ONE concurrent OTP verification request may succeed"
+    );
+    assert.equal(
+      rejectedConcurrent.length,
+      4,
+      "All duplicate concurrent OTP verification requests must fail 400"
+    );
+    const stuOtpSignIn = successConcurrent[0];
     const activeJar1 = regComplete.cookies.jar;
     const activeJar2 = stuOtpSignIn.cookies.jar;
 
@@ -802,7 +902,44 @@ async function main() {
 
     env.google.clientId = prevGoogleAud;
 
-    // 7. Existing data preservation check (Anshi Verma + Demo Admin)
+    // 7. RBAC cross-role dashboard protection + Brute-Force Rate Limiting (429)
+    const stuBlockedAdmin = await httpJson(baseUrl, "/admin/dashboard", {
+      jar: completedReg.cookies.jar,
+    });
+    assert.equal(stuBlockedAdmin.status, 403);
+
+    const stuBlockedInst = await httpJson(baseUrl, "/institute/dashboard", {
+      jar: completedReg.cookies.jar,
+    });
+    assert.equal(stuBlockedInst.status, 403);
+
+    const rlEmail = `ratelimit.${tag}@eduraksh.test`;
+    let otpRateLimited = null;
+    for (let i = 0; i < 16; i++) {
+      otpRateLimited = await httpJson(baseUrl, "/auth/otp/verify", {
+        method: "POST",
+        body: {
+          purpose: "login",
+          email: rlEmail,
+          challengeId: "otp-nonexistent",
+          otp: "123456",
+        },
+      });
+    }
+    assert.equal(otpRateLimited.status, 429);
+    assert.ok(otpRateLimited.headers.get("retry-after"));
+
+    let loginRateLimited = null;
+    for (let i = 0; i < 26; i++) {
+      loginRateLimited = await httpJson(baseUrl, "/auth/login", {
+        method: "POST",
+        body: { email: rlEmail, password: "WrongPassword123!" },
+      });
+    }
+    assert.equal(loginRateLimited.status, 429);
+    assert.ok(loginRateLimited.headers.get("retry-after"));
+
+    // 8. Existing data preservation check (Anshi Verma + Demo Admin)
     const anshi = await Student.findOne({ id: "stu-1797325863247-07419a" }).lean();
     assert.ok(anshi);
     assert.equal(anshi.instituteId, "inst-1797357501125-129530");
@@ -813,6 +950,10 @@ async function main() {
       emailsSentViaSmtpTransport: sentEmails.length,
       otpMaxAttemptsEnforced: true,
       otpReplayBlocked: true,
+      concurrentOtpSingleUseVerified: true,
+      otpPurposeIsolationVerified: true,
+      roleEscalationBlocked403: true,
+      rateLimiting429Verified: true,
       passwordResetSessionsRevoked: resetDone.data.sessionsRevoked,
       googleTakeoverPrevented409: true,
       googleLinkedAfterPassword: true,
