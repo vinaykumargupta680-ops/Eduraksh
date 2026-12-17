@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import express from "express";
 import mongoose from "mongoose";
 import { createApp } from "../src/app.js";
-import { connectDatabase, isPlaceholderMongoUri } from "../src/config/db.js";
+import { connectTestDatabase, isPlaceholderMongoUri } from "../src/config/db.js";
 import { env } from "../src/config/env.js";
 import {
   requireInstituteScope,
@@ -248,7 +248,7 @@ describe(
 
     before(async () => {
       clearRateLimitStores();
-      await connectDatabase(env.mongodbUri);
+      await connectTestDatabase();
       await resetDatabase();
       const app = createApp({ clientOrigins: ["*"] });
       await new Promise((resolve) => {

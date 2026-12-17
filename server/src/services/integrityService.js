@@ -95,15 +95,19 @@ export function hashApaarId(apaarId) {
  * Dual-supports keyed HMAC-SHA256 (hmac-v2:) and existing legacy v1 SHA-256 digests
  * so existing verified student snapshots keep verifying during non-destructive migration.
  */
-export function verifyApaarHashMatch(storedHash, candidateApaarId) {
+export function verifyApaarHashMatch(
+  storedHash,
+  candidateApaarId,
+  secret = env.apaarHmacSecret
+) {
   const cleanHash = normalizeFieldValue(storedHash);
   const cleanApaar = normalizeFieldValue(candidateApaarId);
   if (!cleanHash && !cleanApaar) return true;
   if (!cleanHash || !cleanApaar) return false;
 
   if (cleanHash.startsWith("hmac-v2:")) {
-    if (!env.apaarHmacSecret) return false;
-    const expected = computeKeyedApaarHmac(cleanApaar, env.apaarHmacSecret);
+    if (!secret) return false;
+    const expected = computeKeyedApaarHmac(cleanApaar, secret);
     const a = Buffer.from(cleanHash, "utf8");
     const b = Buffer.from(expected, "utf8");
     return a.length === b.length && crypto.timingSafeEqual(a, b);

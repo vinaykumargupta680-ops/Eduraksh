@@ -3,7 +3,8 @@ import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { createApp } from "../src/app.js";
 import { env } from "../src/config/env.js";
-import { connectDatabase } from "../src/config/db.js";
+import { connectTestDatabase } from "../src/config/db.js";
+import { seedIfEmpty } from "../src/services/seedService.js";
 import { setMailTransportOverride } from "../src/integrations/emailProvider.js";
 import { clearRateLimitStores } from "../src/middleware/rateLimit.js";
 import { AcademicRecord } from "../src/models/AcademicRecord.js";
@@ -21,7 +22,7 @@ import {
 import { hashOtpValue } from "../src/services/otpService.js";
 import { createId } from "../src/utils/apaar.js";
 
-const LIVE_PORT_5000 = process.env.EDURAKSH_API_URL || "http://127.0.0.1:5000";
+let LIVE_PORT_5000 = process.env.EDURAKSH_API_URL || "http://127.0.0.1:5000";
 
 function parseSetCookies(res) {
   const rawList =
@@ -168,9 +169,8 @@ async function runLiveServerChecks() {
 }
 
 async function main() {
-  await runLiveServerChecks();
-
-  await connectDatabase(env.mongodbUri);
+  await connectTestDatabase();
+  await seedIfEmpty();
   clearRateLimitStores();
 
   const sentEmails = [];
@@ -186,6 +186,8 @@ async function main() {
     const s = app.listen(0, "127.0.0.1", () => resolve(s));
   });
   const baseUrl = `http://127.0.0.1:${srv.address().port}`;
+  LIVE_PORT_5000 = baseUrl;
+  await runLiveServerChecks();
   const tag = String(Date.now());
   const stuEmail = `auth.stu.${tag}@eduraksh.test`;
   const changedEmail = `auth.stu.new.${tag}@eduraksh.test`;
@@ -1227,14 +1229,15 @@ async function main() {
     env.demoMode = prevDemoMode;
     assert.ok(await User.findOne({ email: "aarav.sharma@eduraksh.edu.in" }).lean());
 
-    // 9. Existing data preservation check (Anshi Verma + Demo Admin)
-    const anshi = await Student.findOne({ id: "stu-1797325863247-07419a" }).lean();
-    assert.ok(anshi);
-    assert.equal(anshi.instituteId, "inst-1797357501125-129530");
-    assert.ok((await AcademicRecord.countDocuments({ studentId: anshi.id })) >= 1);
+    // 9. Baseline seeded data preservation check in isolated eduraksh_test DB
+    const baselineStu = await Student.findOne({ id: "stu-1" }).lean();
+    assert.ok(baselineStu);
+    assert.equal(baselineStu.isDemo, true);
+    assert.ok((await AcademicRecord.countDocuments({ studentId: baselineStu.id })) >= 1);
 
     console.log("AUTH_SECURITY_AND_OTP_GOOGLE_LIVE_PASS", {
       tag,
+      testedDb: mongoose.connection.name,
       emailsSentViaSmtpTransport: sentEmails.length,
       otpMaxAttemptsEnforced: true,
       otpReplayBlocked: true,
@@ -1249,7 +1252,7 @@ async function main() {
       passwordResetSessionsRevoked: resetDone.data.sessionsRevoked,
       googleTakeoverPrevented409: true,
       googleLinkedAfterPassword: true,
-      anshiVermaPreserved: true,
+      baselineSeededPreserved: true,
     });
   } finally {
     env.demoMode = prevDemoMode;

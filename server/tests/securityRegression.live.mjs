@@ -2,16 +2,26 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { createApp } from "../src/app.js";
 import { env } from "../src/config/env.js";
-import { connectDatabase } from "../src/config/db.js";
+import { connectTestDatabase } from "../src/config/db.js";
+import { clearRateLimitStores } from "../src/middleware/rateLimit.js";
 import { setMailTransportOverride } from "../src/integrations/emailProvider.js";
 import { AcademicRecord } from "../src/models/AcademicRecord.js";
 import { AuditLog } from "../src/models/AuditLog.js";
+import { AuthSession } from "../src/models/AuthSession.js";
+import { Institution } from "../src/models/Institution.js";
+import { IntelligenceAlert } from "../src/models/IntelligenceAlert.js";
+import { IntelligenceScan } from "../src/models/IntelligenceScan.js";
+import { OtpChallenge } from "../src/models/OtpChallenge.js";
+import { ProfileCorrectionRequest } from "../src/models/ProfileCorrectionRequest.js";
+import { RiskAssessment } from "../src/models/RiskAssessment.js";
 import { Student } from "../src/models/Student.js";
+import { User } from "../src/models/User.js";
+import { VerificationHistory } from "../src/models/VerificationHistory.js";
 import { VerificationToken } from "../src/models/VerificationToken.js";
-import { auditAndMigrateIdentityIntegrity } from "../src/services/seedService.js";
+import { auditAndMigrateIdentityIntegrity, seedIfEmpty } from "../src/services/seedService.js";
 import { hasValidIdentitySnapshot } from "../src/services/integrityService.js";
 
-const API_BASE = process.env.EDURAKSH_API_URL || "http://127.0.0.1:5000";
+let API_BASE = "";
 
 async function req(route, { method = "GET", token, body, baseUrl = API_BASE } = {}) {
   const headers = {};
@@ -60,13 +70,32 @@ function uniqueDigits12(seedNum) {
 }
 
 async function main() {
+  await connectTestDatabase();
+  await seedIfEmpty();
+  await auditAndMigrateIdentityIntegrity();
+  clearRateLimitStores();
+
+  const sentEmails = [];
+  setMailTransportOverride({
+    async sendMail(msg) {
+      sentEmails.push(msg);
+      return { messageId: `sec-mail-${Date.now()}` };
+    },
+  });
+  const app = createApp({ clientOrigins: ["*"] });
+  const testServer = await new Promise((resolve) => {
+    const s = app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  API_BASE = `http://127.0.0.1:${testServer.address().port}`;
+  const otpAppUrl = API_BASE;
+
   const runTag = String(Date.now());
   const apaarInitial = uniqueDigits12(`91${runTag.slice(-10)}`);
   const apaarChanged = uniqueDigits12(`92${runTag.slice(-10)}`);
 
   const health = await req("/health");
   assert.equal(health.status, 200, "Backend /health must return 200");
-  assert.equal(health.data?.database, "connected", "MongoDB Atlas must be connected");
+  assert.equal(health.data?.database, "connected", "Isolated test DB must be connected");
 
   // Login seeded Platform Admin
   const adminLogin = await req("/auth/login", {
@@ -93,19 +122,7 @@ async function main() {
     "Demo student must NOT manipulate verification status via PATCH /apaar-verify"
   );
 
-  await connectDatabase(env.mongodbUri);
-  const sentEmails = [];
-  setMailTransportOverride({
-    async sendMail(msg) {
-      sentEmails.push(msg);
-      return { messageId: `sec-mail-${Date.now()}` };
-    },
-  });
-  const otpApp = createApp({ clientOrigins: ["*"] });
-  const otpServer = await new Promise((resolve) => {
-    const s = otpApp.listen(0, "127.0.0.1", () => resolve(s));
-  });
-  const otpAppUrl = `http://127.0.0.1:${otpServer.address().port}`;
+  try {
 
   // 1. Register isolated College A & College B via verified Email OTP (pending initially), approve both
   const regCollegeA = await registerViaVerifiedOtp(otpAppUrl, sentEmails, {
@@ -654,36 +671,15 @@ async function main() {
   const verifyExpired = await req(`/verify/${token5}`);
   assert.equal(verifyExpired.status, 410, "Expired QR token must return 410");
 
-  // Confirm Anshi Verma (existing real account link, preserved academic record, revoked stale token & snapshot integrity)
-  const anshi = await Student.findOne({ id: "stu-1797325863247-07419a" }).lean();
-  assert.ok(anshi, "Existing Anshi Verma student record must still exist");
-  assert.equal(anshi.instituteId, "inst-1797357501125-129530");
-  assert.equal(anshi.institutionLinkStatus, "linked");
-  const anshiRecs = await AcademicRecord.countDocuments({
-    studentId: "stu-1797325863247-07419a",
-  });
-  assert.ok(anshiRecs >= 1, "Anshi Verma academic record must be preserved");
-  if (anshi.institutionVerification?.status === "Verified") {
-    assert.equal(anshi.apaarVerification?.status, "Verified");
-    assert.equal(
-      hasValidIdentitySnapshot(anshi).valid,
-      true,
-      "Re-verified Anshi Verma must carry valid verifiedSnapshot"
-    );
-  } else {
-    assert.equal(anshi.consentGiven, false);
-    assert.equal(anshi.verifiedSnapshot, null);
-  }
-  const anshiActiveTokens = await VerificationToken.countDocuments({
-    studentId: "stu-1797325863247-07419a",
-    revoked: false,
-  });
-  assert.ok(anshiActiveTokens <= 1, "At most 1 active QR token may remain for Anshi Verma");
-
-  const oldAnshiQr = await req("/verify/er-17973258-20cd42", {
-    method: "GET",
-  });
-  assert.equal(oldAnshiQr.status, 410, "Anshi Verma old token must return 410 revoked");
+  // Confirm seeded verified baseline (stu-1) & migration integrity inside isolated test DB
+  const baselineStu = await Student.findOne({ id: "stu-1" }).lean();
+  assert.ok(baselineStu, "Baseline seeded demo student stu-1 must exist");
+  assert.equal(baselineStu.institutionVerification?.status, "Verified");
+  assert.equal(
+    hasValidIdentitySnapshot(baselineStu).valid,
+    true,
+    "Baseline verified student must carry valid verifiedSnapshot"
+  );
 
   // Confirm all expected security AuditLogs were written for stu1Id
   const stu1Logs = await AuditLog.find({ studentId: stu1Id }).lean();
@@ -720,18 +716,34 @@ async function main() {
   assert.ok(historyOutcomes.has("Blocked (Revoked Token)"));
   assert.ok(historyOutcomes.has("Blocked (Expired Token)"));
 
-  setMailTransportOverride(null);
-  await new Promise((resolve) => otpServer.close(resolve));
-  await mongoose.disconnect();
-
   console.log("SECURITY_AND_DATA_INTEGRITY_REGRESSION_PASS", {
     runTag,
+    testedDb: mongoose.connection.name,
     testedStudentId: stu1Id,
-    anshiPreservedRecords: anshiRecs,
-    anshiPostMigrationStatus: anshi.institutionVerification?.status,
+    baselineSnapshotValid: true,
     auditActionsVerified: Array.from(actions).sort(),
     historyOutcomesVerified: Array.from(historyOutcomes).sort(),
   });
+  } finally {
+    // Cleanup synthetic fixtures created by this test run
+    await Promise.all([
+      Student.deleteMany({ email: { $in: [`aditi1.${runTag}@eduraksh.test`, `aditi2.${runTag}@eduraksh.test`] } }).catch(() => {}),
+      User.deleteMany({ email: { $in: [`sec.collegeA.${runTag}@eduraksh.test`, `sec.collegeB.${runTag}@eduraksh.test`, `aditi1.${runTag}@eduraksh.test`, `aditi2.${runTag}@eduraksh.test`] } }).catch(() => {}),
+      Institution.deleteMany({ name: { $in: [`Apex Sec College A ${runTag.slice(-4)}`, `Apex Sec College B ${runTag.slice(-4)}`] } }).catch(() => {}),
+      OtpChallenge.deleteMany({ email: { $regex: runTag } }).catch(() => {}),
+      AuthSession.deleteMany({ createdAt: { $gte: new Date(Number(runTag) - 5000) } }).catch(() => {}),
+      VerificationToken.deleteMany({ studentId: { $regex: /^stu-/ }, createdAt: { $gte: new Date(Number(runTag) - 5000) } }).catch(() => {}),
+      VerificationHistory.deleteMany({ createdAt: { $gte: new Date(Number(runTag) - 5000) } }).catch(() => {}),
+      ProfileCorrectionRequest.deleteMany({ createdAt: { $gte: new Date(Number(runTag) - 5000) } }).catch(() => {}),
+      IntelligenceAlert.deleteMany({ createdAt: { $gte: new Date(Number(runTag) - 5000) } }).catch(() => {}),
+      IntelligenceScan.deleteMany({ createdAt: { $gte: new Date(Number(runTag) - 5000) } }).catch(() => {}),
+      RiskAssessment.deleteMany({ createdAt: { $gte: new Date(Number(runTag) - 5000) } }).catch(() => {}),
+      AuditLog.deleteMany({ createdAt: { $gte: new Date(Number(runTag) - 5000) } }).catch(() => {}),
+    ]);
+    setMailTransportOverride(null);
+    await new Promise((resolve) => testServer.close(resolve));
+    await mongoose.disconnect().catch(() => {});
+  }
 }
 
 main().catch(async (err) => {
