@@ -39,3 +39,28 @@ export async function connectDatabase(uri = env.mongodbUri) {
 
   return mongoose.connection;
 }
+
+/**
+ * Derives an isolated test database URI (e.g. eduraksh_test) on the same MongoDB cluster
+ * so automated test suites never write or reset production/live workspace collections.
+ */
+export function deriveTestMongoUri(baseUri = env.mongodbUri, testDbName = "eduraksh_test") {
+  const override = String(process.env.TEST_MONGODB_URI || "").trim();
+  if (override) return override;
+  const raw = String(baseUri || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    const currentDb = parsed.pathname.replace(/^\/+/, "");
+    if (currentDb === testDbName) return raw;
+    parsed.pathname = `/${testDbName}`;
+    return parsed.toString();
+  } catch {
+    return raw.replace(/\/([^/?]+)(\?|$)/, `/${testDbName}$2`);
+  }
+}
+
+export async function connectTestDatabase(testDbName = "eduraksh_test") {
+  const testUri = deriveTestMongoUri(env.mongodbUri, testDbName);
+  return connectDatabase(testUri);
+}

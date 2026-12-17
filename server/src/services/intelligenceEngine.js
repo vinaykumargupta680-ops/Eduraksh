@@ -12,8 +12,10 @@ import { RiskAssessment } from "../models/RiskAssessment.js";
 import { SeatIntake } from "../models/SeatIntake.js";
 import { Student } from "../models/Student.js";
 import {
+  calculateCgpa,
   calculateSgpa,
   createId,
+  DEFAULT_GRADE_SCALE,
   isValidApaar,
   maskApaarId,
   normalizeGradingConfig,
@@ -23,7 +25,7 @@ import { HttpError } from "../utils/httpError.js";
 import { hashApaarId, hasValidIdentitySnapshot } from "./integrityService.js";
 import { appendAuditLog } from "./studentService.js";
 
-export const INTELLIGENCE_RULE_VERSION = "1.0.0-rules";
+export const INTELLIGENCE_RULE_VERSION = "1.1.0-rules";
 export const MODEL_DISCLAIMER =
   "Explainable rule-based and statistical risk indicator (0-100 prioritization score). Not a trained machine learning model, not a probability of fraud, and not official APAAR/AICTE government verification.";
 
@@ -66,12 +68,12 @@ export const RISK_RULES = {
   },
   CONFLICTING_PROGRAM_ENROLLMENT: {
     code: "CONFLICTING_PROGRAM_ENROLLMENT",
-    label: "Simultaneous conflicting program enrollment",
+    label: "Corroborated simultaneous conflicting program enrollment",
     weight: 40,
-    correlationGroup: "admission_duplication",
-    category: "Admission Anomaly",
+    correlationGroup: "program_and_contact",
+    category: "Duplicate Identity",
     recommendedAction:
-      "Review transfer records or permitted dual-degree approvals across participating programs.",
+      "Review corroborated contact/identity overlap, transfer records, or permitted dual-degree approvals across programs.",
   },
   ADMISSION_SPIKE_ANOMALY: {
     code: "ADMISSION_SPIKE_ANOMALY",
@@ -125,7 +127,7 @@ export const RISK_RULES = {
     correlationGroup: "duplicate_identity_core",
     category: "Duplicate Identity",
     recommendedAction:
-      "Confirm manually whether records represent two distinct students sharing birth date or an unintended duplicate profile.",
+      "Low-risk similarity notice only — confirm manually before assuming records belong to the same student.",
   },
   ACADEMIC_RECORD_INCONSISTENCY: {
     code: "ACADEMIC_RECORD_INCONSISTENCY",
@@ -135,6 +137,15 @@ export const RISK_RULES = {
     category: "Academic Inconsistency",
     recommendedAction:
       "Audit semester marksheet entries, grading scale formula, and credit totals with academic office.",
+  },
+  SHARED_CONTACT_SIGNAL: {
+    code: "SHARED_CONTACT_SIGNAL",
+    label: "Shared email or mobile number across multiple records (supporting signal)",
+    weight: 20,
+    correlationGroup: "program_and_contact",
+    category: "Duplicate Identity",
+    recommendedAction:
+      "Verify whether records represent sibling/guardian shared contact or an actual duplicate profile.",
   },
 };
 
@@ -351,6 +362,394 @@ function buildSuppressionFingerprint(triggeredRules = [], riskScore = 0, categor
 
 function normalizeCourseKey(val = "") {
   return String(val || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export function normalizePhoneDigits(mobile = "") {
+  const digits = String(mobile || "").replace(/\D/g, "");
+  if (digits.length < 10) return "";
+  return digits.slice(-10);
+}
+
+/**
+ * Multi-factor read-only provenance classifier (never relies on email domain alone).
+ * Explicitly distinguishes demo, confirmed_synthetic_test, registered_real, and uncertain.
+ */
+export function classifyStudentProvenance(student, inst = null, user = null) {
+  if (student?.dataOrigin === "demo" || student?.isDemo) {
+    return { bucket: "demo", reasons: ["isDemo flag / demo provenance"] };
+  }
+  if (student?.dataOrigin === "synthetic_test") {
+    return { bucket: "confirmed_synthetic_test", reasons: ["Explicit dataOrigin=synthetic_test"] };
+  }
+  if (student?.dataOrigin === "registered") {
+    return { bucket: "registered_real", reasons: ["Explicit dataOrigin=registered"] };
+  }
+
+  const name = String(student?.name || "");
+  const email = String(student?.email || "").toLowerCase();
+  const instName = String(inst?.name || "");
+  const instCode = String(inst?.code || "");
+  const reasons = [];
+
+  if (
+    /^Apex Sec College [AB] \d{4}$/.test(instName) ||
+    /^Other Sec College [AB] \d{4}$/.test(instName) ||
+    /^sec\.(stu\d|college[AB])\.\d+@eduraksh\.test$/.test(email) ||
+    ((name === "Aditi Kulkarni" || name === "Kabir Malhotra") && email.startsWith("sec."))
+  ) {
+    reasons.push("securityRegression.live.mjs fixture provenance");
+  }
+
+  if (
+    email.endsWith("@eduraksh.test") ||
+    email.endsWith("@example-univ.edu") ||
+    email.endsWith("@example-tech.edu") ||
+    email.endsWith("@example.edu") ||
+    email.endsWith("@student-portal.edu") ||
+    email.endsWith("@college-portal.edu") ||
+    email.endsWith("@student.edu")
+  ) {
+    if (
+      /^(Test|Real|Demo|E2E|Fixture|Bulk|Verify|Apex|National Sec|Isolation|Check|Audit|AddRecord|Regression|College)/i.test(name) ||
+      /^(Test|E2E|Real|AddRecord|Apex|Other Sec|Bulk|Isolation|Verification)/i.test(instName) ||
+      ["Aditi Kulkarni", "Kabir Malhotra", "Priya Sharma", "Riya Verma", "Sanya Verma", "Neha Sharma", "Karan Patel", "Sneha Iyer", "Vikram Desai", "Rohan Mehta", "Meera Nair"].includes(name) ||
+      student?.course === "B.Tech (Honors)" ||
+      ["2004-01-20", "2004-08-19", "2004-07-22", "2004-05-11"].includes(student?.dob) ||
+      email.startsWith("sec.") ||
+      email.startsWith("e2e.") ||
+      email.startsWith("bulk.") ||
+      email.startsWith("test")
+    ) {
+      reasons.push("synthetic E2E script provenance (naming/cohort/institution metadata)");
+    }
+  }
+
+  if (
+    email.endsWith("@eduraksh.edu.in") &&
+    (/^(Test|E2E|Bulk|Add|Check|Verify|Isolation|Audit)/i.test(name) ||
+      /^(Test|E2E|Bulk|Apex|Eduraksh Test)/i.test(instName) ||
+      student?.course === "B.Tech (Honors)" ||
+      ["2004-01-20", "2004-08-19", "2004-07-22", "2004-05-11"].includes(student?.dob) ||
+      /^TEST/i.test(instCode))
+  ) {
+    reasons.push("synthetic QA fixture under eduraksh.edu.in");
+  }
+
+  if (reasons.length > 0) {
+    return { bucket: "confirmed_synthetic_test", reasons };
+  }
+
+  const isPersonalDomain =
+    email.endsWith("@gmail.com") ||
+    email.endsWith("@outlook.com") ||
+    email.endsWith("@yahoo.com");
+  const createdViaGoogleOrPersonal =
+    (user && Array.isArray(user.authProviders) && user.authProviders.includes("google")) ||
+    isPersonalDomain;
+
+  if (createdViaGoogleOrPersonal) {
+    return {
+      bucket: "registered_real",
+      reasons: ["Personal or Google-authenticated account with no synthetic markers"],
+    };
+  }
+
+  return {
+    bucket: "uncertain",
+    reasons: ["Non-demo account without conclusive synthetic or personal provenance; kept in active monitoring"],
+  };
+}
+
+/**
+ * Pure Academic Record grading validator:
+ * - Validates marks, SGPA, CGPA, grade & credits against configured scale + rounding tolerance.
+ * - Supports legitimate 10-point records during institutional grading transitions.
+ * - When gradingConfig is missing, reports insufficient_configuration rather than guessing.
+ */
+export function evaluateAcademicRecordIntegrity(
+  records = [],
+  instituteGradingConfig = null,
+  { studentId = "unknown", instituteId = null, maskedApaar = "Not Submitted", declaredCgpa = null } = {}
+) {
+  const signals = [];
+  const evidenceRefs = [];
+
+  const hasExplicitConfig = Boolean(
+    instituteGradingConfig &&
+      typeof instituteGradingConfig === "object" &&
+      Number.isFinite(Number(instituteGradingConfig.scale))
+  );
+
+  if (!hasExplicitConfig) {
+    const semCounts = new Map();
+    for (const rec of records) {
+      const semKey = normalizeSemesterKey(rec.semester);
+      semCounts.set(semKey, (semCounts.get(semKey) || 0) + 1);
+      const marks = Number(rec.marks);
+      const credits = Number(rec.credits);
+      if (!Number.isFinite(marks) || marks < 0 || marks > 100 || !Number.isFinite(credits) || credits < 1 || credits > 60) {
+        signals.push({
+          code: "ACADEMIC_RECORD_INCONSISTENCY",
+          detail: `Semester "${rec.semester}" contains out-of-range marks (${marks}) or credits (${credits}).`,
+        });
+        evidenceRefs.push({
+          type: "AcademicRecord",
+          refId: rec.id || studentId,
+          instituteId,
+          maskedApaar,
+          detail: `Marks=${marks}, Credits=${credits}`,
+        });
+      }
+    }
+    for (const [semKey, cnt] of semCounts.entries()) {
+      if (cnt > 1) {
+        signals.push({
+          code: "ACADEMIC_RECORD_INCONSISTENCY",
+          detail: `Duplicate semester records found (${cnt} rows for "${semKey}").`,
+        });
+      }
+    }
+    return {
+      gradingCheckStatus: "insufficient_configuration",
+      signals,
+      evidenceRefs,
+    };
+  }
+
+  const cfg = normalizeGradingConfig(instituteGradingConfig);
+  const std10Direct = normalizeGradingConfig({
+    scale: 10,
+    method: "percentage_direct",
+    cgpaMethod: cfg.cgpaMethod,
+    passMarks: cfg.passMarks,
+    gradeScale: DEFAULT_GRADE_SCALE,
+  });
+  const std10Points = normalizeGradingConfig({
+    scale: 10,
+    method: "grade_points",
+    cgpaMethod: cfg.cgpaMethod,
+    passMarks: cfg.passMarks,
+    gradeScale: DEFAULT_GRADE_SCALE,
+  });
+
+  const semCounts = new Map();
+  let usedTenPointFallback = false;
+
+  for (const rec of records) {
+    const semKey = normalizeSemesterKey(rec.semester);
+    semCounts.set(semKey, (semCounts.get(semKey) || 0) + 1);
+
+    const marks = Number(rec.marks);
+    const sgpa = Number(rec.sgpa);
+    const credits = Number(rec.credits);
+    const expectedCfg = Number(calculateSgpa(marks, cfg, rec.grade));
+    const expected10Dir = Number(calculateSgpa(marks, std10Direct, rec.grade));
+    const expected10Pts = Number(calculateSgpa(marks, std10Points, rec.grade));
+
+    const basicInvalid =
+      !Number.isFinite(marks) ||
+      marks < 0 ||
+      marks > 100 ||
+      !Number.isFinite(sgpa) ||
+      sgpa < 0 ||
+      !Number.isFinite(credits) ||
+      credits < 1 ||
+      credits > 45;
+
+    const tolCfg = cfg.method === "percentage_direct" ? 0.25 : 0.2;
+    const matchesConfigured =
+      sgpa <= cfg.scale && Math.abs(sgpa - expectedCfg) <= tolCfg;
+
+    const matchesTenPointScale =
+      sgpa <= 10 &&
+      (Math.abs(sgpa - expected10Dir) <= 0.25 ||
+        Math.abs(sgpa - expected10Pts) <= 0.25);
+
+    if (cfg.scale < 10 && matchesTenPointScale) {
+      usedTenPointFallback = true;
+    }
+
+    const scaleInvalid =
+      !basicInvalid &&
+      !matchesConfigured &&
+      !(cfg.scale < 10 && matchesTenPointScale);
+
+    const resultContradiction =
+      !basicInvalid &&
+      ((rec.result === "Pass" && marks < cfg.passMarks - 5 && String(rec.grade || "").toUpperCase() === "F") ||
+        (rec.result === "Fail" && marks >= cfg.passMarks + 5 && String(rec.grade || "").toUpperCase() !== "F"));
+
+    if (basicInvalid || scaleInvalid || resultContradiction) {
+      signals.push({
+        code: "ACADEMIC_RECORD_INCONSISTENCY",
+        detail: `Semester "${rec.semester}" marks (${marks}), SGPA (${sgpa}), or credits (${credits}) inconsistent with configured ${cfg.scale}-point (${cfg.method}) and 10-point scales.`,
+      });
+      evidenceRefs.push({
+        type: "AcademicRecord",
+        refId: rec.id || studentId,
+        instituteId,
+        maskedApaar,
+        detail: `Semester=${rec.semester}, Marks=${marks}, SGPA=${sgpa}, Expected(${cfg.scale}-pt)~${expectedCfg}`,
+      });
+    }
+  }
+
+  for (const [semKey, cnt] of semCounts.entries()) {
+    if (cnt > 1) {
+      signals.push({
+        code: "ACADEMIC_RECORD_INCONSISTENCY",
+        detail: `Duplicate semester records found (${cnt} rows for "${semKey}").`,
+      });
+      evidenceRefs.push({
+        type: "AcademicRecordDuplicateSemester",
+        refId: studentId,
+        instituteId,
+        maskedApaar,
+        detail: `Duplicate semester: ${semKey} (${cnt} entries)`,
+      });
+    }
+  }
+
+  if (
+    declaredCgpa !== null &&
+    declaredCgpa !== undefined &&
+    !usedTenPointFallback &&
+    records.length > 0 &&
+    Number.isFinite(Number(declaredCgpa))
+  ) {
+    const expectedCgpa = Number(calculateCgpa(records, cfg));
+    if (Math.abs(Number(declaredCgpa) - expectedCgpa) > 0.35) {
+      signals.push({
+        code: "ACADEMIC_RECORD_INCONSISTENCY",
+        detail: `Declared CGPA (${declaredCgpa}) diverges from credit-weighted semester CGPA (${expectedCgpa}).`,
+      });
+    }
+  }
+
+  return {
+    gradingCheckStatus: usedTenPointFallback ? "mixed_configured_and_10pt" : "verified_against_config",
+    signals,
+    evidenceRefs,
+  };
+}
+
+/**
+ * Pure Phase 2 pairwise identity & program conflict evaluator:
+ * - Similar names + matching DOB alone stays Low (30) and never auto-jumps to High (70).
+ * - Requires independent corroborating evidence before escalating conflicting program enrollment.
+ * - Treats shared email/mobile as supporting evidence (20 Low alone), never conclusive proof.
+ * - Accounts for inactive records, legitimate transfers, and permitted dual enrollment.
+ * - Distinct syntactically valid APAARs never bypass duplicate identity evaluation.
+ */
+export function evaluatePairSignals(a, b, extraReason = "") {
+  if (!a || !b || a.id === b.id) {
+    return { signals: [], evidenceRefs: [], crossInstitution: false, sameEnrollmentSameInst: false, sameApaar: false };
+  }
+
+  const sim = computeNameSimilarity(a.name, b.name);
+  const dobMatch =
+    Boolean(normalizeDob(a.dob)) &&
+    normalizeDob(a.dob) === normalizeDob(b.dob);
+  const sameEmail =
+    Boolean(a.email && b.email) &&
+    String(a.email).trim().toLowerCase() === String(b.email).trim().toLowerCase();
+  const mobA = normalizePhoneDigits(a.mobile);
+  const mobB = normalizePhoneDigits(b.mobile);
+  const sameMobile = Boolean(mobA && mobB && mobA === mobB);
+  const hasContactOverlap = sameEmail || sameMobile;
+
+  const sameApaar = Boolean(a.apaarId && b.apaarId && a.apaarId === b.apaarId);
+  const sameEnrollmentSameInst =
+    Boolean(a.instituteId && b.instituteId && a.enrollmentNo && b.enrollmentNo) &&
+    a.instituteId === b.instituteId &&
+    String(a.enrollmentNo).trim().toLowerCase() ===
+      String(b.enrollmentNo).trim().toLowerCase();
+  const crossInstitution = Boolean(
+    a.instituteId && b.instituteId && a.instituteId !== b.instituteId
+  );
+
+  const legitimateTransferOrDual =
+    a.recordStatus === "Inactive" ||
+    b.recordStatus === "Inactive" ||
+    a.transferStatus === "Transferred" ||
+    b.transferStatus === "Transferred" ||
+    Boolean(a.permittedDualEnrollment) ||
+    Boolean(b.permittedDualEnrollment);
+
+  const signals = [];
+
+  if (sameApaar) {
+    signals.push({
+      code: "CONFLICTING_DUPLICATE_APAAR",
+      detail: `Multiple student accounts reference identical APAAR (${maskApaarId(a.apaarId)}).`,
+    });
+  }
+  if (sameEnrollmentSameInst) {
+    signals.push({
+      code: "DUPLICATE_ADMISSION",
+      detail: `Shared enrollment number ${a.enrollmentNo} inside the same institution.`,
+    });
+  }
+  if (hasContactOverlap) {
+    signals.push({
+      code: "SHARED_CONTACT_SIGNAL",
+      detail: sameEmail && sameMobile
+        ? "Shared email and mobile number across records (supporting indicator only)."
+        : sameEmail
+          ? "Shared email address across records (supporting indicator only)."
+          : "Shared mobile number across records (supporting indicator only).",
+    });
+  }
+  if (sim >= 0.84 && dobMatch) {
+    signals.push({
+      code: "SIMILAR_NAME_MATCHING_DOB",
+      detail: `Normalized name similarity ${(sim * 100).toFixed(0)}% with matching date of birth.`,
+    });
+  }
+
+  // Conflicting simultaneous program escalation REQUIRES independent corroboration beyond name + DOB alone
+  const hasIndependentCorroboration =
+    sameApaar ||
+    sameEnrollmentSameInst ||
+    (hasContactOverlap && (dobMatch || sim >= 0.78));
+
+  if (
+    !legitimateTransferOrDual &&
+    hasIndependentCorroboration &&
+    Number(a.admissionYear || 0) > 0 &&
+    Number(a.admissionYear || 0) === Number(b.admissionYear || 0) &&
+    (crossInstitution ||
+      normalizeCourseKey(a.course) !== normalizeCourseKey(b.course) ||
+      normalizeCourseKey(a.branch) !== normalizeCourseKey(b.branch))
+  ) {
+    signals.push({
+      code: "CONFLICTING_PROGRAM_ENROLLMENT",
+      detail: `Corroborated identity overlap across active programs (${a.course || "Unknown"} vs ${b.course || "Unknown"}) in admission year ${a.admissionYear}.`,
+    });
+  }
+
+  if (signals.length === 0) {
+    return { signals: [], evidenceRefs: [], crossInstitution, sameEnrollmentSameInst, sameApaar };
+  }
+
+  const evidenceRefs = [
+    {
+      type: "StudentRecord",
+      refId: a.id,
+      instituteId: a.instituteId || null,
+      maskedApaar: a.apaarId ? maskApaarId(a.apaarId) : "Not Submitted",
+      detail: `Program: ${a.course || "Not Provided"} · Year: ${a.admissionYear || "N/A"}`,
+    },
+    {
+      type: "StudentRecord",
+      refId: b.id,
+      instituteId: b.instituteId || null,
+      maskedApaar: b.apaarId ? maskApaarId(b.apaarId) : "Not Submitted",
+      detail: `Program: ${b.course || "Not Provided"} · Year: ${b.admissionYear || "N/A"}${extraReason ? ` · ${extraReason}` : ""}`,
+    },
+  ];
+
+  return { signals, evidenceRefs, crossInstitution, sameEnrollmentSameInst, sameApaar };
 }
 
 /**
@@ -938,60 +1337,20 @@ function evaluateSingleStudentSignals(
     });
   }
 
-  // 5. Academic Record Inconsistencies
-  const cfg = normalizeGradingConfig(instituteGradingConfig);
-  const semCounts = new Map();
-  for (const rec of records) {
-    const semKey = normalizeSemesterKey(rec.semester);
-    semCounts.set(semKey, (semCounts.get(semKey) || 0) + 1);
-
-    const marks = Number(rec.marks);
-    const sgpa = Number(rec.sgpa);
-    const credits = Number(rec.credits);
-    const expectedSgpa = Number(calculateSgpa(marks, cfg, rec.grade));
-
-    if (
-      !Number.isFinite(marks) ||
-      marks < 0 ||
-      marks > 100 ||
-      !Number.isFinite(sgpa) ||
-      sgpa < 0 ||
-      sgpa > cfg.scale ||
-      !Number.isFinite(credits) ||
-      credits < 1 ||
-      credits > 45 ||
-      (cfg.method === "percentage_direct" && Math.abs(sgpa - expectedSgpa) > 1.5)
-    ) {
-      signals.push({
-        code: "ACADEMIC_RECORD_INCONSISTENCY",
-        detail: `Semester "${rec.semester}" marks (${marks}), SGPA (${sgpa}), or credits (${credits}) inconsistent with grading scale (${cfg.scale}).`,
-      });
-      evidenceRefs.push({
-        type: "AcademicRecord",
-        refId: rec.id,
-        instituteId: student.instituteId || null,
-        maskedApaar,
-        detail: `Semester=${rec.semester}, Marks=${marks}, SGPA=${sgpa}, Expected~${expectedSgpa}`,
-      });
-    }
+  // 5. Academic Record Inconsistencies (delegated to pure grading validator)
+  const academicCheck = evaluateAcademicRecordIntegrity(records, instituteGradingConfig, {
+    studentId: student.id,
+    instituteId: student.instituteId || null,
+    maskedApaar,
+  });
+  for (const sig of academicCheck.signals) {
+    signals.push(sig);
   }
-  for (const [semKey, cnt] of semCounts.entries()) {
-    if (cnt > 1) {
-      signals.push({
-        code: "ACADEMIC_RECORD_INCONSISTENCY",
-        detail: `Duplicate semester records found (${cnt} rows for "${semKey}").`,
-      });
-      evidenceRefs.push({
-        type: "AcademicRecordDuplicateSemester",
-        refId: student.id,
-        instituteId: student.instituteId || null,
-        maskedApaar,
-        detail: `Duplicate semester: ${semKey} (${cnt} entries)`,
-      });
-    }
+  for (const ev of academicCheck.evidenceRefs) {
+    evidenceRefs.push(ev);
   }
 
-  return { signals, evidenceRefs };
+  return { signals, evidenceRefs, gradingCheckStatus: academicCheck.gradingCheckStatus };
 }
 
 /**
@@ -1025,12 +1384,15 @@ export async function runIntelligenceScan({
   const scanStartMs = Date.now();
   const nowIso = new Date().toISOString();
   const scanId = createId("scn");
+  const isFullScan =
+    triggerType !== "targeted" && ["all", "real", "demo", "synthetic_test"].includes(scope);
 
   await IntelligenceScan.create({
     id: scanId,
     triggerType,
     scope,
     targetId: targetId || null,
+    isFullScan,
     status: "running",
     progressPct: 5,
     startedBy,
@@ -1042,14 +1404,17 @@ export async function runIntelligenceScan({
     const instDocs = await Institution.find({}).lean();
     const instMap = new Map(instDocs.map((i) => [i.id, i]));
 
+    // Never silently exclude uncertain records from real monitoring!
     const studentFilter =
       scope === "real"
-        ? { isDemo: { $ne: true } }
+        ? { isDemo: { $ne: true }, dataOrigin: { $ne: "synthetic_test" } }
         : scope === "demo"
-          ? { isDemo: true }
-          : scope === "institution" && targetId
-            ? { $or: [{ instituteId: targetId }, { pendingInstituteId: targetId }] }
-            : {};
+          ? { $or: [{ isDemo: true }, { dataOrigin: "demo" }] }
+          : scope === "synthetic_test"
+            ? { dataOrigin: "synthetic_test" }
+            : scope === "institution" && targetId
+              ? { $or: [{ instituteId: targetId }, { pendingInstituteId: targetId }] }
+              : {};
 
     const totalTargetStudents = await Student.countDocuments(studentFilter);
     const BATCH_SIZE = 200;
@@ -1173,11 +1538,12 @@ export async function runIntelligenceScan({
       }
     }
 
-    // B. Bucketed Pairwise Duplicate Detection (fuzzy name + matching DOB, duplicate admission, conflicting program)
-    // Bucket by normalized DOB and by enrollmentNo+instituteId for scalable O(N) average time
+    // B. Bucketed Pairwise Duplicate Detection (Phase 2 rules with anti-inflation & contact bucketing)
     const dobBuckets = new Map();
     const enrollmentBuckets = new Map();
     const apaarBuckets = new Map();
+    const emailBuckets = new Map();
+    const mobileBuckets = new Map();
 
     for (const s of allStudents) {
       const dobKey = normalizeDob(s.dob);
@@ -1194,6 +1560,16 @@ export async function runIntelligenceScan({
         const aHash = hashApaarId(s.apaarId);
         if (!apaarBuckets.has(aHash)) apaarBuckets.set(aHash, []);
         apaarBuckets.get(aHash).push(s);
+      }
+      if (s.email) {
+        const eKey = String(s.email).trim().toLowerCase();
+        if (!emailBuckets.has(eKey)) emailBuckets.set(eKey, []);
+        emailBuckets.get(eKey).push(s);
+      }
+      const mobKey = normalizePhoneDigits(s.mobile);
+      if (mobKey) {
+        if (!mobileBuckets.has(mobKey)) mobileBuckets.set(mobKey, []);
+        mobileBuckets.get(mobKey).push(s);
       }
     }
 
@@ -1213,83 +1589,16 @@ export async function runIntelligenceScan({
       if (handledPairs.has(pairKey)) return;
       handledPairs.add(pairKey);
 
-      const sim = computeNameSimilarity(a.name, b.name);
-      const dobMatch =
-        Boolean(normalizeDob(a.dob)) &&
-        normalizeDob(a.dob) === normalizeDob(b.dob);
-      const sameEmail =
-        Boolean(a.email && b.email) &&
-        a.email.toLowerCase() === b.email.toLowerCase();
-      const sameApaar =
-        Boolean(a.apaarId && b.apaarId) && a.apaarId === b.apaarId;
-      const sameEnrollmentSameInst =
-        Boolean(a.instituteId && b.instituteId && a.enrollmentNo && b.enrollmentNo) &&
-        a.instituteId === b.instituteId &&
-        String(a.enrollmentNo).trim().toLowerCase() ===
-          String(b.enrollmentNo).trim().toLowerCase();
-      const crossInstitution = Boolean(
-        a.instituteId && b.instituteId && a.instituteId !== b.instituteId
-      );
+      const evaluated = evaluatePairSignals(a, b, extraReason);
+      if (evaluated.signals.length === 0) return;
 
-      const signals = [];
-      const evidenceRefs = [];
-
-      if (sameApaar) {
-        signals.push({
-          code: "CONFLICTING_DUPLICATE_APAAR",
-          detail: `Multiple student accounts reference identical APAAR (${maskApaarId(a.apaarId)}).`,
-        });
-      }
-      if (sameEnrollmentSameInst) {
-        signals.push({
-          code: "DUPLICATE_ADMISSION",
-          detail: `Shared enrollment number ${a.enrollmentNo} inside the same institution.`,
-        });
-      }
-      if (sim >= 0.84 && dobMatch) {
-        signals.push({
-          code: "SIMILAR_NAME_MATCHING_DOB",
-          detail: `Normalized name similarity ${(sim * 100).toFixed(0)}% with matching date of birth.`,
-        });
-      }
-      if (
-        (sameEmail || (sim >= 0.86 && dobMatch)) &&
-        Number(a.admissionYear || 0) === Number(b.admissionYear || 0) &&
-        (crossInstitution ||
-          normalizeCourseKey(a.course) !== normalizeCourseKey(b.course) ||
-          normalizeCourseKey(a.branch) !== normalizeCourseKey(b.branch)) &&
-        a.recordStatus !== "Inactive" &&
-        b.recordStatus !== "Inactive"
-      ) {
-        signals.push({
-          code: "CONFLICTING_PROGRAM_ENROLLMENT",
-          detail: `Matching identity found across distinct programs (${a.course || "Unknown"} vs ${b.course || "Unknown"}) in admission year ${a.admissionYear || "N/A"}.`,
-        });
-      }
-
-      if (signals.length === 0) return;
+      const { signals, evidenceRefs, crossInstitution, sameEnrollmentSameInst, sameApaar } =
+        evaluated;
 
       for (const st of [a, b]) {
         const list = studentRiskSignalsMap.get(st.id) || [];
         studentRiskSignalsMap.set(st.id, [...list, ...signals]);
       }
-
-      evidenceRefs.push(
-        {
-          type: "StudentRecord",
-          refId: a.id,
-          instituteId: a.instituteId || null,
-          maskedApaar: a.apaarId ? maskApaarId(a.apaarId) : "Not Submitted",
-          detail: `Program: ${a.course || "Not Provided"} · Year: ${a.admissionYear || "N/A"}`,
-        },
-        {
-          type: "StudentRecord",
-          refId: b.id,
-          instituteId: b.instituteId || null,
-          maskedApaar: b.apaarId ? maskApaarId(b.apaarId) : "Not Submitted",
-          detail: `Program: ${b.course || "Not Provided"} · Year: ${b.admissionYear || "N/A"}${extraReason ? ` · ${extraReason}` : ""}`,
-        }
-      );
 
       const scored = calculateRiskScore(signals);
       const relatedInsts = [...new Set([a.instituteId, b.instituteId].filter(Boolean))];
@@ -1332,6 +1641,22 @@ export async function runIntelligenceScan({
       for (let i = 0; i < bucket.length; i++) {
         for (let j = i + 1; j < bucket.length; j++) {
           await evaluatePair(bucket[i], bucket[j], "Same enrollmentNo");
+        }
+      }
+    }
+    for (const bucket of emailBuckets.values()) {
+      if (bucket.length < 2) continue;
+      for (let i = 0; i < bucket.length; i++) {
+        for (let j = i + 1; j < bucket.length; j++) {
+          await evaluatePair(bucket[i], bucket[j], "Shared email contact");
+        }
+      }
+    }
+    for (const bucket of mobileBuckets.values()) {
+      if (bucket.length < 2) continue;
+      for (let i = 0; i < bucket.length; i++) {
+        for (let j = i + 1; j < bucket.length; j++) {
+          await evaluatePair(bucket[i], bucket[j], "Shared mobile contact");
         }
       }
     }
@@ -1668,22 +1993,42 @@ export async function buildAdminIntelligenceOverview({
 } = {}) {
   const scopeFilter =
     scope === "real"
-      ? { isDemo: { $ne: true } }
+      ? { isDemo: { $ne: true }, dataOrigin: { $ne: "synthetic_test" } }
       : scope === "demo"
-        ? { isDemo: true }
-        : {};
+        ? { $or: [{ isDemo: true }, { dataOrigin: "demo" }] }
+        : scope === "synthetic_test"
+          ? { dataOrigin: "synthetic_test" }
+          : {};
 
-  const [instDocs, students, seatIntakes, allScopedAlerts, lastScan, dupAttemptCount] =
-    await Promise.all([
-      Institution.find(scopeFilter).lean(),
-      Student.find(scopeFilter)
-        .select("id instituteId isDemo institutionLinkStatus recordStatus course branch admissionYear createdAt apaarVerification")
-        .lean(),
-      SeatIntake.find(scopeFilter).lean(),
-      IntelligenceAlert.find(scopeFilter).sort({ riskScore: -1, lastSeenAt: -1 }).lean(),
-      IntelligenceScan.findOne(scope === "all" ? {} : { scope }).sort({ startedAt: -1 }).lean(),
-      DuplicateAttempt.countDocuments(scopeFilter),
-    ]);
+  const fullScanQuery = {
+    status: "completed",
+    triggerType: { $ne: "targeted" },
+    scope,
+  };
+
+  const [
+    instDocs,
+    students,
+    seatIntakes,
+    allScopedAlerts,
+    lastFullScan,
+    lastTargetedScan,
+    dupAttemptCount,
+  ] = await Promise.all([
+    Institution.find(scopeFilter).lean(),
+    Student.find(scopeFilter)
+      .select(
+        "id name email mobile dob apaarId instituteId isDemo dataOrigin institutionLinkStatus recordStatus course branch admissionYear createdAt apaarVerification"
+      )
+      .lean(),
+    SeatIntake.find(scopeFilter).lean(),
+    IntelligenceAlert.find(scopeFilter).sort({ riskScore: -1, lastSeenAt: -1 }).lean(),
+    IntelligenceScan.findOne(fullScanQuery).sort({ startedAt: -1 }).lean(),
+    IntelligenceScan.findOne({ status: "completed", triggerType: "targeted" })
+      .sort({ startedAt: -1 })
+      .lean(),
+    DuplicateAttempt.countDocuments(scopeFilter),
+  ]);
 
   const instMap = new Map(instDocs.map((i) => [i.id, i]));
   const seatIntakeSummary = computeSeatIntakeAnalysis({
@@ -1700,9 +2045,17 @@ export async function buildAdminIntelligenceOverview({
   );
   const riskDistribution = { Critical: 0, High: 0, Medium: 0, Low: 0 };
   const instRiskMap = new Map();
+  const uniqueAffectedStudentsSet = new Set();
+  const uniqueDupStudentsSet = new Set();
 
   for (const a of openOrActive) {
     riskDistribution[a.riskCategory] = (riskDistribution[a.riskCategory] || 0) + 1;
+    for (const sid of a.studentIds || []) {
+      if (sid) {
+        uniqueAffectedStudentsSet.add(sid);
+        if (a.category === "Duplicate Identity") uniqueDupStudentsSet.add(sid);
+      }
+    }
     const targets =
       Array.isArray(a.relatedInstituteIds) && a.relatedInstituteIds.length > 0
         ? a.relatedInstituteIds
@@ -1729,6 +2082,22 @@ export async function buildAdminIntelligenceOverview({
       entry.scoreSum += a.riskScore || 0;
     }
   }
+
+  // Read-only provenance classification breakdown (does not mutate records)
+  const provenanceCounts = {
+    registered_real: 0,
+    demo: 0,
+    confirmed_synthetic_test: 0,
+    uncertain: 0,
+  };
+  for (const st of students) {
+    const prov = classifyStudentProvenance(st, instMap.get(st.instituteId));
+    provenanceCounts[prov.bucket] = (provenanceCounts[prov.bucket] || 0) + 1;
+  }
+
+  const duplicateMatchingPairs = openOrActive.filter(
+    (a) => a.category === "Duplicate Identity"
+  ).length;
 
   const institutionRiskBreakdown = [...instRiskMap.values()]
     .map((e) => ({
@@ -1774,12 +2143,19 @@ export async function buildAdminIntelligenceOverview({
   return {
     providerStatus: getIntelligenceProviderStatus(),
     disclaimer: MODEL_DISCLAIMER,
-    lastScan,
+    lastScan: lastFullScan,
+    lastFullScan,
+    lastTargetedScan,
+    provenanceCounts,
     kpis: {
-      totalRecordsScanned: lastScan?.recordsScanned ?? students.length,
-      potentialDuplicateStudents: openOrActive.filter(
-        (a) => a.category === "Duplicate Identity"
-      ).length,
+      totalEligibleStudents: students.length,
+      lastFullScanRecords: lastFullScan ? lastFullScan.recordsScanned : null,
+      lastFullScanStatus: lastFullScan ? lastFullScan.status : "Not Yet Scanned",
+      lastTargetedScanRecords: lastTargetedScan ? lastTargetedScan.recordsScanned : 0,
+      totalRecordsScanned: lastFullScan ? lastFullScan.recordsScanned : null,
+      duplicateMatchingPairs,
+      uniqueAffectedStudents: uniqueAffectedStudentsSet.size,
+      potentialDuplicateStudents: uniqueDupStudentsSet.size,
       suspiciousApaarSubmissions:
         openOrActive.filter((a) => a.category === "Suspicious APAAR").length +
         dupAttemptCount,
@@ -1815,31 +2191,47 @@ export async function buildInstituteIntelligenceOverview({
   page = 1,
   limit = 10,
 } = {}) {
-  const [instDoc, students, seatIntakes, singleInstAlerts, crossEscalationsCount, lastScan] =
-    await Promise.all([
-      Institution.findOne({ id: instituteId }).lean(),
-      Student.find({ instituteId })
-        .select("id instituteId isDemo institutionLinkStatus recordStatus course branch admissionYear createdAt apaarVerification")
-        .lean(),
-      SeatIntake.find({ instituteId }).lean(),
-      // STRICT isolation: institutions NEVER receive cross-institution alert details
-      IntelligenceAlert.find({ instituteId, crossInstitution: false })
-        .sort({ riskScore: -1, lastSeenAt: -1 })
-        .lean(),
-      IntelligenceAlert.countDocuments({
-        crossInstitution: true,
-        relatedInstituteIds: instituteId,
-        reviewStatus: { $nin: ["False Positive", "Resolved"] },
-      }),
-      IntelligenceScan.findOne({
-        $or: [
-          { scope: "institution", targetId: instituteId },
-          { scope: "all" },
-        ],
-      })
-        .sort({ startedAt: -1 })
-        .lean(),
-    ]);
+  const [
+    instDoc,
+    students,
+    seatIntakes,
+    singleInstAlerts,
+    crossEscalationsCount,
+    lastCampusScan,
+    lastTargetedScan,
+  ] = await Promise.all([
+    Institution.findOne({ id: instituteId }).lean(),
+    Student.find({ instituteId })
+      .select("id instituteId isDemo dataOrigin institutionLinkStatus recordStatus course branch admissionYear createdAt apaarVerification")
+      .lean(),
+    SeatIntake.find({ instituteId }).lean(),
+    // STRICT isolation: institutions NEVER receive cross-institution alert details
+    IntelligenceAlert.find({ instituteId, crossInstitution: false })
+      .sort({ riskScore: -1, lastSeenAt: -1 })
+      .lean(),
+    IntelligenceAlert.countDocuments({
+      crossInstitution: true,
+      relatedInstituteIds: instituteId,
+      reviewStatus: { $nin: ["False Positive", "Resolved"] },
+    }),
+    IntelligenceScan.findOne({
+      status: "completed",
+      $or: [
+        { scope: "institution", targetId: instituteId },
+        { scope: { $in: ["all", "real"] }, triggerType: { $ne: "targeted" } },
+      ],
+    })
+      .sort({ startedAt: -1 })
+      .lean(),
+    IntelligenceScan.findOne({
+      status: "completed",
+      triggerType: "targeted",
+      scope: "institution",
+      targetId: instituteId,
+    })
+      .sort({ startedAt: -1 })
+      .lean(),
+  ]);
 
   const instMap = instDoc ? new Map([[instDoc.id, instDoc]]) : new Map();
   const seatIntakeSummary = computeSeatIntakeAnalysis({
@@ -1855,8 +2247,12 @@ export async function buildInstituteIntelligenceOverview({
     (a) => !["False Positive", "Resolved"].includes(a.reviewStatus)
   );
   const riskDistribution = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+  const uniqueCampusAffected = new Set();
   for (const a of openOrActive) {
     riskDistribution[a.riskCategory] = (riskDistribution[a.riskCategory] || 0) + 1;
+    for (const sid of a.studentIds || []) {
+      if (sid) uniqueCampusAffected.add(sid);
+    }
   }
 
   const cleanQ = String(q || "").trim().toLowerCase();
@@ -1888,10 +2284,16 @@ export async function buildInstituteIntelligenceOverview({
     providerStatus: getIntelligenceProviderStatus(),
     disclaimer: MODEL_DISCLAIMER,
     institute: instDoc ? { id: instDoc.id, name: instDoc.name, code: instDoc.code, isDemo: Boolean(instDoc.isDemo) } : null,
-    lastScan,
+    lastScan: lastCampusScan,
+    lastFullScan: lastCampusScan,
+    lastTargetedScan,
     kpis: {
-      totalCampusStudentsScanned: students.length,
+      totalCampusEligibleStudents: students.length,
+      lastCampusScanRecords: lastCampusScan ? (lastCampusScan.scope === "institution" ? lastCampusScan.recordsScanned : students.length) : null,
+      lastCampusScanStatus: lastCampusScan ? lastCampusScan.status : "Not Yet Scanned",
+      totalCampusStudentsScanned: lastCampusScan ? (lastCampusScan.scope === "institution" ? lastCampusScan.recordsScanned : students.length) : null,
       campusOpenAlerts: openOrActive.length,
+      uniqueAffectedStudents: uniqueCampusAffected.size,
       criticalAndHighAlerts:
         (riskDistribution.Critical || 0) + (riskDistribution.High || 0),
       escalatedCrossInstituteCount: crossEscalationsCount,

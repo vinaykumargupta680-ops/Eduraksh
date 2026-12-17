@@ -12,6 +12,17 @@ const studentSchema = new mongoose.Schema(
       default: "unlinked",
     },
     isDemo: { type: Boolean, default: false, index: true },
+    dataOrigin: {
+      type: String,
+      enum: ["registered", "demo", "synthetic_test", "uncertain"],
+      index: true,
+    },
+    permittedDualEnrollment: { type: Boolean, default: false },
+    transferStatus: {
+      type: String,
+      enum: ["None", "Pending", "Transferred"],
+      default: "None",
+    },
     name: { type: String, required: true, trim: true },
     apaarId: { type: String, default: "" },
     dob: { type: String, default: "" },

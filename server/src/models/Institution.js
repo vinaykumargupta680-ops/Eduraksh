@@ -40,6 +40,11 @@ const institutionSchema = new mongoose.Schema(
     approvedAt: { type: String, default: null },
     rejectionReason: { type: String, default: null },
     isDemo: { type: Boolean, default: false, index: true },
+    dataOrigin: {
+      type: String,
+      enum: ["registered", "demo", "synthetic_test", "uncertain"],
+      index: true,
+    },
     defaultProgramCredits: { type: Number, default: null },
     gradingConfig: {
       type: mongoose.Schema.Types.Mixed,

@@ -11,11 +11,12 @@ const intelligenceScanSchema = new mongoose.Schema(
     },
     scope: {
       type: String,
-      enum: ["all", "real", "demo", "institution", "student"],
+      enum: ["all", "real", "demo", "synthetic_test", "institution", "student"],
       default: "all",
       index: true,
     },
     targetId: { type: String, default: null, index: true },
+    isFullScan: { type: Boolean, default: false, index: true },
     status: {
       type: String,
       enum: ["running", "completed", "failed", "skipped_concurrent"],

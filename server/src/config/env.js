@@ -42,6 +42,9 @@ const otpHmacSecret = (
   crypto.createHash("sha256").update(`eduraksh-otp:${jwtSecret}`).digest("hex")
 ).trim();
 
+const rawApaarHmacSecret = (process.env.APAAR_HMAC_SECRET || "").trim();
+const apaarHmacSecret = rawApaarHmacSecret || "";
+
 const demoMode =
   nodeEnv !== "production" &&
   String(process.env.DEMO_MODE || "true").trim().toLowerCase() !== "false";
@@ -132,6 +135,8 @@ export const env = {
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "12h",
   otpHmacSecret,
+  apaarHmacSecret,
+  apaarHmacExplicit: Boolean(rawApaarHmacSecret),
   sessionTtlMs: Math.max(
     15 * 60 * 1000,
     Number(process.env.SESSION_TTL_MS || 12 * 60 * 60 * 1000)
@@ -150,6 +155,8 @@ export const env = {
     otpHmacExplicit: secretAudit.otpHmacExplicit,
     otpHmacIndependent: secretAudit.otpHmacIndependent,
     otpHmacStrong: secretAudit.otpHmacStrong,
+    apaarHmacExplicit: Boolean(rawApaarHmacSecret),
+    apaarHmacStrong: rawApaarHmacSecret.length >= 32,
     productionReadySecrets: secretAudit.productionReadySecrets,
   },
   clientOrigins: [...new Set(parsedOrigins)],

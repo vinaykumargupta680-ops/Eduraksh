@@ -64,7 +64,7 @@ const intelligenceAlertSchema = new mongoose.Schema(
     explanation: { type: String, required: true },
     evidenceRefs: { type: [evidenceRefSchema], default: [] },
     recommendedAction: { type: String, required: true },
-    ruleVersion: { type: String, default: "1.0.0-rules" },
+    ruleVersion: { type: String, default: "1.1.0-rules" },
     modelDisclaimer: {
       type: String,
       default:
@@ -89,6 +89,11 @@ const intelligenceAlertSchema = new mongoose.Schema(
       index: true,
     },
     isDemo: { type: Boolean, default: false, index: true },
+    dataOrigin: {
+      type: String,
+      enum: ["registered", "demo", "synthetic_test", "uncertain"],
+      index: true,
+    },
   },
   { timestamps: true }
 );

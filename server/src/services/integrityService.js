@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { env } from "../config/env.js";
 import { VerificationToken } from "../models/VerificationToken.js";
 import { maskApaarId } from "../utils/apaar.js";
 
@@ -61,13 +62,57 @@ export function normalizeFieldValue(value) {
   return String(value).trim();
 }
 
-export function hashApaarId(apaarId) {
+export function computeLegacyApaarSha256(apaarId) {
   const clean = normalizeFieldValue(apaarId);
   if (!clean) return "";
   return crypto
     .createHash("sha256")
     .update(`eduraksh-apaar-v1:${clean}`)
     .digest("hex");
+}
+
+export function computeKeyedApaarHmac(apaarId, secret = env.apaarHmacSecret) {
+  const clean = normalizeFieldValue(apaarId);
+  const key = String(secret || "").trim();
+  if (!clean || !key) return "";
+  const mac = crypto
+    .createHmac("sha256", key)
+    .update(`eduraksh-apaar-v2:${clean}`)
+    .digest("hex");
+  return `hmac-v2:${mac}`;
+}
+
+export function hashApaarId(apaarId) {
+  const clean = normalizeFieldValue(apaarId);
+  if (!clean) return "";
+  if (env.apaarHmacSecret) {
+    return computeKeyedApaarHmac(clean, env.apaarHmacSecret);
+  }
+  return computeLegacyApaarSha256(clean);
+}
+
+/**
+ * Dual-supports keyed HMAC-SHA256 (hmac-v2:) and existing legacy v1 SHA-256 digests
+ * so existing verified student snapshots keep verifying during non-destructive migration.
+ */
+export function verifyApaarHashMatch(storedHash, candidateApaarId) {
+  const cleanHash = normalizeFieldValue(storedHash);
+  const cleanApaar = normalizeFieldValue(candidateApaarId);
+  if (!cleanHash && !cleanApaar) return true;
+  if (!cleanHash || !cleanApaar) return false;
+
+  if (cleanHash.startsWith("hmac-v2:")) {
+    if (!env.apaarHmacSecret) return false;
+    const expected = computeKeyedApaarHmac(cleanApaar, env.apaarHmacSecret);
+    const a = Buffer.from(cleanHash, "utf8");
+    const b = Buffer.from(expected, "utf8");
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
+  const legacy = computeLegacyApaarSha256(cleanApaar);
+  const a = Buffer.from(cleanHash, "utf8");
+  const b = Buffer.from(legacy, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 export function generateSecureVerificationToken() {
@@ -143,7 +188,7 @@ export function hasValidIdentitySnapshot(student) {
     };
   }
 
-  if (normalizeFieldValue(snap.apaarHash) !== hashApaarId(student?.apaarId)) {
+  if (!verifyApaarHashMatch(snap.apaarHash, student?.apaarId)) {
     return {
       valid: false,
       reason:

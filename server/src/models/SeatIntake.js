@@ -27,6 +27,11 @@ const seatIntakeSchema = new mongoose.Schema(
     verifiedAt: { type: String, default: null },
     notes: { type: String, default: "" },
     isDemo: { type: Boolean, default: false, index: true },
+    dataOrigin: {
+      type: String,
+      enum: ["registered", "demo", "synthetic_test", "uncertain"],
+      index: true,
+    },
   },
   { timestamps: true }
 );

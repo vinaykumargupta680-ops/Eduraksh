@@ -25,6 +25,11 @@ const riskAssessmentSchema = new mongoose.Schema(
     scanId: { type: String, required: true, index: true },
     assessedAt: { type: String, required: true },
     isDemo: { type: Boolean, default: false, index: true },
+    dataOrigin: {
+      type: String,
+      enum: ["registered", "demo", "synthetic_test", "uncertain"],
+      index: true,
+    },
   },
   { timestamps: true }
 );

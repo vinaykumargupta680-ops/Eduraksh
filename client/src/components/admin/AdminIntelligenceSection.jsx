@@ -221,29 +221,58 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
             {scanning ? "Scanning MongoDB Cohorts..." : "Run Intelligence Scan"}
           </button>
           <p className="text-[11px] font-medium text-slate-500">
-            Last Scan:{" "}
-            {lastScan?.completedAt
-              ? `${new Date(lastScan.completedAt).toLocaleString()} (${lastScan.status})`
-              : lastScan?.startedAt
-                ? `${new Date(lastScan.startedAt).toLocaleString()} (${lastScan.status})`
-                : "No scans executed yet"}
+            Last Full Scan:{" "}
+            {overview?.lastFullScan?.completedAt
+              ? `${new Date(overview.lastFullScan.completedAt).toLocaleString()} (${overview.lastFullScan.scope || "all"} · ${overview.lastFullScan.status})`
+              : lastScan?.completedAt
+                ? `${new Date(lastScan.completedAt).toLocaleString()} (${lastScan.scope || "all"} · ${lastScan.status})`
+                : lastScan?.startedAt
+                  ? `${new Date(lastScan.startedAt).toLocaleString()} (${lastScan.status})`
+                  : "Not Yet Scanned"}
+            {overview?.lastTargetedScan?.completedAt
+              ? ` · Last Targeted: ${new Date(overview.lastTargetedScan.completedAt).toLocaleString()} (${overview.lastTargetedScan.recordsScanned ?? 1} record)`
+              : ""}
           </p>
         </div>
       </div>
+
+      {overview?.provenanceCounts && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white/80 px-4 py-2.5 text-[11px] font-semibold text-slate-600 shadow-sm">
+          <span className="font-bold uppercase tracking-wider text-slate-500">
+            Dataset Provenance:
+          </span>
+          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700 border border-emerald-200">
+            Registered: {overview.provenanceCounts.registered_real ?? 0}
+          </span>
+          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-800 border border-amber-200">
+            Uncertain: {overview.provenanceCounts.uncertain ?? 0}
+          </span>
+          <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-sky-700 border border-sky-200">
+            Demo: {overview.provenanceCounts.demo ?? 0}
+          </span>
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-700 border border-slate-200">
+            Confirmed Synthetic Test: {overview.provenanceCounts.confirmed_synthetic_test ?? 0}
+          </span>
+        </div>
+      )}
 
       {/* KPI Metrics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard
           title="Records Scanned"
-          value={kpis.totalRecordsScanned ?? 0}
-          subtitle="MongoDB-derived cohort count"
+          value={
+            kpis.lastFullScanRecords !== null && kpis.lastFullScanRecords !== undefined
+              ? kpis.lastFullScanRecords
+              : "Not Yet Scanned"
+          }
+          subtitle={`Eligible Cohort: ${kpis.totalEligibleStudents ?? 0} · Targeted: ${kpis.lastTargetedScanRecords ?? 0}`}
           icon={Database}
           highlight="blue"
         />
         <StatCard
           title="Potential Duplicates"
-          value={kpis.potentialDuplicateStudents ?? 0}
-          subtitle="Active duplicate identity flags"
+          value={kpis.duplicateMatchingPairs ?? kpis.potentialDuplicateStudents ?? 0}
+          subtitle={`Affected Students: ${kpis.uniqueAffectedStudents ?? 0} · Active Alerts: ${kpis.totalActiveAlerts ?? 0}`}
           icon={Users}
           highlight="amber"
         />

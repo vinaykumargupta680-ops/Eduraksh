@@ -166,10 +166,10 @@ export default function CollegeIntelligenceSection({ instituteId }) {
             {scanning ? "Scanning Campus Records..." : "Run Campus Intelligence Scan"}
           </button>
           <p className="text-[11px] text-slate-500">
-            Last Scan:{" "}
+            Last Full Scan:{" "}
             {lastScan?.completedAt
-              ? new Date(lastScan.completedAt).toLocaleString()
-              : "No scan yet"}
+              ? `${new Date(lastScan.completedAt).toLocaleString()} (${lastScan.status || "completed"})`
+              : "Not Yet Scanned"}
           </p>
         </div>
       </div>
@@ -196,15 +196,19 @@ export default function CollegeIntelligenceSection({ instituteId }) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Campus Records Scanned"
-          value={kpis.totalCampusStudentsScanned ?? 0}
-          subtitle="Active linked campus students"
+          value={
+            kpis.lastCampusScanRecords !== null && kpis.lastCampusScanRecords !== undefined
+              ? kpis.lastCampusScanRecords
+              : "Not Yet Scanned"
+          }
+          subtitle={`Campus Eligible: ${kpis.totalCampusEligibleStudents ?? kpis.totalCampusStudentsScanned ?? 0}`}
           icon={Database}
           highlight="blue"
         />
         <StatCard
           title="Open Campus Alerts"
           value={kpis.campusOpenAlerts ?? 0}
-          subtitle="Single-campus anomalies & format checks"
+          subtitle={`Unique Affected: ${kpis.uniqueAffectedStudents ?? 0} students`}
           icon={AlertTriangle}
           highlight="amber"
         />

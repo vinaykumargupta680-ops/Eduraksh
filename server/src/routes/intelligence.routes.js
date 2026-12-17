@@ -37,7 +37,7 @@ router.get(
   requireRole("admin"),
   async (req, res, next) => {
     try {
-      const scope = ["all", "real", "demo"].includes(req.query.scope)
+      const scope = ["all", "real", "demo", "synthetic_test"].includes(req.query.scope)
         ? req.query.scope
         : "all";
       const data = await buildAdminIntelligenceOverview({
@@ -65,7 +65,7 @@ router.post(
   manualScanLimiter,
   async (req, res, next) => {
     try {
-      const scope = ["all", "real", "demo", "institution"].includes(req.body?.scope)
+      const scope = ["all", "real", "demo", "synthetic_test", "institution"].includes(req.body?.scope)
         ? req.body.scope
         : "all";
       const targetId = req.body?.targetId ? String(req.body.targetId).trim() : null;
