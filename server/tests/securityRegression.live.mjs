@@ -727,9 +727,11 @@ async function main() {
   } finally {
     // Cleanup synthetic fixtures created by this test run
     await Promise.all([
-      Student.deleteMany({ email: { $in: [`aditi1.${runTag}@eduraksh.test`, `aditi2.${runTag}@eduraksh.test`] } }).catch(() => {}),
-      User.deleteMany({ email: { $in: [`sec.collegeA.${runTag}@eduraksh.test`, `sec.collegeB.${runTag}@eduraksh.test`, `aditi1.${runTag}@eduraksh.test`, `aditi2.${runTag}@eduraksh.test`] } }).catch(() => {}),
-      Institution.deleteMany({ name: { $in: [`Apex Sec College A ${runTag.slice(-4)}`, `Apex Sec College B ${runTag.slice(-4)}`] } }).catch(() => {}),
+      Student.deleteMany({ email: { $regex: runTag } }).catch(() => {}),
+      User.deleteMany({ email: { $regex: runTag } }).catch(() => {}),
+      Institution.deleteMany({
+        name: { $regex: new RegExp(`^(${[`Dean Sec`, `Apex Sec`, `Other Sec`].join("|")}).*${runTag.slice(-4)}`) },
+      }).catch(() => {}),
       OtpChallenge.deleteMany({ email: { $regex: runTag } }).catch(() => {}),
       AuthSession.deleteMany({ createdAt: { $gte: new Date(Number(runTag) - 5000) } }).catch(() => {}),
       VerificationToken.deleteMany({ studentId: { $regex: /^stu-/ }, createdAt: { $gte: new Date(Number(runTag) - 5000) } }).catch(() => {}),
