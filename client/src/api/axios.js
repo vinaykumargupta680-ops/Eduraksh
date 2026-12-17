@@ -47,6 +47,12 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+const RAW_INTERNAL_ERROR_RE =
+  /(SSL routines:|ssl3_read_bytes|tlsv1 alert|SSL alert number|ERR_SSL_|ERR_TLS_|ERR_OSSL_|0A000|openssl[\\/]|ReplicaSetNoPrimary|MongoServerSelectionError|MongoNetworkError|server selection timed out)/i;
+
+const SAFE_SERVICE_UNAVAILABLE_MSG =
+  "Authentication and database service is temporarily unavailable. Please verify network connectivity or MongoDB Atlas access, then try again.";
+
 api.interceptors.response.use(
   (response) => {
     const headerCsrf = response?.headers?.["x-csrf-token"];
@@ -61,7 +67,9 @@ api.interceptors.response.use(
   (error) => {
     const serverMessage = error?.response?.data?.message;
     if (serverMessage && typeof serverMessage === "string") {
-      error.message = serverMessage;
+      error.message = RAW_INTERNAL_ERROR_RE.test(serverMessage)
+        ? SAFE_SERVICE_UNAVAILABLE_MSG
+        : serverMessage;
     } else if (!error?.response) {
       error.message = `Network Error: Cannot connect to Eduraksh API (${BASE_API_URL}). Confirm the backend server is running and connected to MongoDB Atlas.`;
     }

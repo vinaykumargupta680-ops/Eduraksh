@@ -7,6 +7,7 @@ import {
 } from "../src/integrations/emailProvider.js";
 import { getSmsProviderStatus, isSmsProviderConfigured, sendSmsOtp } from "../src/integrations/smsProvider.js";
 import { buildSafeSessionUser } from "../src/middleware/auth.js";
+import { errorHandler, sanitizePublicError } from "../src/middleware/errorHandler.js";
 import {
   createPkceChallenge,
   setGoogleTestOverrides,
@@ -375,5 +376,50 @@ describe("Eduraksh Google OAuth, OTP & Cookie Security Units", () => {
     });
     assert.equal(rolloutAdmin.emailVerificationRequired, false);
     assert.equal(rolloutAdmin.adminRolloutEmailNotice, true);
+  });
+
+  it("sanitizes raw OpenSSL TLS Alert 80 and MongoServerSelectionError without leaking internals", () => {
+    const rawSslErr = new Error(
+      "80680000:error:0A000438:SSL routines:ssl3_read_bytes:tlsv1 alert internal error:openssl\\ssl\\record\\rec_layer_s3.c:918:SSL alert number 80"
+    );
+    rawSslErr.name = "MongoServerSelectionError";
+    rawSslErr.cause = Object.assign(new Error("tlsv1 alert internal error"), {
+      code: "ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR",
+    });
+
+    const sanitized = sanitizePublicError(rawSslErr);
+    assert.equal(sanitized.status, 503);
+    assert.equal(sanitized.code, "SERVICE_UNAVAILABLE");
+    assert.equal(/ssl|openssl|0A000438|tlsv1|rec_layer/i.test(sanitized.message), false);
+
+    let sentStatus = 0;
+    let sentBody = null;
+    const prevErrLog = console.error;
+    console.error = () => {};
+    try {
+      errorHandler(
+        rawSslErr,
+        {},
+        {
+          status(s) {
+            sentStatus = s;
+            return {
+              json(body) {
+                sentBody = body;
+              },
+            };
+          },
+        },
+        () => {}
+      );
+    } finally {
+      console.error = prevErrLog;
+    }
+    assert.equal(sentStatus, 503);
+    assert.equal(sentBody?.code, "SERVICE_UNAVAILABLE");
+    assert.equal(
+      /ssl|openssl|0A000438|tlsv1|rec_layer/i.test(sentBody?.message || ""),
+      false
+    );
   });
 });

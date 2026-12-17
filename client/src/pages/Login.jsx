@@ -69,10 +69,23 @@ function resolvePostAuthRoute(user) {
  * Supports Password Sign-In, Passwordless Student Email OTP, Email-OTP Verified Account
  * Creation, Forgot Password Reset, Official Google OAuth 2.0/OIDC & Secure Linking, and Demo Login.
  */
+function sanitizeUiErrorText(rawMsg) {
+  const text = String(rawMsg || "").trim();
+  if (!text) return "";
+  if (
+    /(SSL routines:|ssl3_read_bytes|tlsv1 alert|SSL alert number|ERR_SSL_|ERR_TLS_|ERR_OSSL_|0A000|openssl[\\/]|ReplicaSetNoPrimary|MongoServerSelectionError|MongoNetworkError)/i.test(
+      text
+    )
+  ) {
+    return "Authentication and database service is temporarily unavailable. Please verify network connectivity or MongoDB Atlas access, then try again.";
+  }
+  return text;
+}
+
 export default function Login() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialGoogleStatus = searchParams.get("google") || "";
-  const initialGoogleError = searchParams.get("googleError") || "";
+  const initialGoogleError = sanitizeUiErrorText(searchParams.get("googleError") || "");
   const initialLinkToken = searchParams.get("linkToken") || "";
   const initialLinkEmail = searchParams.get("email") || "";
 

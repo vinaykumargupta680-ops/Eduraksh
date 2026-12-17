@@ -13,6 +13,7 @@ import {
   requireAuthAllowIncomplete,
   requireRole,
 } from "../middleware/auth.js";
+import { sanitizePublicError } from "../middleware/errorHandler.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
 import { AuthSession } from "../models/AuthSession.js";
 import { Institution } from "../models/Institution.js";
@@ -1144,9 +1145,10 @@ router.get("/google/start", loginLimiter, async (req, res) => {
     setOAuthStateCookie(res, state);
     return res.redirect(302, url);
   } catch (err) {
+    const safe = sanitizePublicError(err);
     return redirectToClientLogin(res, {
       googleError:
-        err?.message || "Google authentication is not configured yet.",
+        safe.message || "Google authentication is not configured yet.",
     });
   }
 });
@@ -1213,9 +1215,10 @@ router.get("/google/callback", loginLimiter, async (req, res) => {
       google: "success",
     });
   } catch (err) {
+    const safe = sanitizePublicError(err);
     return redirectToClientLogin(res, {
       googleError:
-        err?.message || "Google sign-in could not be verified safely.",
+        safe.message || "Google sign-in could not be verified safely.",
     });
   }
 });
