@@ -23,6 +23,8 @@ const STATUS_OPTIONS = [
   "Confirmed Issue",
   "False Positive",
   "Resolved",
+  "Superseded",
+  "Out of Scope",
 ];
 
 export default function IntelligenceAlertModal({

@@ -18,7 +18,11 @@ import {
   createRateLimiter,
 } from "../src/middleware/rateLimit.js";
 import { handleDocumentUpload } from "../src/middleware/upload.js";
-import { resetDatabase } from "../src/services/seedService.js";
+import { setMailTransportOverride } from "../src/integrations/emailProvider.js";
+import {
+  auditAndMigrateIdentityIntegrity,
+  resetDatabase,
+} from "../src/services/seedService.js";
 import {
   calculateSgpa,
   deriveResult,
@@ -246,10 +250,20 @@ describe(
       };
     }
 
+    const sentTestEmails = [];
+    let activeRegisterHelper;
+
     before(async () => {
       clearRateLimitStores();
+      setMailTransportOverride({
+        async sendMail(msg) {
+          sentTestEmails.push(msg);
+          return { messageId: `api-test-${Date.now()}` };
+        },
+      });
       await connectTestDatabase();
       await resetDatabase();
+      await auditAndMigrateIdentityIntegrity();
       const app = createApp({ clientOrigins: ["*"] });
       await new Promise((resolve) => {
         server = app.listen(0, "127.0.0.1", () => {
@@ -257,9 +271,30 @@ describe(
           resolve();
         });
       });
+
+      activeRegisterHelper = async (payload) => {
+        const otpReq = await apiReq("/auth/otp/request", {
+          method: "POST",
+          body: { purpose: "register", ...payload },
+        });
+        assert.equal(otpReq.status, 200, "OTP request must succeed");
+        const lastMail = sentTestEmails.at(-1);
+        const m = String(lastMail?.text || "").match(/\b(\d{6})\b/);
+        assert.ok(m, "OTP email must contain 6-digit code");
+        return apiReq("/auth/otp/verify", {
+          method: "POST",
+          body: {
+            purpose: "register",
+            email: payload.email,
+            challengeId: otpReq.data.challengeId,
+            otp: m[1],
+          },
+        });
+      };
     });
 
     after(async () => {
+      setMailTransportOverride(null);
       if (server) await new Promise((resolve) => server.close(resolve));
       await mongoose.disconnect().catch(() => {});
     });
@@ -315,15 +350,23 @@ describe(
       assert.equal(instStuDossier.status, 200);
       assert.equal(instStuDossier.data.apaarId, "XXXX-XXXX-7890");
 
-      // 3. New Student Registration -> creates User & Student in MongoDB
-      const regStudent = await apiReq("/auth/register", {
+      // 3. New Student Registration -> direct /auth/register requires OTP (400), mandatory Email OTP creates User & Student in isolated DB
+      const unverifiedReg = await apiReq("/auth/register", {
         method: "POST",
         body: {
           name: "Diya Nair",
           email: "diya.nair@eduraksh.edu.in",
-          password: "pass1234",
+          password: "Password123!",
           role: "student",
         },
+      });
+      assert.equal(unverifiedReg.status, 400);
+
+      const regStudent = await activeRegisterHelper({
+        name: "Diya Nair",
+        email: "diya.nair@eduraksh.edu.in",
+        password: "Password123!",
+        role: "student",
       });
       assert.equal(regStudent.status, 201);
       assert.equal(regStudent.data.user.role, "student");
@@ -362,6 +405,7 @@ describe(
       assert.equal(submitApaar.status, 200);
       assert.equal(submitApaar.data.status, "Pending");
 
+      // Students are security-blocked (403) from self-modifying verification status
       const simStatus = await apiReq(
         `/students/${regStudent.data.user.studentId}/apaar-verify`,
         {
@@ -373,18 +417,15 @@ describe(
           },
         }
       );
-      assert.equal(simStatus.status, 200);
-      assert.equal(simStatus.data.status, "Action Required");
+      assert.equal(simStatus.status, 403);
 
-      // 4. New College Registration -> MUST create isolated pending institution (NOT inst-1)
-      const regCollege = await apiReq("/auth/register", {
-        method: "POST",
-        body: {
-          name: "Dr. Sunita Deshpande",
-          email: "dean@kaveritech.edu.in",
-          password: "college123",
-          role: "institute",
-        },
+      // 4. New College Registration via mandatory Email OTP -> MUST create isolated pending institution (NOT inst-1)
+      const regCollege = await activeRegisterHelper({
+        name: "Dr. Sunita Deshpande",
+        email: "dean@kaveritech.edu.in",
+        password: "Password123!",
+        role: "institute",
+        institutionName: "Kaveri Technical Institute",
       });
       assert.equal(regCollege.status, 201);
       const newCollegeInstId = regCollege.data.user.instituteId;
@@ -567,7 +608,12 @@ describe(
         {
           method: "PATCH",
           token: instLogin.data.token,
-          body: { semester: "Semester 1 (Revised)", marks: 93, credits: 24 },
+          body: {
+            semester: "Semester 1 (Revised)",
+            marks: 93,
+            credits: 24,
+            correctionReason: "Updated practical marks after re-evaluation",
+          },
         }
       );
       assert.equal(updatedRec.status, 200);
@@ -793,7 +839,7 @@ describe(
         body: { studentId: "stu-1" },
       });
       assert.equal(genQr.status, 201);
-      assert.ok(genQr.data.token.startsWith("er-1-"));
+      assert.match(genQr.data.token, /^er-[A-Za-z0-9_-]{24,64}$/);
 
       const qrOk = await apiReq(`/verify/${genQr.data.token}`);
       assert.equal(qrOk.status, 200);
@@ -849,12 +895,23 @@ describe(
       });
       assert.equal(adminNewInst.status, 201);
 
-      const adminReviewStu = await apiReq(
+      // Unlinked student cannot be marked Verified (400); linked student with valid APAAR succeeds (200)
+      const unlinkedReviewBlocked = await apiReq(
         `/admin/verification/${regStudent.data.user.studentId}`,
         {
           method: "PATCH",
           token: adminLogin.data.token,
-          body: { status: "Verified", note: "Approved in admin E2E test" },
+          body: { status: "Verified", note: "Should fail without institution link" },
+        }
+      );
+      assert.equal(unlinkedReviewBlocked.status, 400);
+
+      const adminReviewStu = await apiReq(
+        `/admin/verification/${allowedAddStu.data.id}`,
+        {
+          method: "PATCH",
+          token: adminLogin.data.token,
+          body: { status: "Verified", note: "Approved linked student in admin E2E test" },
         }
       );
       assert.equal(adminReviewStu.status, 200);
@@ -932,16 +989,16 @@ describe(
       });
       assert.equal(suspendedLogin.status, 403);
 
-      // Password change
+      // Password change (requires strong password >= 8 chars matching OTP account)
       const pwChange = await apiReq("/auth/change-password", {
         method: "POST",
         token: regStudent.data.token,
-        body: { currentPassword: "pass1234", newPassword: "newpass99" },
+        body: { currentPassword: "Password123!", newPassword: "NewPassword99!" },
       });
       assert.equal(pwChange.status, 200);
       const reLogin = await apiReq("/auth/login", {
         method: "POST",
-        body: { email: "diya.nair@eduraksh.edu.in", password: "newpass99" },
+        body: { email: "diya.nair@eduraksh.edu.in", password: "NewPassword99!" },
       });
       assert.equal(reLogin.status, 200);
 

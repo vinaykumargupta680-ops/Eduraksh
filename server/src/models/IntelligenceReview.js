@@ -10,7 +10,15 @@ const intelligenceReviewSchema = new mongoose.Schema(
     previousStatus: { type: String, required: true },
     newStatus: {
       type: String,
-      enum: ["Open", "Under Review", "Confirmed Issue", "False Positive", "Resolved"],
+      enum: [
+        "Open",
+        "Under Review",
+        "Confirmed Issue",
+        "False Positive",
+        "Resolved",
+        "Superseded",
+        "Out of Scope",
+      ],
       required: true,
     },
     reviewerId: { type: String, required: true },

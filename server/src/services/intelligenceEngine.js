@@ -641,8 +641,18 @@ export function evaluateAcademicRecordIntegrity(
  * - Accounts for inactive records, legitimate transfers, and permitted dual enrollment.
  * - Distinct syntactically valid APAARs never bypass duplicate identity evaluation.
  */
+export function getStudentDatasetPartition(student) {
+  if (!student) return "real";
+  if (student.dataOrigin === "demo" || student.isDemo) return "demo";
+  if (student.dataOrigin === "synthetic_test") return "synthetic_test";
+  return "real";
+}
+
 export function evaluatePairSignals(a, b, extraReason = "") {
   if (!a || !b || a.id === b.id) {
+    return { signals: [], evidenceRefs: [], crossInstitution: false, sameEnrollmentSameInst: false, sameApaar: false };
+  }
+  if (getStudentDatasetPartition(a) !== getStudentDatasetPartition(b)) {
     return { signals: [], evidenceRefs: [], crossInstitution: false, sameEnrollmentSameInst: false, sameApaar: false };
   }
 
@@ -1125,6 +1135,12 @@ export async function captureDuplicateApaarAttempt({
     ],
     recommendedAction: RISK_RULES.CONFLICTING_DUPLICATE_APAAR.recommendedAction,
     isDemo: Boolean(isDemo || existing.isDemo),
+    dataOrigin:
+      isDemo || existing.isDemo
+        ? "demo"
+        : existing.dataOrigin === "synthetic_test"
+          ? "synthetic_test"
+          : "registered",
     nowIso,
   });
 
@@ -1150,10 +1166,23 @@ async function upsertAlertIdempotent({
   recommendedAction,
   scanId = null,
   isDemo = false,
+  dataOrigin = null,
   nowIso = new Date().toISOString(),
 }) {
   const fingerprint = buildSuppressionFingerprint(triggeredRules, riskScore, category);
-  const existing = await IntelligenceAlert.findOne({ alertKey }).lean();
+  const resolvedOrigin = dataOrigin || (isDemo ? "demo" : "registered");
+  let effectiveAlertKey = alertKey;
+  let existing = await IntelligenceAlert.findOne({ alertKey: effectiveAlertKey }).lean();
+
+  // Preserve historical reconciled Superseded / Out of Scope alerts untouched (ID, score, rules, timestamps)
+  if (
+    existing &&
+    ["Superseded", "Out of Scope"].includes(existing.reviewStatus) &&
+    (existing.reconciledByMigrationId || existing.ruleVersion !== INTELLIGENCE_RULE_VERSION)
+  ) {
+    effectiveAlertKey = `${alertKey}::${INTELLIGENCE_RULE_VERSION}`;
+    existing = await IntelligenceAlert.findOne({ alertKey: effectiveAlertKey }).lean();
+  }
 
   if (existing) {
     const keepSuppressed =
@@ -1185,11 +1214,13 @@ async function upsertAlertIdempotent({
           explanation,
           evidenceRefs,
           recommendedAction,
+          ruleVersion: INTELLIGENCE_RULE_VERSION,
           reviewStatus: nextReviewStatus,
           suppressionFingerprint: fingerprint,
           lastScanId: scanId || existing.lastScanId,
           lastSeenAt: nowIso,
           isDemo,
+          dataOrigin: resolvedOrigin,
         },
         $inc: { occurrenceCount: 1 },
       },
@@ -1201,7 +1232,7 @@ async function upsertAlertIdempotent({
 
   const created = await IntelligenceAlert.create({
     id: createId("alt"),
-    alertKey,
+    alertKey: effectiveAlertKey,
     scope,
     crossInstitution,
     category,
@@ -1226,6 +1257,7 @@ async function upsertAlertIdempotent({
     lastSeenAt: nowIso,
     occurrenceCount: 1,
     isDemo,
+    dataOrigin: resolvedOrigin,
   });
 
   return { created: true, alert: created.toObject() };
@@ -1531,6 +1563,12 @@ export async function runIntelligenceScan({
             "Review flagged identity and academic fields before granting approval.",
           scanId,
           isDemo: Boolean(student.isDemo),
+          dataOrigin:
+            getStudentDatasetPartition(student) === "demo"
+              ? "demo"
+              : getStudentDatasetPartition(student) === "synthetic_test"
+                ? "synthetic_test"
+                : "registered",
           nowIso,
         });
         if (up.created) alertsGenerated++;
@@ -1576,6 +1614,7 @@ export async function runIntelligenceScan({
     const handledPairs = new Set();
     const evaluatePair = async (a, b, extraReason = "") => {
       if (!a || !b || a.id === b.id) return;
+      if (getStudentDatasetPartition(a) !== getStudentDatasetPartition(b)) return;
       if (
         scope === "student" &&
         targetId &&
@@ -1624,6 +1663,13 @@ export async function runIntelligenceScan({
           "Confirm identity documents manually with both records; do not auto-merge or auto-suspend.",
         scanId,
         isDemo: Boolean(a.isDemo || b.isDemo),
+        dataOrigin:
+          getStudentDatasetPartition(a) === "demo" || getStudentDatasetPartition(b) === "demo"
+            ? "demo"
+            : getStudentDatasetPartition(a) === "synthetic_test" ||
+                getStudentDatasetPartition(b) === "synthetic_test"
+              ? "synthetic_test"
+              : "registered",
         nowIso,
       });
       if (up.created) alertsGenerated++;
@@ -1671,11 +1717,21 @@ export async function runIntelligenceScan({
       }
     }
 
+    // C & D isolate synthetic_test students from non-synthetic institution metrics even in scope=all
+    const campusMonitorStudents =
+      scope === "synthetic_test"
+        ? allStudents
+        : allStudents.filter(
+            (s) =>
+              s.dataOrigin !== "synthetic_test" ||
+              instMap.get(s.instituteId)?.dataOrigin === "synthetic_test"
+          );
+
     // C. Seat Intake Excess Alerts (strictly from configured SeatIntake records)
     let seatAnalysis = null;
     if (scope !== "student") {
       seatAnalysis = computeSeatIntakeAnalysis({
-        students: allStudents,
+        students: campusMonitorStudents,
         seatIntakes,
         institutionsMap: instMap,
         instituteFilter: scope === "institution" ? targetId : null,
@@ -1689,6 +1745,7 @@ export async function runIntelligenceScan({
             },
           ]);
           const alertKey = `seat_excess:${row.instituteId}:${row.academicYear}:${normalizeCourseKey(row.course)}:${normalizeCourseKey(row.branch)}`;
+          const rowInst = instMap.get(row.instituteId);
           const up = await upsertAlertIdempotent({
             alertKey,
             scope: "institution",
@@ -1716,6 +1773,11 @@ export async function runIntelligenceScan({
             recommendedAction: RISK_RULES.EXCESS_APPROVED_SEAT_INTAKE.recommendedAction,
             scanId,
             isDemo: Boolean(row.isDemo),
+            dataOrigin: row.isDemo
+              ? "demo"
+              : rowInst?.dataOrigin === "synthetic_test"
+                ? "synthetic_test"
+                : "registered",
             nowIso,
           });
           if (up.created) alertsGenerated++;
@@ -1727,7 +1789,7 @@ export async function runIntelligenceScan({
     // D. Statistical Cohort Admission Spike Analysis
     let anomalyStats = null;
     if (scope !== "student") {
-      anomalyStats = detectHistoricalAdmissionAnomalies(allStudents, instMap);
+      anomalyStats = detectHistoricalAdmissionAnomalies(campusMonitorStudents, instMap);
       for (const spike of anomalyStats.spikeAnomalies) {
         const scored = calculateRiskScore([
           {
@@ -1735,6 +1797,7 @@ export async function runIntelligenceScan({
             detail: `${spike.observedCount} admissions in ${spike.monthKey} vs historical mean ${spike.historicalMean} (z-score=${spike.zScore}).`,
           },
         ]);
+        const spikeInst = instMap.get(spike.instituteId);
         const up = await upsertAlertIdempotent({
           alertKey: `admission_spike:${spike.instituteId}:${spike.monthKey}`,
           scope: "institution",
@@ -1762,6 +1825,11 @@ export async function runIntelligenceScan({
           recommendedAction: RISK_RULES.ADMISSION_SPIKE_ANOMALY.recommendedAction,
           scanId,
           isDemo: Boolean(spike.isDemo),
+          dataOrigin: spike.isDemo
+            ? "demo"
+            : spikeInst?.dataOrigin === "synthetic_test"
+              ? "synthetic_test"
+              : "registered",
           nowIso,
         });
         if (up.created) alertsGenerated++;
@@ -1791,6 +1859,12 @@ export async function runIntelligenceScan({
               scanId,
               assessedAt: nowIso,
               isDemo: Boolean(st.isDemo),
+              dataOrigin:
+                getStudentDatasetPartition(st) === "demo"
+                  ? "demo"
+                  : getStudentDatasetPartition(st) === "synthetic_test"
+                    ? "synthetic_test"
+                    : "registered",
             },
           },
           upsert: true,
@@ -1896,11 +1970,25 @@ export async function reviewIntelligenceAlert({
   reviewNotes = "",
   reviewer,
 }) {
-  const validStatuses = ["Open", "Under Review", "Confirmed Issue", "False Positive", "Resolved"];
+  const validStatuses = [
+    "Open",
+    "Under Review",
+    "Confirmed Issue",
+    "False Positive",
+    "Resolved",
+    "Superseded",
+    "Out of Scope",
+  ];
   if (!validStatuses.includes(newStatus)) {
     throw new HttpError(400, "Invalid alert review status.");
   }
-  const sensitiveStatuses = ["Confirmed Issue", "False Positive", "Resolved"];
+  const sensitiveStatuses = [
+    "Confirmed Issue",
+    "False Positive",
+    "Resolved",
+    "Superseded",
+    "Out of Scope",
+  ];
   const cleanNotes = String(reviewNotes || "").trim();
   const cleanEvidence = String(evidenceSummary || "").trim();
 
@@ -2031,17 +2119,28 @@ export async function buildAdminIntelligenceOverview({
   ]);
 
   const instMap = new Map(instDocs.map((i) => [i.id, i]));
+  const overviewCampusStudents =
+    scope === "synthetic_test"
+      ? students
+      : students.filter(
+          (s) =>
+            s.dataOrigin !== "synthetic_test" ||
+            instMap.get(s.instituteId)?.dataOrigin === "synthetic_test"
+        );
   const seatIntakeSummary = computeSeatIntakeAnalysis({
-    students,
+    students: overviewCampusStudents,
     seatIntakes,
     institutionsMap: instMap,
     academicYearFilter: academicYear ? Number(academicYear) : null,
     instituteFilter: instituteId && instituteId !== "All" ? instituteId : null,
   });
-  const anomalyStats = detectHistoricalAdmissionAnomalies(students, instMap);
+  const anomalyStats = detectHistoricalAdmissionAnomalies(overviewCampusStudents, instMap);
 
   const openOrActive = allScopedAlerts.filter(
-    (a) => !["False Positive", "Resolved"].includes(a.reviewStatus)
+    (a) =>
+      !["False Positive", "Resolved", "Superseded", "Out of Scope"].includes(
+        a.reviewStatus
+      )
   );
   const riskDistribution = { Critical: 0, High: 0, Medium: 0, Low: 0 };
   const instRiskMap = new Map();
@@ -2212,7 +2311,9 @@ export async function buildInstituteIntelligenceOverview({
     IntelligenceAlert.countDocuments({
       crossInstitution: true,
       relatedInstituteIds: instituteId,
-      reviewStatus: { $nin: ["False Positive", "Resolved"] },
+      reviewStatus: {
+        $nin: ["False Positive", "Resolved", "Superseded", "Out of Scope"],
+      },
     }),
     IntelligenceScan.findOne({
       status: "completed",
@@ -2244,7 +2345,10 @@ export async function buildInstituteIntelligenceOverview({
   const anomalyStats = detectHistoricalAdmissionAnomalies(students, instMap);
 
   const openOrActive = singleInstAlerts.filter(
-    (a) => !["False Positive", "Resolved"].includes(a.reviewStatus)
+    (a) =>
+      !["False Positive", "Resolved", "Superseded", "Out of Scope"].includes(
+        a.reviewStatus
+      )
   );
   const riskDistribution = { Critical: 0, High: 0, Medium: 0, Low: 0 };
   const uniqueCampusAffected = new Set();

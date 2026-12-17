@@ -388,6 +388,8 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
             <option value="Confirmed Issue">Confirmed Issue</option>
             <option value="False Positive">False Positive</option>
             <option value="Resolved">Resolved</option>
+            <option value="Superseded">Superseded (Reconciled)</option>
+            <option value="Out of Scope">Out of Scope (Synthetic Isolated)</option>
           </select>
 
           <select
