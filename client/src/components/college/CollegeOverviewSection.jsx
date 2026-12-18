@@ -2,10 +2,7 @@ import { useState } from "react";
 import {
   UserPlus,
   Upload,
-  ShieldCheck,
   Search,
-  ChevronLeft,
-  ChevronRight,
   Sparkles,
   FileText,
   Activity,
@@ -16,6 +13,13 @@ import {
 import { formatDateTime } from "../../utils/apaar";
 import { buildLiveCalendarWeek } from "../../utils/calendar";
 import Lazy3DStage from "../common/Lazy3DStage";
+import {
+  ControlShieldCard,
+  InteractiveWeekStrip,
+  NodeConstellationStrip,
+  RadialCompletionRing,
+  TelemetrySpectrumMeter,
+} from "../common/DashboardVisuals";
 
 const QUICK_JUMP = [
   { keywords: ["stud", "enroll", "add", "csv"], tab: "students" },
@@ -63,9 +67,26 @@ export default function CollegeOverviewSection({
   const docsPct =
     documents.length > 0 ? Math.round((docsVerified / documents.length) * 100) : 0;
 
-  const totalTicks = 24;
   const meterPct = statsMode === "students" ? verifiedPct : docsPct;
-  const filledTicks = Math.round((meterPct / 100) * totalTicks);
+  const campusEventDates = [
+    ...auditLogs.map((l) => l.timestamp),
+    ...documents.map((d) => d.uploadedAt),
+  ].filter(Boolean);
+
+  const deptTones = [
+    "bg-[#DBEAFE] text-[#0F254A]",
+    "bg-[#fbe4d4] text-[#843c16]",
+    "bg-[#e3ebff] text-[#1d3a8a]",
+  ];
+  const deptNodes = departments.slice(0, 3).map((d, i) => ({
+    key: d.id,
+    code: String(d.code || "D").slice(0, 4),
+    label: `${d.facultyCount} Staff`,
+    sublabel: d.code,
+    tone: deptTones[i % deptTones.length],
+    dotColor: "bg-blue-600",
+    pulse: i === 0,
+  }));
 
   const capsuleBars = [
     {
@@ -120,13 +141,15 @@ export default function CollegeOverviewSection({
         )}
 
         {/* Hero Welcome Banner */}
-        <div className="animate-bento-in v22-hero rounded-[24px] p-4 text-white sm:rounded-[26px] sm:p-6">
+        <div className="animate-bento-in v22-hero overflow-hidden rounded-[24px] p-4 text-white sm:rounded-[26px] sm:p-6">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
           >
-            <div className="absolute -top-20 -right-10 h-56 w-56 rounded-full bg-[#93C5FD]/15 blur-2xl" />
+            <div className="v22-aurora-blob absolute -top-24 right-8 h-64 w-64 rounded-full bg-[#60A5FA]/20 blur-3xl" />
+            <div className="absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-[#f4b975]/10 blur-3xl" />
             <div className="animate-orbit-3d absolute -right-10 -bottom-14 h-52 w-52 rounded-full border border-[#93C5FD]/25" />
+            <div className="animate-orbit-3d-reverse absolute top-4 right-24 hidden h-36 w-36 rounded-full border border-dashed border-white/10 sm:block" />
           </div>
 
           <div
@@ -134,14 +157,14 @@ export default function CollegeOverviewSection({
             className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center sm:gap-5"
           >
             <div className="max-w-lg" style={{ transform: "translateZ(18px)" }}>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
+              <div className="v22-pill-glass inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#93C5FD]">
                 <Sparkles className="h-3 w-3" />
                 APAAR Connect – College
               </div>
 
-              <h2 className="mt-2.5 text-xl font-extrabold leading-tight tracking-tight sm:text-[30px]">
+              <h2 className="mt-3 text-xl font-extrabold leading-tight tracking-tight sm:text-[31px]">
                 Campus records{" "}
-                <span className="font-serif font-normal italic text-[#f5c07a]">
+                <span className="font-serif text-[1.15em] font-normal italic text-[#f5c07a]">
                   better
                 </span>{" "}
                 verified together
@@ -157,7 +180,7 @@ export default function CollegeOverviewSection({
                 <button
                   type="button"
                   onClick={onOpenAddStudent}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#f4b975] px-4 py-2 text-xs font-extrabold text-[#0B1D3A] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#f7c88f]"
+                  className="v22-cta-amber inline-flex items-center gap-1.5 rounded-full px-4.5 py-2 text-xs font-extrabold text-[#0B1D3A]"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   Add Student
@@ -165,7 +188,7 @@ export default function CollegeOverviewSection({
                 <button
                   type="button"
                   onClick={onOpenBulkUpload}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+                  className="v22-pill-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   CSV / Excel Upload
@@ -174,27 +197,54 @@ export default function CollegeOverviewSection({
             </div>
 
             <div
-              className="flex shrink-0 flex-col items-start gap-2 sm:items-end"
+              className="flex shrink-0 flex-col items-start gap-2.5 sm:items-end"
               style={{ transform: "translateZ(24px)" }}
             >
-              <Lazy3DStage
-                variant="shield"
-                accentRole="College"
-                className="h-28 w-28 sm:h-32 sm:w-32"
-              />
+              <div className="flex items-center gap-3">
+                <div className="v22-pill-glass flex items-center gap-2.5 rounded-2xl px-3 py-2">
+                  <RadialCompletionRing
+                    percent={verifiedPct}
+                    size={46}
+                    strokeWidth={4.5}
+                    label="Campus verified rate"
+                    dark
+                    accentColor="#f4b975"
+                  />
+                  <div className="text-left">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-blue-200/80">
+                      Verified
+                    </p>
+                    <p className="text-xs font-extrabold text-white tabular-nums">
+                      {verifiedStudents}/{totalStudents} stu
+                    </p>
+                  </div>
+                </div>
+                <Lazy3DStage
+                  variant="shield"
+                  accentRole="College"
+                  className="h-24 w-24 sm:h-28 sm:w-28"
+                />
+              </div>
+
               <div className="animate-float-3d flex items-center -space-x-2">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F254A] bg-[#93C5FD] text-xs font-extrabold text-[#0B1D3A]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#0F254A] bg-[#93C5FD] text-xs font-extrabold text-[#0B1D3A]">
                   {totalStudents}S
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F254A] bg-[#f4b975] text-xs font-extrabold text-[#0B1D3A]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#0F254A] bg-[#f4b975] text-xs font-extrabold text-[#0B1D3A]">
                   {stats.recordsAdded ?? 0}R
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F254A] bg-white/15 text-xs font-bold text-white backdrop-blur-xs">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#0F254A] bg-white/15 text-xs font-bold text-white backdrop-blur-xs">
                   +{departments.length}D
                 </div>
               </div>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-blue-200">
-                <span className="h-2 w-2 rounded-full bg-blue-400" />
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    institute.status === "approved"
+                      ? "login-pulse-dot bg-emerald-400"
+                      : "bg-amber-400"
+                  }`}
+                />
                 {institute.status === "approved" ? "Active Campus" : institute.status}
               </span>
             </div>
@@ -203,47 +253,25 @@ export default function CollegeOverviewSection({
 
         {/* Middle 3 Video-Style Cards */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {/* Card 1: Faculty / Departments Circle Nodes */}
+          {/* Card 1: Faculty / Departments Constellation */}
           <div
             onClick={() => onNavigate("faculty")}
             className="animate-bento-in stagger-1 v22-card cursor-pointer rounded-3xl p-5 hover:-translate-y-1"
           >
             <div className="flex items-center justify-between">
               <p className="text-sm font-extrabold text-[#0B1D3A]">Departments</p>
-              <span className="rounded-full bg-[#E4EEFC] px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+              <span className="rounded-full bg-[#E4EEFC] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
                 {departments.length} Active
               </span>
             </div>
 
-            <div className="mt-5 grid grid-cols-3 gap-2 text-center">
-              {departments.length === 0 ? (
-                <p className="col-span-3 rounded-2xl bg-[#F7FAFE] px-3 py-4 text-xs text-slate-500">
-                  No departments configured yet.
-                </p>
-              ) : (
-                departments.slice(0, 3).map((d, i) => {
-                  const tones = [
-                    "bg-[#DBEAFE] text-[#0F254A]",
-                    "bg-[#fbe4d4] text-[#843c16]",
-                    "bg-[#e3ebff] text-[#1d3a8a]",
-                  ];
-                  return (
-                    <div key={d.id} className="group flex flex-col items-center">
-                      <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-full font-mono text-xs font-extrabold transition-transform duration-300 group-hover:scale-110 group-hover:-translate-y-0.5 ${
-                          tones[i % tones.length]
-                        }`}
-                      >
-                        {d.code}
-                      </div>
-                      <p className="mt-1.5 truncate text-[11px] font-bold text-[#0B1D3A]">
-                        {d.facultyCount} Staff
-                      </p>
-                    </div>
-                  );
-                })
-              )}
-            </div>
+            {deptNodes.length === 0 ? (
+              <p className="v22-capsule-well mt-5 rounded-2xl border border-dashed border-[#0F254A]/15 px-3 py-5 text-center text-xs text-slate-500">
+                No departments configured yet.
+              </p>
+            ) : (
+              <NodeConstellationStrip nodes={deptNodes} />
+            )}
           </div>
 
           {/* Card 2: Campus Data Bars */}
@@ -253,36 +281,36 @@ export default function CollegeOverviewSection({
           >
             <div className="flex items-center justify-between">
               <p className="text-sm font-extrabold text-[#0B1D3A]">Campus Data</p>
-              <span className="text-xs font-bold text-[#1D4ED8]">
+              <span className="rounded-full bg-[#E4EEFC] px-2 py-0.5 text-xs font-extrabold text-[#1D4ED8] tabular-nums">
                 {verifiedStudents}/{totalStudents}
               </span>
             </div>
 
             <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="text-3xl font-black tracking-tight text-[#0B1D3A]">
+              <span className="text-3xl font-black tracking-tight text-[#0B1D3A] tabular-nums">
                 {totalStudents} Stu
               </span>
-              <span className="text-xs font-semibold text-slate-400">
+              <span className="text-xs font-semibold text-slate-400 tabular-nums">
                 {stats.recordsAdded ?? 0} rec
               </span>
             </div>
 
-            <div className="mt-3.5 space-y-2">
-              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#E8EEF8]">
+            <div className="mt-3.5 space-y-2.5">
+              <div className="v22-capsule-well flex h-2.5 w-full overflow-hidden rounded-full">
                 <div
-                  className="rounded-full bg-[#0F254A] transition-all duration-500"
+                  className="rounded-full bg-gradient-to-r from-[#0F254A] to-[#1D4ED8] transition-all duration-500"
                   style={{ width: verifiedPct === 0 ? "0%" : `${Math.max(8, verifiedPct)}%` }}
                 />
               </div>
-              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#E8EEF8]">
+              <div className="v22-capsule-well flex h-2.5 w-full overflow-hidden rounded-full">
                 <div
-                  className="rounded-full bg-[#2563EB] transition-all duration-500"
+                  className="rounded-full bg-gradient-to-r from-[#2563EB] to-[#60A5FA] transition-all duration-500"
                   style={{ width: docsPct === 0 ? "0%" : `${Math.max(8, docsPct)}%` }}
                 />
               </div>
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-slate-500">
+            <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-slate-500 tabular-nums">
               <span>• Verified {verifiedPct}%</span>
               <span>• Docs {docsPct}%</span>
             </div>
@@ -309,14 +337,14 @@ export default function CollegeOverviewSection({
                 return (
                   <div
                     key={bar.label}
-                    className="flex flex-1 flex-col items-center gap-1.5"
+                    className="group flex flex-1 flex-col items-center gap-1.5"
                   >
-                    <span className="text-[10px] font-extrabold text-[#0B1D3A]">
+                    <span className="rounded-full bg-[#EDF2FA] px-2 py-0.5 text-[10px] font-extrabold text-[#0B1D3A] tabular-nums transition group-hover:bg-[#0F254A] group-hover:text-white">
                       {bar.value}
                     </span>
-                    <div className="flex h-16 w-full max-w-[34px] items-end rounded-2xl bg-[#EDF2FA] p-1">
+                    <div className="v22-capsule-well flex h-16 w-full max-w-[36px] items-end rounded-2xl p-1">
                       <div
-                        className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b ${bar.grad}`}
+                        className={`animate-bar-rise w-full rounded-xl bg-gradient-to-b shadow-xs ${bar.grad}`}
                         style={{ height: `${pct}%` }}
                       />
                     </div>
@@ -334,7 +362,15 @@ export default function CollegeOverviewSection({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
           <div className="animate-bento-in stagger-3 v22-card rounded-3xl p-4 hover:-translate-y-1 sm:p-5 md:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-extrabold text-[#0B1D3A]">Statistics</p>
+              <div className="flex items-center gap-2.5">
+                <RadialCompletionRing
+                  percent={meterPct}
+                  size={38}
+                  strokeWidth={4}
+                  accentColor="#1D4ED8"
+                />
+                <p className="text-sm font-extrabold text-[#0B1D3A]">Statistics</p>
+              </div>
               <div className="inline-flex rounded-full bg-[#EDF2FA] p-0.5 text-[11px] font-semibold">
                 <button
                   type="button"
@@ -362,7 +398,7 @@ export default function CollegeOverviewSection({
             </div>
 
             <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-3xl font-black tracking-tight text-[#0B1D3A]">
+              <span className="text-3xl font-black tracking-tight text-[#0B1D3A] tabular-nums">
                 {statsMode === "students"
                   ? `${verifiedStudents} / ${totalStudents}`
                   : `${docsVerified} / ${documents.length}`}
@@ -374,25 +410,16 @@ export default function CollegeOverviewSection({
               </span>
             </div>
 
-            <div className="mt-3.5 flex items-center gap-[2px] sm:gap-1">
-              {Array.from({ length: totalTicks }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className={`h-4 flex-1 rounded-full transition-colors duration-300 sm:h-5 ${
-                    idx < filledTicks ? "bg-[#1D4ED8]" : "bg-[#D7E3F5]"
-                  }`}
-                />
-              ))}
-            </div>
+            <TelemetrySpectrumMeter percent={meterPct} totalTicks={24} />
 
             <div className="mt-4 grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => onNavigate("academics")}
-                className="v22-subcard flex flex-col items-center rounded-2xl p-4 text-center"
+                className="v22-subcard group flex flex-col items-center rounded-2xl p-4 text-center"
               >
-                <BookOpen className="h-5 w-5 text-[#0F254A]" />
-                <p className="mt-1.5 text-xl font-black text-[#0B1D3A]">
+                <BookOpen className="h-5 w-5 text-[#0F254A] transition-transform group-hover:scale-110" />
+                <p className="mt-1.5 text-xl font-black text-[#0B1D3A] tabular-nums">
                   {stats.recordsAdded ?? 0}
                 </p>
                 <p className="text-[11px] font-semibold text-slate-500">
@@ -402,10 +429,10 @@ export default function CollegeOverviewSection({
               <button
                 type="button"
                 onClick={() => onNavigate("students")}
-                className="v22-subcard flex flex-col items-center rounded-2xl p-4 text-center"
+                className="v22-subcard group flex flex-col items-center rounded-2xl p-4 text-center"
               >
-                <Users className="h-5 w-5 text-[#1D4ED8]" />
-                <p className="mt-1.5 text-xl font-black text-[#0B1D3A]">
+                <Users className="h-5 w-5 text-[#1D4ED8] transition-transform group-hover:scale-110" />
+                <p className="mt-1.5 text-xl font-black text-[#0B1D3A] tabular-nums">
                   {stats.pendingVerifications ?? 0}
                 </p>
                 <p className="text-[11px] font-semibold text-slate-500">
@@ -415,97 +442,65 @@ export default function CollegeOverviewSection({
             </div>
           </div>
 
-          <div className="animate-bento-in stagger-4 flex flex-col justify-between gap-4 md:col-span-5">
-            <form
-              onSubmit={handleQuickSearch}
-              className="v22-card flex items-center justify-between gap-2 rounded-full px-4 py-2.5"
-            >
-              <input
-                type="text"
-                value={quickQuery}
-                onChange={(e) => setQuickQuery(e.target.value)}
-                placeholder="Search through workspace..."
-                className="w-full bg-transparent text-xs font-medium text-[#0B1D3A] placeholder-slate-400 focus:outline-none"
-              />
-              <Search className="h-4 w-4 shrink-0 text-slate-400" />
-            </form>
-
-            <div className="v22-card flex flex-1 flex-col justify-between rounded-3xl bg-gradient-to-br from-[#E8F0FC] via-white to-[#F4F7FC] p-5 hover:-translate-y-1">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
-                    <ShieldCheck className="h-4 w-4" />
-                  </span>
-                  <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-800">
-                    Consent First
-                  </span>
-                </div>
-                <h3 className="mt-3 text-base font-extrabold text-[#0B1D3A]">
-                  Campus Credential Control
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                  Issue verified QR tokens and track external verifier queries cleanly.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onNavigate("requests")}
-                className="mt-4 w-full rounded-full bg-[#0F254A] py-2.5 text-xs font-bold text-[#93C5FD] transition hover:bg-[#1E40AF]"
+          <div className="animate-bento-in stagger-4 flex flex-col justify-between gap-3 md:col-span-5">
+            <div className="space-y-2">
+              <form
+                onSubmit={handleQuickSearch}
+                className="v22-card flex items-center justify-between gap-2 rounded-full px-4 py-2.5"
               >
-                Review Requests ({stats.pendingRequests ?? 0})
-              </button>
+                <input
+                  type="text"
+                  value={quickQuery}
+                  onChange={(e) => setQuickQuery(e.target.value)}
+                  placeholder="Search through workspace..."
+                  className="w-full bg-transparent text-xs font-medium text-[#0B1D3A] placeholder-slate-400 focus:outline-none"
+                />
+                <Search className="h-4 w-4 shrink-0 text-slate-400" />
+              </form>
+              <div className="flex flex-wrap gap-1.5 px-1">
+                {[
+                  { label: "Students", tab: "students" },
+                  { label: "APAAR", tab: "verification" },
+                  { label: "Academics", tab: "academics" },
+                  { label: "Risk Alerts", tab: "intelligence" },
+                ].map((chip) => (
+                  <button
+                    key={chip.tab}
+                    type="button"
+                    onClick={() => onNavigate(chip.tab)}
+                    className="rounded-full border border-[#0F254A]/10 bg-white/80 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#0F254A] transition hover:border-[#1D4ED8]/35 hover:bg-[#E8F0FC]"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            <ControlShieldCard
+              badgeText="Consent First"
+              title="Campus Credential Control"
+              description="Issue verified QR tokens and track external verifier queries cleanly."
+              ctaLabel={`Review Requests (${stats.pendingRequests ?? 0})`}
+              onAction={() => onNavigate("requests")}
+            />
           </div>
         </div>
       </div>
 
       {/* RIGHT 4 COLUMNS */}
       <div className="space-y-4 xl:col-span-4">
-        <div className="animate-bento-in stagger-1 v22-card rounded-3xl p-5 hover:-translate-y-1">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-[#0B1D3A]">{calendarWeek.label}</h3>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setWeekOffset((w) => w - 7)}
-                aria-label="Previous week"
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setWeekOffset((w) => w + 7)}
-                aria-label="Next week"
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-7 gap-0.5 text-center sm:gap-1">
-            {calendarWeek.days.map((item) => {
-              const active = activeIso === item.isoKey;
-              return (
-                <button
-                  key={item.isoKey}
-                  type="button"
-                  onClick={() => setSelectedIso(item.isoKey)}
-                  className={`flex flex-col items-center rounded-full py-1.5 text-[10px] transition sm:py-2 sm:text-[11px] ${
-                    active
-                      ? "bg-[#0F254A] text-white shadow-sm"
-                      : "text-slate-600 hover:bg-[#EDF2FA]"
-                  }`}
-                >
-                  <span className="text-[10px] opacity-75">{item.day}</span>
-                  <span className="mt-1 font-extrabold">{item.date}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <InteractiveWeekStrip
+          calendarWeek={calendarWeek}
+          activeIso={activeIso}
+          onSelectIso={setSelectedIso}
+          onShiftWeek={(delta) => setWeekOffset((w) => w + delta)}
+          onResetToday={() => {
+            setWeekOffset(0);
+            setSelectedIso("");
+          }}
+          eventDates={campusEventDates}
+          summaryText={institute.code || "Campus Telemetry"}
+        />
 
         {/* 3 Horizontal Preview Cards */}
         <div className="animate-bento-in stagger-2 v22-card rounded-3xl p-5 hover:-translate-y-1">
