@@ -3,10 +3,16 @@
  */
 export default function StatCard({ title, value, subtitle, icon: Icon, highlight = "blue" }) {
   const iconColors = {
-    blue: "bg-blue-50 text-blue-700 border-blue-100",
-    indigo: "bg-indigo-50 text-indigo-700 border-indigo-100",
-    slate: "bg-slate-100 text-slate-700 border-slate-200",
-    amber: "bg-amber-50 text-amber-700 border-amber-100",
+    blue: "bg-gradient-to-br from-blue-50 to-blue-100/70 text-blue-700 border-blue-200/80",
+    indigo: "bg-gradient-to-br from-indigo-50 to-indigo-100/70 text-indigo-700 border-indigo-200/80",
+    slate: "bg-gradient-to-br from-slate-100 to-slate-200/70 text-slate-700 border-slate-200",
+    amber: "bg-gradient-to-br from-amber-50 to-orange-100/70 text-amber-700 border-amber-200/80",
+  };
+  const topStrips = {
+    blue: "from-[#0F254A] via-[#2563EB] to-[#93C5FD]",
+    indigo: "from-[#1E1B4B] via-[#4F46E5] to-[#A5B4FC]",
+    slate: "from-[#334155] via-[#64748B] to-[#CBD5E1]",
+    amber: "from-[#B45309] via-[#F59E0B] to-[#FDE68A]",
   };
 
   return (
@@ -14,21 +20,31 @@ export default function StatCard({ title, value, subtitle, icon: Icon, highlight
       data-3d-card="true"
       data-tilt-deg="5"
       data-tilt-z="12"
-      className="v22-card group rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs"
+      className="v22-card group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs"
     >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+      <div
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r opacity-85 transition-opacity duration-300 group-hover:opacity-100 ${
+          topStrips[highlight] || topStrips.blue
+        }`}
+      />
+      <div className="flex items-start justify-between gap-4 pt-0.5">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             {title}
           </p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <p className="mt-2 text-2xl font-black tracking-tight text-[#0B1D3A] tabular-nums sm:text-[28px]">
             {value}
           </p>
-          {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
+          {subtitle && (
+            <p className="mt-1.5 text-[11px] font-medium leading-snug text-slate-500">
+              {subtitle}
+            </p>
+          )}
         </div>
         {Icon && (
           <div
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3 ${
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border shadow-2xs transition-all duration-300 group-hover:scale-110 group-hover:-rotate-3 ${
               iconColors[highlight] || iconColors.blue
             }`}
           >

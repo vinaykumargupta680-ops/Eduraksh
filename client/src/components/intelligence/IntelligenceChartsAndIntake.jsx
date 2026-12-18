@@ -26,16 +26,14 @@ export function IntelligenceChartsRow({
   admissionAnomalyTrends = {},
 }) {
   const distEntries = [
-    { key: "Critical", label: "Critical (90–100)", color: "bg-rose-600" },
-    { key: "High", label: "High (70–89)", color: "bg-orange-500" },
-    { key: "Medium", label: "Medium (40–69)", color: "bg-amber-500" },
-    { key: "Low", label: "Low (0–39)", color: "bg-blue-600" },
+    { key: "Critical", label: "Critical (90–100)", color: "bg-gradient-to-r from-rose-600 to-rose-500", dot: "bg-rose-500" },
+    { key: "High", label: "High (70–89)", color: "bg-gradient-to-r from-orange-600 to-amber-500", dot: "bg-orange-500" },
+    { key: "Medium", label: "Medium (40–69)", color: "bg-gradient-to-r from-amber-500 to-yellow-400", dot: "bg-amber-500" },
+    { key: "Low", label: "Low (0–39)", color: "bg-gradient-to-r from-[#0F254A] to-[#2563EB]", dot: "bg-blue-600" },
   ];
-  const totalRisk = Math.max(
-    1,
-    distEntries.reduce((acc, d) => acc + (riskDistribution[d.key] || 0), 0)
-  );
-  const hasAnyRisk = distEntries.some((d) => (riskDistribution[d.key] || 0) > 0);
+  const rawTotalRisk = distEntries.reduce((acc, d) => acc + (riskDistribution[d.key] || 0), 0);
+  const totalRisk = Math.max(1, rawTotalRisk);
+  const hasAnyRisk = rawTotalRisk > 0;
 
   const trendSeries = admissionAnomalyTrends?.trendSeries || [];
   const maxAdmissions = Math.max(
@@ -47,18 +45,23 @@ export function IntelligenceChartsRow({
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
       {/* Risk Distribution Chart */}
       <div className="v22-card rounded-3xl p-5 lg:col-span-5">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
-            <BarChart3 className="h-4 w-4" />
-          </span>
-          <div>
-            <h3 className="text-sm font-extrabold text-[#0B1D3A]">
-              Active Alert Risk Distribution
-            </h3>
-            <p className="text-[11px] text-slate-500">
-              Non-resolved alerts grouped by 0–100 risk score band
-            </p>
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F254A] to-[#1D4ED8] text-[#93C5FD] shadow-xs">
+              <BarChart3 className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-extrabold text-[#0B1D3A]">
+                Active Alert Risk Distribution
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Non-resolved alerts grouped by 0–100 risk score band
+              </p>
+            </div>
           </div>
+          <span className="rounded-full bg-[#F3F6FB] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0F254A] tabular-nums">
+            {rawTotalRisk} Total
+          </span>
         </div>
 
         <div className="mt-4 space-y-3">
@@ -66,12 +69,20 @@ export function IntelligenceChartsRow({
             const count = riskDistribution[item.key] || 0;
             const widthPct = hasAnyRisk ? Math.round((count / totalRisk) * 100) : 0;
             return (
-              <div key={item.key}>
+              <div key={item.key} className="group">
                 <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700">{item.label}</span>
-                  <span className="font-bold text-[#0F254A]">{count}</span>
+                  <span className="inline-flex items-center gap-2 font-semibold text-slate-700">
+                    <span className={`h-2 w-2 rounded-full ${item.dot}`} />
+                    {item.label}
+                  </span>
+                  <span className="font-extrabold text-[#0F254A] tabular-nums">
+                    {count}{" "}
+                    <span className="text-[10px] font-semibold text-slate-400">
+                      ({widthPct}%)
+                    </span>
+                  </span>
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div className="v22-capsule-well h-2.5 w-full overflow-hidden rounded-full">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${item.color}`}
                     style={{ width: `${Math.max(count > 0 ? 6 : 0, widthPct)}%` }}
@@ -87,7 +98,7 @@ export function IntelligenceChartsRow({
       <div className="v22-card rounded-3xl p-5 lg:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F254A] text-[#93C5FD]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F254A] to-[#1D4ED8] text-[#93C5FD] shadow-xs">
               <TrendingUp className="h-4 w-4" />
             </span>
             <div>
@@ -107,28 +118,42 @@ export function IntelligenceChartsRow({
         </div>
 
         {trendSeries.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-xs text-slate-500">
+          <div className="v22-capsule-well mt-4 rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs font-medium text-slate-500">
             No admission cohorts found for statistical analysis yet.
           </div>
         ) : (
           <>
-            <div className="mt-5 flex h-36 items-end gap-2 px-1">
+            <div className="relative mt-5 flex h-36 items-end gap-2 px-1">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-5 bottom-6 flex flex-col justify-between"
+              >
+                <span className="border-t border-dashed border-slate-200/80" />
+                <span className="border-t border-dashed border-slate-200/80" />
+                <span className="border-t border-dashed border-slate-200/80" />
+              </div>
               {trendSeries.map((pt) => {
                 const hPct = Math.round((pt.admissions / maxAdmissions) * 100);
                 return (
                   <div
                     key={pt.monthKey}
-                    className="flex flex-1 flex-col items-center gap-1.5"
+                    className="group relative z-10 flex flex-1 flex-col items-center gap-1.5"
                   >
-                    <span className="text-[10px] font-bold text-[#0F254A]">
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums transition ${
+                        pt.anomalous
+                          ? "bg-rose-100 text-rose-800"
+                          : "text-[#0F254A] group-hover:bg-[#E8F0FC]"
+                      }`}
+                    >
                       {pt.admissions}
                     </span>
-                    <div className="flex h-24 w-full items-end rounded-xl bg-slate-100/80 p-1">
+                    <div className="v22-capsule-well flex h-24 w-full items-end rounded-xl p-1">
                       <div
-                        className={`w-full rounded-lg transition-all duration-500 ${
+                        className={`animate-bar-rise w-full rounded-lg transition-all duration-500 ${
                           pt.anomalous
-                            ? "bg-gradient-to-t from-rose-600 to-amber-400"
-                            : "bg-gradient-to-t from-[#0F254A] to-[#60A5FA]"
+                            ? "bg-gradient-to-t from-rose-600 to-amber-400 shadow-[0_0_12px_rgba(244,63,94,0.35)]"
+                            : "bg-gradient-to-t from-[#0F254A] via-[#1D4ED8] to-[#93C5FD]"
                         }`}
                         style={{ height: `${Math.max(8, hPct)}%` }}
                       />

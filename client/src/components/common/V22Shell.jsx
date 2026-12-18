@@ -56,20 +56,21 @@ export default function V22Shell({
       ref={shellRef}
       className="relative min-h-screen overflow-x-clip bg-[#EDF2FA] text-slate-900"
     >
-      {/* Ambient 3D Spatial Depth Scene (scroll parallax orbs + wireframe gyro rings) */}
+      {/* Ambient 3D Spatial Depth Scene (architectural blueprint grid + scroll parallax orbs + wireframe gyro rings) */}
       <div
         aria-hidden="true"
         className="scene-3d pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
+        <div className="v22-grid-backdrop absolute inset-0" />
         <div
           style={{ transform: "translate3d(0, var(--orb-drift-y, 0px), 0)" }}
-          className="absolute -top-24 -right-20 h-96 w-96 rounded-full bg-[#93C5FD]/25 blur-3xl transition-transform duration-150"
+          className="absolute -top-24 -right-20 h-96 w-96 rounded-full bg-[#93C5FD]/30 blur-3xl transition-transform duration-150"
         />
         <div
           style={{
             transform: "translate3d(0, calc(var(--orb-drift-y, 0px) * -0.7), 0)",
           }}
-          className="absolute bottom-[-8rem] left-[-6rem] h-[26rem] w-[26rem] rounded-full bg-[#1D4ED8]/10 blur-3xl transition-transform duration-150"
+          className="absolute bottom-[-8rem] left-[-6rem] h-[26rem] w-[26rem] rounded-full bg-[#1D4ED8]/14 blur-3xl transition-transform duration-150"
         />
         <div
           style={{
@@ -94,7 +95,7 @@ export default function V22Shell({
         )}
 
         {/* Desktop Compact Floating 3D Navigation Pill Rail */}
-        <aside className="animate-bento-in preserve-3d sticky top-5 z-40 hidden h-[calc(100vh-2.5rem)] w-[70px] shrink-0 flex-col items-center justify-between rounded-[32px] bg-[#0F254A] py-4 text-white shadow-[0_22px_45px_-12px_rgba(8,21,43,0.55)] ring-1 ring-[#93C5FD]/20 lg:flex">
+        <aside className="animate-bento-in preserve-3d sticky top-5 z-40 hidden h-[calc(100vh-2.5rem)] w-[72px] shrink-0 flex-col items-center justify-between rounded-[32px] bg-gradient-to-b from-[#0A1A36] via-[#0F254A] to-[#132F61] py-4 text-white shadow-[0_22px_45px_-12px_rgba(8,21,43,0.58)] ring-1 ring-[#93C5FD]/25 lg:flex">
           <button
             type="button"
             onClick={() => onSelect("dashboard")}
@@ -260,7 +261,8 @@ export default function V22Shell({
                     {title}
                   </h1>
                   {badgeLabel && (
-                    <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#1D4ED8] ring-1 ring-[#0F254A]/10 sm:px-2.5 sm:text-[10px]">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#1D4ED8] shadow-2xs ring-1 ring-[#0F254A]/10 backdrop-blur-sm sm:text-[10px]">
+                      <span className="login-pulse-dot h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
                       {badgeLabel}
                     </span>
                   )}
@@ -278,7 +280,7 @@ export default function V22Shell({
                 type="button"
                 onClick={() => onSelect(noticeTabId)}
                 aria-label="Notifications"
-                className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#0F254A] shadow-2xs ring-1 ring-[#0F254A]/8 transition hover:ring-blue-300"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#0F254A] shadow-2xs ring-1 ring-[#0F254A]/10 backdrop-blur-sm transition hover:-translate-y-0.5 hover:ring-blue-300"
               >
                 <Bell className="h-4 w-4" />
                 {noticeCount > 0 && (
@@ -291,7 +293,7 @@ export default function V22Shell({
               <button
                 type="button"
                 onClick={() => onSelect(profileTabId)}
-                className="flex items-center gap-2 rounded-full bg-white py-1 pr-3 pl-1 shadow-2xs ring-1 ring-[#0F254A]/8 transition hover:ring-blue-300"
+                className="flex items-center gap-2 rounded-full bg-white/85 py-1 pr-3 pl-1 shadow-2xs ring-1 ring-[#0F254A]/10 backdrop-blur-sm transition hover:-translate-y-0.5 hover:ring-blue-300"
               >
                 {avatarUrl ? (
                   <img
