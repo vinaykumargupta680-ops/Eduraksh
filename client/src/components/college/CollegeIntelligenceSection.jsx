@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   BrainCircuit,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -10,6 +11,7 @@ import {
   Play,
   Search,
   ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import StatCard from "../common/StatCard";
@@ -18,6 +20,7 @@ import SectionBar from "../common/SectionBar";
 import IntelligenceAlertModal from "../intelligence/IntelligenceAlertModal";
 import SeatIntakeModal from "../intelligence/SeatIntakeModal";
 import {
+  HistoricalRiskTrendsPanel,
   IntelligenceChartsRow,
   RiskScoreBadge,
   SeatIntakeComparisonPanel,
@@ -113,9 +116,16 @@ export default function CollegeIntelligenceSection({ instituteId }) {
       header: "Status",
       key: "reviewStatus",
       render: (row) => (
-        <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0F254A]">
-          {row.reviewStatus}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0F254A]">
+            {row.reviewStatus}
+          </span>
+          {row.escalatedToAdmin && (
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+              Escalated
+            </span>
+          )}
+        </div>
       ),
     },
     {
@@ -232,11 +242,79 @@ export default function CollegeIntelligenceSection({ instituteId }) {
         />
       </div>
 
+      {/* Campus Governance & Compliance Readiness */}
+      {overview?.campusCompliance && (
+        <div className="v22-card rounded-3xl p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F254A] to-[#1D4ED8] text-[#93C5FD]">
+                <ShieldCheck className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-extrabold text-[#0B1D3A]">
+                  Campus Governance &amp; Compliance Readiness
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  5-pillar readiness index (0–100) evaluated purely from approved status, academic schema, seat intake, and open alerts
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span
+                className={`rounded-full border px-3 py-1 text-xs font-extrabold ${
+                  overview.campusCompliance.complianceScore >= 80
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : overview.campusCompliance.complianceScore >= 55
+                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      : "border-rose-200 bg-rose-50 text-rose-700"
+                }`}
+              >
+                {overview.campusCompliance.complianceScore}/100 · {overview.campusCompliance.complianceBand}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {[
+              { label: "Portal Approval", val: overview.campusCompliance.pillars?.portalApproval?.score },
+              { label: "Academic Schema", val: overview.campusCompliance.pillars?.academicConfig?.score },
+              { label: "Seat Intake Config", val: overview.campusCompliance.pillars?.seatIntakeGovernance?.score },
+              { label: "Student Verification", val: overview.campusCompliance.pillars?.studentIdentityReadiness?.score },
+              { label: "Alert Standing", val: overview.campusCompliance.pillars?.riskAndExcessStanding?.score },
+            ].map((p) => (
+              <div key={p.label} className="v22-subcard rounded-2xl px-3 py-2">
+                <p className="text-[10.5px] font-semibold text-slate-500">{p.label}</p>
+                <p className="mt-0.5 text-base font-black text-[#0F254A]">
+                  {p.val ?? 0} <span className="text-[10.5px] font-semibold text-slate-400">/ 20</span>
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {(overview.campusCompliance.remediationChecklist || []).length > 0 && (
+            <div className="mt-3 rounded-2xl border border-blue-100 bg-blue-50/60 px-3.5 py-2.5">
+              <p className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-[#0F254A]">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                Recommended Compliance Actions
+              </p>
+              <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-slate-700">
+                {overview.campusCompliance.remediationChecklist.slice(0, 4).map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Charts */}
       <IntelligenceChartsRow
         riskDistribution={overview?.riskDistribution}
         admissionAnomalyTrends={overview?.admissionAnomalyTrends}
       />
+
+      {/* Historical Campus Risk Trends */}
+      <HistoricalRiskTrendsPanel riskTrends={overview?.riskTrends} />
 
       {/* Seat Intake */}
       <SeatIntakeComparisonPanel

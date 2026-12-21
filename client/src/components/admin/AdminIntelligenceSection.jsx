@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Database,
   Eye,
+  FileDown,
   FileWarning,
   Play,
   Search,
@@ -20,6 +21,7 @@ import SectionBar from "../common/SectionBar";
 import IntelligenceAlertModal from "../intelligence/IntelligenceAlertModal";
 import SeatIntakeModal from "../intelligence/SeatIntakeModal";
 import {
+  HistoricalRiskTrendsPanel,
   IntelligenceChartsRow,
   RiskScoreBadge,
   SeatIntakeComparisonPanel,
@@ -106,6 +108,27 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
     }
   };
 
+  const handleExportEvidenceReport = async () => {
+    try {
+      const bundle = await apaarApi.exportComplianceEvidenceReport({
+        scope: dataScope,
+        ...(instituteId && instituteId !== "All" ? { instituteId } : {}),
+      });
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+        type: "application/json;charset=utf-8;",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `eduraksh-intelligence-evidence-${dataScope}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Zero-PII governance & intelligence evidence bundle exported");
+    } catch (err) {
+      toast.error(err?.message || "Could not export governance evidence bundle");
+    }
+  };
+
   const kpis = overview?.kpis || {};
   const lastScan = overview?.lastScan;
 
@@ -188,6 +211,26 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
       ),
     },
     { header: "Avg Score", key: "avgRiskScore", accessor: "avgRiskScore" },
+    {
+      header: "Compliance Readiness",
+      key: "complianceScore",
+      render: (row) =>
+        row.complianceScore !== null && row.complianceScore !== undefined ? (
+          <span
+            className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${
+              row.complianceScore >= 80
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                : row.complianceScore >= 55
+                  ? "border-amber-200 bg-amber-50 text-amber-800"
+                  : "border-rose-200 bg-rose-50 text-rose-700"
+            }`}
+          >
+            {row.complianceScore}/100 · {row.complianceBand}
+          </span>
+        ) : (
+          <span className="text-xs text-slate-400">—</span>
+        ),
+    },
   ];
 
   return (
@@ -211,15 +254,25 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
         </div>
 
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <button
-            type="button"
-            disabled={scanning}
-            onClick={handleRunScan}
-            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#0F254A] to-[#1D4ED8] px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
-          >
-            <Play className="h-3.5 w-3.5" />
-            {scanning ? "Scanning MongoDB Cohorts..." : "Run Intelligence Scan"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportEvidenceReport}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-[#0F254A] shadow-xs transition hover:bg-[#E8F0FC]"
+            >
+              <FileDown className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              Export Evidence Bundle
+            </button>
+            <button
+              type="button"
+              disabled={scanning}
+              onClick={handleRunScan}
+              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#0F254A] to-[#1D4ED8] px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {scanning ? "Scanning MongoDB Cohorts..." : "Run Intelligence Scan"}
+            </button>
+          </div>
           <p className="text-[11px] font-medium text-slate-500">
             Last Full Scan:{" "}
             {overview?.lastFullScan?.completedAt
@@ -333,6 +386,9 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
         riskDistribution={overview?.riskDistribution}
         admissionAnomalyTrends={overview?.admissionAnomalyTrends}
       />
+
+      {/* Historical Risk Trends */}
+      <HistoricalRiskTrendsPanel riskTrends={overview?.riskTrends} />
 
       {/* Seat Intake Comparison */}
       <SeatIntakeComparisonPanel

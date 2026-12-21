@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ShieldCheck,
   AlertTriangle,
@@ -26,9 +26,38 @@ const SENSITIVE_ACTIONS = new Set([
   "VERIFICATION_REVIEWED",
   "DOCUMENT_REVIEWED",
   "DEMO_DATABASE_RESET",
+  "INTELLIGENCE_ALERT_REVIEWED",
+  "INTELLIGENCE_ALERT_ESCALATED",
+  "INTELLIGENCE_SCAN_COMPLETED",
+  "SEAT_INTAKE_CONFIGURED",
+  "SEAT_INTAKE_VERIFICATION_UPDATED",
+  "COMPLIANCE_EVIDENCE_EXPORTED",
+  "CORRECTION_REQUEST_APPROVED",
+  "CORRECTION_REQUEST_REJECTED",
+  "UNAUTHORIZED_MODIFICATION_BLOCKED",
+  "IDENTITY_MODIFIED_RESET",
+  "QR_REVOKED",
 ]);
 
 function getComplianceBadge(inst) {
+  if (inst.complianceScore !== null && inst.complianceScore !== undefined) {
+    if (inst.complianceScore < 55 || inst.status === "rejected") {
+      return {
+        label: inst.complianceBand || "Needs Remediation",
+        cls: "bg-rose-50 text-rose-700 border-rose-200",
+      };
+    }
+    if (inst.complianceScore < 80 || inst.status === "pending") {
+      return {
+        label: inst.complianceBand || "Moderate Gaps",
+        cls: "bg-amber-50 text-amber-700 border-amber-200",
+      };
+    }
+    return {
+      label: inst.complianceBand || "Strong Readiness",
+      cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    };
+  }
   if (inst.status === "rejected" || inst.pendingActionsCount > 1) {
     return {
       label: "Action Required",
@@ -57,12 +86,33 @@ export default function AdminComplianceSection({
   documents = [],
   auditLogs = [],
   consentEvents = [],
+  dataScope = "all",
   onUpdated,
 }) {
   const { user } = useAuth();
+  const [liveCompliance, setLiveCompliance] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    apaarApi
+      .getComplianceSummary({ scope: dataScope })
+      .then((res) => {
+        if (!cancelled) setLiveCompliance(res);
+      })
+      .catch(() => {
+        // Fallback smoothly to dashboard props if compliance call is unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dataScope]);
 
   const complianceRows = useMemo(() => {
+    const serverMap = new Map(
+      (liveCompliance?.rows || []).map((r) => [r.instituteId, r])
+    );
     return institutes.map((inst) => {
+      const serverRow = serverMap.get(inst.id);
       const instStudents = students.filter((s) => s.instituteId === inst.id);
       const instDocs = documents.filter((d) => d.instituteId === inst.id);
       const unverified = instStudents.filter(
@@ -80,15 +130,29 @@ export default function AdminComplianceSection({
       const missingDocsStudents = instStudents.filter(
         (s) => !s.documents || s.documents.length < 3
       ).length;
+      const openAlerts =
+        (serverRow?.pillars?.riskAndExcessStanding?.openCritical || 0) +
+        (serverRow?.pillars?.riskAndExcessStanding?.openHigh || 0);
       return {
         ...inst,
         verifiedPct,
         docsSubmitted: instDocs.length,
         missingDocsStudents,
-        pendingActionsCount: unverified + flaggedDocs + (inst.status !== "approved" ? 1 : 0),
+        complianceScore: serverRow?.complianceScore ?? null,
+        complianceBand: serverRow?.complianceBand ?? "",
+        hasGradingScale: serverRow?.pillars?.academicConfig?.hasGradingScale ?? null,
+        hasDefaultCredits: serverRow?.pillars?.academicConfig?.hasDefaultCredits ?? null,
+        configuredIntakePrograms:
+          serverRow?.pillars?.seatIntakeGovernance?.configuredPrograms ?? null,
+        openCritHighAlerts: openAlerts,
+        pendingActionsCount:
+          unverified +
+          flaggedDocs +
+          openAlerts +
+          (inst.status !== "approved" ? 1 : 0),
       };
     });
-  }, [institutes, students, documents]);
+  }, [institutes, students, documents, liveCompliance]);
 
   const incompleteSummary = useMemo(() => {
     const unverifiedStudents = students.filter(
@@ -135,8 +199,13 @@ export default function AdminComplianceSection({
       "Institution",
       "Code",
       "PortalStatus",
+      "ReadinessScore",
       "Students",
       "VerificationCompletionPct",
+      "GradingConfigured",
+      "DefaultCreditsConfigured",
+      "SeatIntakePrograms",
+      "OpenCritHighAlerts",
       "DocumentsSubmitted",
       "PendingActions",
       "ComplianceStatus",
@@ -145,8 +214,13 @@ export default function AdminComplianceSection({
       `"${r.name}"`,
       r.code,
       r.status,
+      r.complianceScore ?? "N/A",
       r.studentsCount,
       `${r.verifiedPct}%`,
+      r.hasGradingScale === null ? "N/A" : r.hasGradingScale ? "Yes" : "No",
+      r.hasDefaultCredits === null ? "N/A" : r.hasDefaultCredits ? "Yes" : "No",
+      r.configuredIntakePrograms ?? "N/A",
+      r.openCritHighAlerts ?? 0,
       r.docsSubmitted,
       r.pendingActionsCount,
       `"${getComplianceBadge(r).label}"`,
@@ -156,11 +230,11 @@ export default function AdminComplianceSection({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "eduraksh-compliance-summary.csv";
+    link.download = `eduraksh-compliance-summary-${dataScope}.csv`;
     link.click();
     URL.revokeObjectURL(url);
 
-    await apaarApi.logAdminExport("CSV", "Institutional Compliance Summary", user);
+    await apaarApi.logAdminExport("CSV", `Institutional Compliance Summary (${dataScope})`, user);
     toast.success("Compliance summary exported (logged to Audit Trail)");
     onUpdated?.();
   };
@@ -177,6 +251,24 @@ export default function AdminComplianceSection({
           </p>
         </div>
       ),
+    },
+    {
+      header: "Readiness Index",
+      key: "complianceScore",
+      render: (row) =>
+        row.complianceScore !== null ? (
+          <div className="text-xs">
+            <p className="font-extrabold text-[#0F254A]">{row.complianceScore}/100</p>
+            <p className="text-[10.5px] text-slate-500">
+              {row.hasGradingScale ? "Grading OK" : "No Scale"} ·{" "}
+              {row.configuredIntakePrograms > 0
+                ? `${row.configuredIntakePrograms} Intake(s)`
+                : "0 Intakes"}
+            </p>
+          </div>
+        ) : (
+          <span className="text-xs text-slate-400">—</span>
+        ),
     },
     {
       header: "Verification Rate",
