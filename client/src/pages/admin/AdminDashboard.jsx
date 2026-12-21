@@ -246,6 +246,7 @@ export default function AdminDashboard() {
             documents={data.documents}
             auditLogs={data.auditLogs}
             consentEvents={data.consentEvents}
+            dataScope={dataScope}
             onUpdated={loadData}
           />
         );

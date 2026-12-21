@@ -4,7 +4,10 @@ import { createRateLimiter } from "../middleware/rateLimit.js";
 import { Institution } from "../models/Institution.js";
 import { IntelligenceAlert } from "../models/IntelligenceAlert.js";
 import { IntelligenceReview } from "../models/IntelligenceReview.js";
+import { RiskTrendSnapshot } from "../models/RiskTrendSnapshot.js";
 import { SeatIntake } from "../models/SeatIntake.js";
+import { buildComplianceSummary } from "../services/complianceService.js";
+import { buildMongoScopeFilter, normalizeDatasetScope } from "../services/datasetScopeService.js";
 import {
   buildAdminIntelligenceOverview,
   buildInstituteIntelligenceOverview,
@@ -206,16 +209,168 @@ router.patch(
       const newStatus = String(req.body?.status || "").trim();
       const evidenceSummary = String(req.body?.evidenceSummary || "").trim();
       const reviewNotes = String(req.body?.reviewNotes || "").trim();
+      const reasonCode = String(req.body?.reasonCode || "").trim();
+      const evidenceRefs = Array.isArray(req.body?.evidenceRefs) ? req.body.evidenceRefs : [];
+      const checklist = req.body?.checklist && typeof req.body.checklist === "object" ? req.body.checklist : {};
+      const escalatedToAdmin = Boolean(req.body?.escalatedToAdmin);
 
       const result = await reviewIntelligenceAlert({
         alertId: req.params.alertId,
         newStatus,
         evidenceSummary,
         reviewNotes,
+        reasonCode,
+        evidenceRefs,
+        checklist,
+        escalatedToAdmin,
         reviewer: req.user,
       });
 
       res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.get(
+  "/trends",
+  requireAuth,
+  requireRole("admin", "institute"),
+  async (req, res, next) => {
+    try {
+      const isAdmin = req.user.role === "admin" || req.user.role === "aicte";
+      const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 16));
+      if (!isAdmin) {
+        const requestedInst = String(req.query.instituteId || "").trim();
+        if (requestedInst && requestedInst !== req.user.instituteId) {
+          throw new HttpError(403, "Forbidden: outside your institution scope");
+        }
+        const docs = await RiskTrendSnapshot.find({
+          scope: "institution",
+          instituteId: req.user.instituteId,
+        })
+          .sort({ scannedAt: -1 })
+          .limit(limit)
+          .lean();
+        return res.json({ trends: docs.reverse().map(stripMongoMeta) });
+      }
+
+      const scope = normalizeDatasetScope(req.query.scope || "all");
+      const instituteId = String(req.query.instituteId || "").trim();
+      const filter = instituteId
+        ? { scope: "institution", instituteId }
+        : { scope, instituteId: null };
+      const docs = await RiskTrendSnapshot.find(filter)
+        .sort({ scannedAt: -1 })
+        .limit(limit)
+        .lean();
+      return res.json({ trends: docs.reverse().map(stripMongoMeta) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.get(
+  "/compliance",
+  requireAuth,
+  requireRole("admin", "institute"),
+  async (req, res, next) => {
+    try {
+      const isAdmin = req.user.role === "admin" || req.user.role === "aicte";
+      if (!isAdmin) {
+        const requestedInst = String(req.query.instituteId || "").trim();
+        if (requestedInst && requestedInst !== req.user.instituteId) {
+          throw new HttpError(403, "Forbidden: outside your institution scope");
+        }
+        if (!req.user.instituteId) {
+          throw new HttpError(403, "No institution assigned to this account");
+        }
+        const summary = await buildComplianceSummary({
+          instituteId: req.user.instituteId,
+          includeCrossInstitution: false,
+        });
+        return res.json(summary);
+      }
+
+      const scope = normalizeDatasetScope(req.query.scope || "all");
+      const targetInst = String(req.query.instituteId || "").trim();
+      const summary = await buildComplianceSummary({
+        scope,
+        instituteId: targetInst && targetInst !== "All" ? targetInst : null,
+        includeCrossInstitution: true,
+      });
+      return res.json(summary);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.get(
+  "/compliance/export",
+  requireAuth,
+  requireRole("admin", "institute"),
+  async (req, res, next) => {
+    try {
+      const isAdmin = req.user.role === "admin" || req.user.role === "aicte";
+      const scope = isAdmin ? normalizeDatasetScope(req.query.scope || "all") : "institution";
+      const targetInst = isAdmin
+        ? String(req.query.instituteId || "").trim()
+        : req.user.instituteId;
+
+      if (!isAdmin && req.query.instituteId && req.query.instituteId !== req.user.instituteId) {
+        throw new HttpError(403, "Forbidden: outside your institution scope");
+      }
+
+      const summary = await buildComplianceSummary({
+        scope: isAdmin ? scope : "all",
+        instituteId: targetInst && targetInst !== "All" ? targetInst : null,
+        includeCrossInstitution: isAdmin,
+      });
+
+      const alertsFilter = isAdmin
+        ? {
+            ...buildMongoScopeFilter(scope),
+            ...(targetInst && targetInst !== "All"
+              ? { $or: [{ instituteId: targetInst }, { relatedInstituteIds: targetInst }] }
+              : {}),
+            reviewStatus: {
+              $nin: ["False Positive", "Resolved", "Superseded", "Out of Scope"],
+            },
+          }
+        : {
+            instituteId: req.user.instituteId,
+            crossInstitution: false,
+            reviewStatus: {
+              $nin: ["False Positive", "Resolved", "Superseded", "Out of Scope"],
+            },
+          };
+
+      const activeAlerts = await IntelligenceAlert.find(alertsFilter)
+        .select("id category riskScore riskCategory reviewStatus escalatedToAdmin detectedAt maskedApaars ruleVersion")
+        .sort({ riskScore: -1 })
+        .limit(50)
+        .lean();
+
+      await appendAuditLog({
+        actorName: req.user.name,
+        actorRole: isAdmin ? "ADMIN" : "INSTITUTE",
+        action: "COMPLIANCE_EVIDENCE_EXPORTED",
+        target: targetInst && targetInst !== "All" ? targetInst : `Scope:${scope}`,
+        details: `Exported zero-PII compliance & intelligence evidence report (${summary.rows.length} campus rows, ${activeAlerts.length} active alert refs).`,
+        instituteId: isAdmin ? null : req.user.instituteId,
+      });
+
+      return res.json({
+        generatedAt: new Date().toISOString(),
+        ruleVersion: "2.0.0-rules",
+        officialApisConnected: false,
+        piiExposed: false,
+        ...summary,
+        activeAlertRefs: activeAlerts.map(stripMongoMeta),
+      });
     } catch (err) {
       next(err);
     }

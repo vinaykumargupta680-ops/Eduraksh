@@ -27,6 +27,19 @@ const STATUS_OPTIONS = [
   "Out of Scope",
 ];
 
+const REASON_CODE_OPTIONS = [
+  { value: "", label: "Optional Rationale Category..." },
+  { value: "confirmed_duplicate", label: "Confirmed Duplicate / Collision" },
+  { value: "legitimate_transfer", label: "Verified Legitimate Campus Transfer" },
+  { value: "permitted_dual_enrollment", label: "Permitted Dual Enrollment" },
+  { value: "family_shared_contact", label: "Family / Household Shared Contact" },
+  { value: "common_name_coincidence", label: "Common Name + DOB Coincidence" },
+  { value: "data_entry_typo", label: "Campus Clerical / Data Entry Typo" },
+  { value: "intake_reconciled", label: "Seat Intake Reconciled / Renewed" },
+  { value: "escalated_for_regulator", label: "Escalated for Regulatory Review" },
+  { value: "other", label: "Other (Described in Notes)" },
+];
+
 export default function IntelligenceAlertModal({
   alertId,
   isOpen,
@@ -37,8 +50,13 @@ export default function IntelligenceAlertModal({
   const [alert, setAlert] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [nextStatus, setNextStatus] = useState("Under Review");
+  const [reasonCode, setReasonCode] = useState("");
   const [evidenceSummary, setEvidenceSummary] = useState("");
   const [reviewNotes, setReviewNotes] = useState("");
+  const [identityDocsChecked, setIdentityDocsChecked] = useState(false);
+  const [nodalOfficerVerified, setNodalOfficerVerified] = useState(false);
+  const [dualEnrollmentOrTransferChecked, setDualEnrollmentOrTransferChecked] = useState(false);
+  const [escalatedToAdmin, setEscalatedToAdmin] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -52,8 +70,13 @@ export default function IntelligenceAlertModal({
         setAlert(res.alert || null);
         setReviews(res.reviews || []);
         setNextStatus(res.alert?.reviewStatus || "Under Review");
+        setReasonCode(res.alert?.lastReasonCode || "");
         setEvidenceSummary("");
         setReviewNotes("");
+        setIdentityDocsChecked(false);
+        setNodalOfficerVerified(false);
+        setDualEnrollmentOrTransferChecked(false);
+        setEscalatedToAdmin(Boolean(res.alert?.escalatedToAdmin));
         setError("");
       })
       .catch((err) => {
@@ -79,8 +102,10 @@ export default function IntelligenceAlertModal({
   const isUnchangedReviewSubmission =
     Boolean(alert) &&
     nextStatus === alert.reviewStatus &&
+    !(escalatedToAdmin && !alert.escalatedToAdmin) &&
     !reviewNotes.trim() &&
-    !evidenceSummary.trim();
+    !evidenceSummary.trim() &&
+    reasonCode === (alert.lastReasonCode || "");
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
@@ -120,14 +145,25 @@ export default function IntelligenceAlertModal({
     try {
       const res = await apaarApi.reviewIntelligenceAlert(alert.id, {
         status: nextStatus,
+        reasonCode,
         evidenceSummary: cleanEvidence,
         reviewNotes: cleanNotes,
+        checklist: {
+          identityDocsChecked,
+          nodalOfficerVerified,
+          dualEnrollmentOrTransferChecked,
+        },
+        escalatedToAdmin,
       });
       setAlert(res.alert);
       setReviews((prev) => [res.review, ...prev]);
       setEvidenceSummary("");
       setReviewNotes("");
-      toast.success(`Alert updated to ${nextStatus} (logged to audit trail)`);
+      toast.success(
+        escalatedToAdmin && !alert.escalatedToAdmin
+          ? `Alert escalated & updated to ${nextStatus}`
+          : `Alert updated to ${nextStatus} (logged to audit trail)`
+      );
       onReviewed?.();
     } catch (err) {
       const msg =
@@ -176,12 +212,20 @@ export default function IntelligenceAlertModal({
                 <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                   Status: {alert.reviewStatus}
                 </span>
+                {alert.escalatedToAdmin && (
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                    Escalated to Admin
+                  </span>
+                )}
               </div>
               <p className="text-[11px] text-slate-500">
                 Alert ID: <code>{alert.id}</code> · Rule Version:{" "}
                 <code>{alert.ruleVersion}</code> · Occurrences:{" "}
                 <strong>{alert.occurrenceCount || 1}</strong> · Detected:{" "}
                 {alert.detectedAt ? new Date(alert.detectedAt).toLocaleString() : "N/A"}
+                {alert.slaDueAt && !SENSITIVE_FINAL_STATUSES.includes(alert.reviewStatus)
+                  ? ` · Triage Target: ${new Date(alert.slaDueAt).toLocaleDateString()}`
+                  : ""}
               </p>
             </div>
           </div>
@@ -294,7 +338,7 @@ export default function IntelligenceAlertModal({
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-[10px] font-bold tracking-wider text-slate-600 uppercase">
                   Review Status
@@ -313,16 +357,71 @@ export default function IntelligenceAlertModal({
               </div>
               <div>
                 <label className="mb-1 block text-[10px] font-bold tracking-wider text-slate-600 uppercase">
+                  Rationale Category
+                </label>
+                <select
+                  value={reasonCode}
+                  onChange={(e) => setReasonCode(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-[#1D4ED8]/30"
+                >
+                  {REASON_CODE_OPTIONS.map((opt) => (
+                    <option key={opt.value || "none"} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-bold tracking-wider text-slate-600 uppercase">
                   Supporting Evidence Ref
                 </label>
                 <input
                   type="text"
                   value={evidenceSummary}
                   onChange={(e) => setEvidenceSummary(e.target.value)}
-                  placeholder="e.g. Admission Register #2025-44 / Doc checked"
+                  placeholder="e.g. Admission Register #2025-44"
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-[#1D4ED8]/30"
                 />
               </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3 pt-0.5 text-[11px] font-medium text-slate-700">
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={identityDocsChecked}
+                  onChange={(e) => setIdentityDocsChecked(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-[#1D4ED8]"
+                />
+                Identity Docs Checked
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={nodalOfficerVerified}
+                  onChange={(e) => setNodalOfficerVerified(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-[#1D4ED8]"
+                />
+                Nodal Officer Confirmed
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={dualEnrollmentOrTransferChecked}
+                  onChange={(e) => setDualEnrollmentOrTransferChecked(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-[#1D4ED8]"
+                />
+                Transfer / Dual-Enrollment Checked
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-amber-800">
+                <input
+                  type="checkbox"
+                  checked={escalatedToAdmin}
+                  onChange={(e) => setEscalatedToAdmin(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-amber-400 text-amber-600"
+                />
+                Escalate to Platform Admin
+              </label>
             </div>
 
             <div>
@@ -375,6 +474,16 @@ export default function IntelligenceAlertModal({
                       <span className="font-normal text-slate-600">
                         {rev.reviewerName} ({rev.reviewerRole})
                       </span>
+                      {rev.reasonCode && (
+                        <span className="ml-2 rounded-full bg-[#E8F0FC] px-2 py-0.5 text-[10px] font-bold text-[#0F254A]">
+                          {rev.reasonCode}
+                        </span>
+                      )}
+                      {rev.escalatedToAdmin && (
+                        <span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          Escalated
+                        </span>
+                      )}
                     </p>
                     {rev.evidenceSummary && (
                       <p className="text-slate-600">Evidence: {rev.evidenceSummary}</p>

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getIntelligenceProviderStatus } from "../integrations/intelligenceProvider.js";
 import { env } from "../config/env.js";
 import { AcademicRecord } from "../models/AcademicRecord.js";
+import { Document } from "../models/Document.js";
 import { DuplicateAttempt } from "../models/DuplicateAttempt.js";
 import { Institution } from "../models/Institution.js";
 import { IntelligenceAlert } from "../models/IntelligenceAlert.js";
@@ -9,6 +10,7 @@ import { IntelligenceReview } from "../models/IntelligenceReview.js";
 import { IntelligenceScan } from "../models/IntelligenceScan.js";
 import { ProfileCorrectionRequest } from "../models/ProfileCorrectionRequest.js";
 import { RiskAssessment } from "../models/RiskAssessment.js";
+import { RiskTrendSnapshot } from "../models/RiskTrendSnapshot.js";
 import { SeatIntake } from "../models/SeatIntake.js";
 import { Student } from "../models/Student.js";
 import {
@@ -23,6 +25,18 @@ import {
 } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 import {
+  buildPhoneticYearBucketKey,
+  classifyDobRelation,
+  computeNameSimilarity,
+  evaluateAdvancedNameMatch,
+  jaroWinklerSimilarity,
+  normalizeDob,
+  normalizePhoneticName,
+  normalizeStudentName,
+  tokenOverlapSimilarity,
+} from "../utils/identityMatcher.js";
+import { evaluateInstitutionCompliance } from "./complianceService.js";
+import {
   buildMongoScopeFilter,
   classifyRecordDatasetPartition,
   classifyStudentProvenance,
@@ -32,9 +46,19 @@ import {
 import { hashApaarId, hasValidIdentitySnapshot } from "./integrityService.js";
 import { appendAuditLog } from "./studentService.js";
 
-export { classifyStudentProvenance };
+export {
+  classifyDobRelation,
+  classifyStudentProvenance,
+  computeNameSimilarity,
+  evaluateAdvancedNameMatch,
+  jaroWinklerSimilarity,
+  normalizeDob,
+  normalizePhoneticName,
+  normalizeStudentName,
+  tokenOverlapSimilarity,
+};
 
-export const INTELLIGENCE_RULE_VERSION = "1.1.0-rules";
+export const INTELLIGENCE_RULE_VERSION = "2.0.0-rules";
 export const MODEL_DISCLAIMER =
   "Explainable rule-based and statistical risk indicator (0-100 prioritization score). Not a trained machine learning model, not a probability of fraud, and not official APAAR/AICTE government verification.";
 
@@ -158,110 +182,7 @@ export const RISK_RULES = {
   },
 };
 
-const HONORIFICS_RE = /^(mr|mrs|ms|miss|dr|prof|shri|smt|kumari)\.?$/i;
-
-export function normalizeStudentName(name = "") {
-  const cleaned = String(name || "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .trim();
-  if (!cleaned) return "";
-  const tokens = cleaned
-    .split(/\s+/)
-    .filter((tok) => tok && !HONORIFICS_RE.test(tok));
-  return tokens.join(" ");
-}
-
-export function normalizeDob(dob = "") {
-  const raw = String(dob || "").trim();
-  if (!raw) return "";
-  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
-  const parsed = new Date(raw);
-  if (Number.isNaN(parsed.getTime())) return raw.toLowerCase();
-  return parsed.toISOString().slice(0, 10);
-}
-
-/**
- * Deterministic Jaro-Winkler similarity score in [0, 1].
- */
-export function jaroWinklerSimilarity(leftRaw = "", rightRaw = "") {
-  const s1 = String(leftRaw || "");
-  const s2 = String(rightRaw || "");
-  if (!s1 || !s2) return 0;
-  if (s1 === s2) return 1;
-
-  const len1 = s1.length;
-  const len2 = s2.length;
-  const matchWindow = Math.max(0, Math.floor(Math.max(len1, len2) / 2) - 1);
-  const s1Matches = new Array(len1).fill(false);
-  const s2Matches = new Array(len2).fill(false);
-
-  let matches = 0;
-  for (let i = 0; i < len1; i++) {
-    const start = Math.max(0, i - matchWindow);
-    const end = Math.min(i + matchWindow + 1, len2);
-    for (let j = start; j < end; j++) {
-      if (s2Matches[j] || s1[i] !== s2[j]) continue;
-      s1Matches[i] = true;
-      s2Matches[j] = true;
-      matches++;
-      break;
-    }
-  }
-  if (matches === 0) return 0;
-
-  let k = 0;
-  let transpositions = 0;
-  for (let i = 0; i < len1; i++) {
-    if (!s1Matches[i]) continue;
-    while (!s2Matches[k]) k++;
-    if (s1[i] !== s2[k]) transpositions++;
-    k++;
-  }
-
-  const jaro =
-    (matches / len1 + matches / len2 + (matches - transpositions / 2) / matches) /
-    3;
-
-  let prefix = 0;
-  for (let i = 0; i < Math.min(4, len1, len2); i++) {
-    if (s1[i] === s2[i]) prefix++;
-    else break;
-  }
-
-  return Math.min(1, jaro + prefix * 0.1 * (1 - jaro));
-}
-
-export function tokenOverlapSimilarity(leftRaw = "", rightRaw = "") {
-  const t1 = normalizeStudentName(leftRaw).split(" ").filter(Boolean);
-  const t2 = normalizeStudentName(rightRaw).split(" ").filter(Boolean);
-  if (t1.length === 0 || t2.length === 0) return 0;
-  const set1 = new Set(t1);
-  const set2 = new Set(t2);
-  let intersect = 0;
-  for (const tok of set1) {
-    if (set2.has(tok)) intersect++;
-  }
-  const union = new Set([...set1, ...set2]).size;
-  return union > 0 ? intersect / union : 0;
-}
-
-export function computeNameSimilarity(nameA = "", nameB = "") {
-  const normA = normalizeStudentName(nameA);
-  const normB = normalizeStudentName(nameB);
-  if (!normA || !normB) return 0;
-  if (normA === normB) return 1;
-
-  const jw = jaroWinklerSimilarity(normA, normB);
-  const sortedA = normA.split(" ").sort().join(" ");
-  const sortedB = normB.split(" ").sort().join(" ");
-  const jwSorted = jaroWinklerSimilarity(sortedA, sortedB);
-  const tokSim = tokenOverlapSimilarity(normA, normB);
-
-  return Number(Math.max(jw, jwSorted * 0.96, tokSim * 0.95).toFixed(4));
-}
+// Identity matching helpers are provided by ../utils/identityMatcher.js
 
 export function validateApaarSyntax(apaarId = "") {
   const cleaned = String(apaarId || "").trim();
@@ -565,7 +486,7 @@ export function getStudentDatasetPartition(student) {
   return classifyRecordDatasetPartition(student);
 }
 
-export function evaluatePairSignals(a, b, extraReason = "") {
+export function evaluatePairSignals(a, b, extraReasonOrOptions = "") {
   if (!a || !b || a.id === b.id) {
     return { signals: [], evidenceRefs: [], crossInstitution: false, sameEnrollmentSameInst: false, sameApaar: false };
   }
@@ -573,10 +494,19 @@ export function evaluatePairSignals(a, b, extraReason = "") {
     return { signals: [], evidenceRefs: [], crossInstitution: false, sameEnrollmentSameInst: false, sameApaar: false };
   }
 
-  const sim = computeNameSimilarity(a.name, b.name);
-  const dobMatch =
-    Boolean(normalizeDob(a.dob)) &&
-    normalizeDob(a.dob) === normalizeDob(b.dob);
+  const opts =
+    typeof extraReasonOrOptions === "object" && extraReasonOrOptions !== null
+      ? extraReasonOrOptions
+      : { extraReason: String(extraReasonOrOptions || "") };
+  const extraReason = opts.extraReason || "";
+
+  const nameMatch = evaluateAdvancedNameMatch(a.name, b.name, {
+    cohortNameFreqMap: opts.cohortNameFreqMap || null,
+    cohortSize: Number(opts.cohortSize || 0),
+  });
+  const sim = nameMatch.compositeSimilarity;
+  const dobRel = classifyDobRelation(a.dob, b.dob);
+  const dobMatch = dobRel.matched;
   const sameEmail =
     Boolean(a.email && b.email) &&
     String(a.email).trim().toLowerCase() === String(b.email).trim().toLowerCase();
@@ -618,27 +548,51 @@ export function evaluatePairSignals(a, b, extraReason = "") {
     });
   }
   if (hasContactOverlap) {
+    const possibleFamilyMobileOnly =
+      sameMobile && !sameEmail && !sameApaar && dobRel.relation === "conflict" && sim < 0.65;
     signals.push({
       code: "SHARED_CONTACT_SIGNAL",
       detail: sameEmail && sameMobile
         ? "Shared email and mobile number across records (supporting indicator only)."
         : sameEmail
           ? "Shared email address across records (supporting indicator only)."
-          : "Shared mobile number across records (supporting indicator only).",
-    });
-  }
-  if (sim >= 0.84 && dobMatch) {
-    signals.push({
-      code: "SIMILAR_NAME_MATCHING_DOB",
-      detail: `Normalized name similarity ${(sim * 100).toFixed(0)}% with matching date of birth.`,
+          : possibleFamilyMobileOnly
+            ? "Shared mobile number across distinct names and DOBs (possible family/guardian contact; Low priority)."
+            : "Shared mobile number across records (supporting indicator only).",
     });
   }
 
-  // Conflicting simultaneous program escalation REQUIRES independent corroboration beyond name + DOB alone
+  const nearDobNameAligned =
+    (dobRel.relation === "exact" && sim >= 0.84) ||
+    (dobRel.relation === "swapped_day_month" && sim >= 0.86) ||
+    (dobRel.relation === "single_digit_typo" && sim >= 0.9 && hasContactOverlap);
+
+  if (nearDobNameAligned) {
+    const modeNotes = [];
+    if (nameMatch.initialAligned) modeNotes.push("initial expansion match");
+    else if (nameMatch.phoneticScore >= 0.9 && nameMatch.exactScore < 0.84) {
+      modeNotes.push("phonetic transliteration match");
+    }
+    if (dobRel.relation === "swapped_day_month") modeNotes.push("swapped DOB day/month");
+    if (dobRel.relation === "single_digit_typo") modeNotes.push("near-DOB typo");
+    if (nameMatch.commonNameGuard) {
+      modeNotes.push(`common-name frequency guard (${nameMatch.normalizedNameFreq} cohort matches)`);
+    }
+    signals.push({
+      code: "SIMILAR_NAME_MATCHING_DOB",
+      detail: `Identity name similarity ${(sim * 100).toFixed(0)}% (${dobRel.detail}${modeNotes.length > 0 ? ` · ${modeNotes.join(", ")}` : ""}).`,
+    });
+  }
+
+  // Conflicting simultaneous program escalation REQUIRES independent corroboration AND false-positive damping checks
+  const householdTwinGuard =
+    !sameApaar && !sameEnrollmentSameInst && !sameEmail && sameMobile && sim < 0.75;
   const hasIndependentCorroboration =
     sameApaar ||
     sameEnrollmentSameInst ||
-    (hasContactOverlap && (dobMatch || sim >= 0.78));
+    (!householdTwinGuard &&
+      hasContactOverlap &&
+      (dobMatch || sim >= 0.78 || (dobRel.relation === "single_digit_typo" && sim >= 0.85)));
 
   if (
     !legitimateTransferOrDual &&
@@ -656,7 +610,21 @@ export function evaluatePairSignals(a, b, extraReason = "") {
   }
 
   if (signals.length === 0) {
-    return { signals: [], evidenceRefs: [], crossInstitution, sameEnrollmentSameInst, sameApaar };
+    return {
+      signals: [],
+      evidenceRefs: [],
+      crossInstitution,
+      sameEnrollmentSameInst,
+      sameApaar,
+      matchBreakdown: {
+        exactNameScore: nameMatch.exactScore,
+        phoneticNameScore: nameMatch.phoneticScore,
+        initialAligned: nameMatch.initialAligned,
+        compositeSimilarity: sim,
+        dobRelation: dobRel.relation,
+        commonNameGuard: nameMatch.commonNameGuard,
+      },
+    };
   }
 
   const evidenceRefs = [
@@ -674,9 +642,30 @@ export function evaluatePairSignals(a, b, extraReason = "") {
       maskedApaar: b.apaarId ? maskApaarId(b.apaarId) : "Not Submitted",
       detail: `Program: ${b.course || "Not Provided"} · Year: ${b.admissionYear || "N/A"}${extraReason ? ` · ${extraReason}` : ""}`,
     },
+    {
+      type: "IdentityMatchBreakdown",
+      refId: `${a.id}:${b.id}`,
+      instituteId: crossInstitution ? null : a.instituteId || null,
+      maskedApaar: "",
+      detail: `Composite=${Math.round(sim * 100)}% (Exact=${Math.round(nameMatch.exactScore * 100)}%, Phonetic=${Math.round(nameMatch.phoneticScore * 100)}%, Initial=${nameMatch.initialAligned ? "Yes" : "No"}) · DOB=${dobRel.relation} · CommonNameGuard=${nameMatch.commonNameGuard ? "Active" : "No"}`,
+    },
   ];
 
-  return { signals, evidenceRefs, crossInstitution, sameEnrollmentSameInst, sameApaar };
+  return {
+    signals,
+    evidenceRefs,
+    crossInstitution,
+    sameEnrollmentSameInst,
+    sameApaar,
+    matchBreakdown: {
+      exactNameScore: nameMatch.exactScore,
+      phoneticNameScore: nameMatch.phoneticScore,
+      initialAligned: nameMatch.initialAligned,
+      compositeSimilarity: sim,
+      dobRelation: dobRel.relation,
+      commonNameGuard: nameMatch.commonNameGuard,
+    },
+  };
 }
 
 /**
@@ -689,6 +678,7 @@ export function computeSeatIntakeAnalysis({
   institutionsMap = new Map(),
   academicYearFilter = null,
   instituteFilter = null,
+  referenceDate = new Date().toISOString().slice(0, 10),
 } = {}) {
   const actualCounts = new Map();
   const actualMeta = new Map();
@@ -748,6 +738,17 @@ export function computeSeatIntakeAnalysis({
         ? Math.round((actualAdmissions / approvedSeats) * 1000) / 10
         : 0;
 
+    const effectiveFrom = String(intake.effectiveFrom || "").trim();
+    const effectiveTo = String(intake.effectiveTo || "").trim();
+    let effectiveWindowStatus = "Not Specified";
+    if (effectiveTo && effectiveTo < referenceDate) {
+      effectiveWindowStatus = "Expired";
+    } else if (effectiveFrom && effectiveFrom > referenceDate) {
+      effectiveWindowStatus = "Scheduled";
+    } else if (effectiveFrom || effectiveTo) {
+      effectiveWindowStatus = "Active";
+    }
+
     rows.push({
       id: intake.id,
       instituteId: intake.instituteId,
@@ -763,8 +764,9 @@ export function computeSeatIntakeAnalysis({
       occupancyPct,
       source: intake.source || "Institution Self-Reported",
       verificationStatus: intake.verificationStatus || "Unverified",
-      effectiveFrom: intake.effectiveFrom || "",
-      effectiveTo: intake.effectiveTo || "",
+      effectiveFrom,
+      effectiveTo,
+      effectiveWindowStatus,
       notes: intake.notes || "",
       isDemo: Boolean(intake.isDemo ?? inst?.isDemo),
     });
@@ -792,6 +794,7 @@ export function computeSeatIntakeAnalysis({
       verificationStatus: "Not Configured",
       effectiveFrom: "",
       effectiveTo: "",
+      effectiveWindowStatus: "Not Configured",
       notes: "Official approved seat intake data unavailable.",
       isDemo: meta.isDemo,
     });
@@ -804,6 +807,7 @@ export function computeSeatIntakeAnalysis({
     totals: {
       configuredPrograms: rows.filter((r) => r.approvedSeats !== null).length,
       unconfiguredPrograms: rows.filter((r) => r.approvedSeats === null).length,
+      expiredPrograms: rows.filter((r) => r.effectiveWindowStatus === "Expired").length,
       totalApprovedSeats: rows.reduce((acc, r) => acc + (r.approvedSeats || 0), 0),
       totalActualAdmissions: rows.reduce((acc, r) => acc + (r.actualAdmissions || 0), 0),
       totalExcessAdmissions: rows.reduce((acc, r) => acc + (r.excessAdmissions || 0), 0),
@@ -811,9 +815,21 @@ export function computeSeatIntakeAnalysis({
   };
 }
 
+function computeMedian(sortedNums = []) {
+  if (sortedNums.length === 0) return 0;
+  const mid = Math.floor(sortedNums.length / 2);
+  if (sortedNums.length % 2 === 0) {
+    return (sortedNums[mid - 1] + sortedNums[mid]) / 2;
+  }
+  return sortedNums[mid];
+}
+
+export const MIN_ANOMALY_COHORTS = 4;
+export const MIN_ANOMALY_ADMISSIONS = 15;
+
 /**
- * Explainable cohort Z-score admission spike analyzer per institution.
- * Explicitly returns insufficientData: true when historical baseline < 3 cohorts or < 10 admissions.
+ * Explainable cohort Z-score + robust Median/MAD admission spike analyzer per institution.
+ * Requires minimum 4 monthly cohorts and 15 linked admissions before flagging statistical spikes.
  */
 export function detectHistoricalAdmissionAnomalies(students = [], institutionsMap = new Map()) {
   const instCohortMap = new Map();
@@ -822,6 +838,7 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
   for (const st of students) {
     if (!st?.instituteId || st.institutionLinkStatus !== "linked") continue;
     const rawTs =
+      st.admissionDate ||
       (st.apaarVerification && st.apaarVerification.submittedAt) ||
       st.createdAt ||
       (st.admissionYear ? `${st.admissionYear}-07-01T00:00:00.000Z` : "");
@@ -850,7 +867,7 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
       monthlyTrendMap.set(monthKey, (monthlyTrendMap.get(monthKey) || 0) + count);
     }
 
-    if (entries.length < 3 || total < 10) {
+    if (entries.length < MIN_ANOMALY_COHORTS || total < MIN_ANOMALY_ADMISSIONS) {
       instituteAnalyses.push({
         instituteId: instId,
         instituteName: inst?.name || instId,
@@ -858,14 +875,25 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
         insufficientData: true,
         cohortsCount: entries.length,
         totalAdmissions: total,
-        reason:
-          "Insufficient historical baseline (minimum 3 monthly cohorts and 10 admissions required for statistical spike analysis).",
-        cohorts: entries.map(([monthKey, count]) => ({ monthKey, count, zScore: null })),
+        minCohortsRequired: MIN_ANOMALY_COHORTS,
+        minAdmissionsRequired: MIN_ANOMALY_ADMISSIONS,
+        reason: `Insufficient historical baseline (minimum ${MIN_ANOMALY_COHORTS} monthly cohorts and ${MIN_ANOMALY_ADMISSIONS} admissions required; observed ${entries.length} cohort(s) / ${total} admission(s)).`,
+        cohorts: entries.map(([monthKey, count]) => ({
+          monthKey,
+          count,
+          zScore: null,
+          modifiedZScore: null,
+        })),
       });
       continue;
     }
 
     const counts = entries.map(([, c]) => c);
+    const sortedCounts = [...counts].sort((a, b) => a - b);
+    const median = computeMedian(sortedCounts);
+    const absDevs = sortedCounts.map((c) => Math.abs(c - median)).sort((a, b) => a - b);
+    const mad = computeMedian(absDevs);
+
     const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
     const variance =
       counts.reduce((acc, c) => acc + (c - mean) ** 2, 0) / counts.length;
@@ -873,7 +901,17 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
 
     const cohorts = entries.map(([monthKey, count]) => {
       const zScore = stdDev > 0 ? Number(((count - mean) / stdDev).toFixed(2)) : 0;
-      const isSpike = zScore >= 2.5 && count - mean >= 5;
+      const modifiedZScore =
+        mad > 0
+          ? Number(((0.6745 * (count - median)) / mad).toFixed(2))
+          : count - median >= 6
+            ? 3.5
+            : 0;
+      const isSpike =
+        zScore >= 2.5 &&
+        modifiedZScore >= 3.0 &&
+        count - mean >= 5 &&
+        count - median >= 5;
       if (isSpike) {
         spikeAnomalies.push({
           instituteId: instId,
@@ -882,11 +920,14 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
           monthKey,
           observedCount: count,
           historicalMean: Number(mean.toFixed(2)),
+          historicalMedian: Number(median.toFixed(2)),
+          mad: Number(mad.toFixed(2)),
           stdDev: Number(stdDev.toFixed(2)),
           zScore,
+          modifiedZScore,
         });
       }
-      return { monthKey, count, zScore, isSpike };
+      return { monthKey, count, zScore, modifiedZScore, isSpike };
     });
 
     instituteAnalyses.push({
@@ -898,7 +939,11 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
       insufficientData: false,
       cohortsCount: entries.length,
       totalAdmissions: total,
+      minCohortsRequired: MIN_ANOMALY_COHORTS,
+      minAdmissionsRequired: MIN_ANOMALY_ADMISSIONS,
       historicalMean: Number(mean.toFixed(2)),
+      historicalMedian: Number(median.toFixed(2)),
+      mad: Number(mad.toFixed(2)),
       stdDev: Number(stdDev.toFixed(2)),
       cohorts,
     });
@@ -917,6 +962,8 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
     insufficientData:
       instituteAnalyses.length === 0 ||
       instituteAnalyses.every((item) => item.insufficientData),
+    minCohortsRequired: MIN_ANOMALY_COHORTS,
+    minAdmissionsRequired: MIN_ANOMALY_ADMISSIONS,
     instituteAnalyses,
     spikeAnomalies,
     trendSeries,
@@ -1193,6 +1240,13 @@ async function upsertAlertIdempotent({
     return { created: false, alert: updated };
   }
 
+  const slaDueAt =
+    riskCategory === "Critical"
+      ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+      : riskCategory === "High"
+        ? new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString()
+        : null;
+
   const created = await IntelligenceAlert.create({
     id: createId("alt"),
     alertKey: effectiveAlertKey,
@@ -1214,6 +1268,7 @@ async function upsertAlertIdempotent({
     ruleVersion: INTELLIGENCE_RULE_VERSION,
     modelDisclaimer: MODEL_DISCLAIMER,
     reviewStatus: "Open",
+    slaDueAt,
     suppressionFingerprint: fingerprint,
     lastScanId: scanId,
     detectedAt: nowIso,
@@ -1536,18 +1591,29 @@ export async function runIntelligenceScan({
       }
     }
 
-    // B. Bucketed Pairwise Duplicate Detection (Phase 2 rules with anti-inflation & contact bucketing)
+    // B. Bucketed Pairwise Duplicate Detection (Phase 3 phonetic + DOB-transposition + common-name guard)
+    const cohortNameFreqMap = new Map();
     const dobBuckets = new Map();
+    const phoneticYearBuckets = new Map();
     const enrollmentBuckets = new Map();
     const apaarBuckets = new Map();
     const emailBuckets = new Map();
     const mobileBuckets = new Map();
 
     for (const s of allStudents) {
+      const normName = normalizeStudentName(s.name);
+      if (normName) {
+        cohortNameFreqMap.set(normName, (cohortNameFreqMap.get(normName) || 0) + 1);
+      }
       const dobKey = normalizeDob(s.dob);
       if (dobKey) {
         if (!dobBuckets.has(dobKey)) dobBuckets.set(dobKey, []);
         dobBuckets.get(dobKey).push(s);
+      }
+      const pYearKey = buildPhoneticYearBucketKey(s.name, s.dob);
+      if (pYearKey) {
+        if (!phoneticYearBuckets.has(pYearKey)) phoneticYearBuckets.set(pYearKey, []);
+        phoneticYearBuckets.get(pYearKey).push(s);
       }
       if (s.instituteId && s.enrollmentNo) {
         const enrKey = `${s.instituteId}::${String(s.enrollmentNo).trim().toLowerCase()}`;
@@ -1588,7 +1654,11 @@ export async function runIntelligenceScan({
       if (handledPairs.has(pairKey)) return;
       handledPairs.add(pairKey);
 
-      const evaluated = evaluatePairSignals(a, b, extraReason);
+      const evaluated = evaluatePairSignals(a, b, {
+        extraReason,
+        cohortNameFreqMap,
+        cohortSize: allStudents.length,
+      });
       if (evaluated.signals.length === 0) return;
 
       const { signals, evidenceRefs, crossInstitution, sameEnrollmentSameInst, sameApaar } =
@@ -1672,6 +1742,16 @@ export async function runIntelligenceScan({
         for (let j = i + 1; j < bucket.length; j++) {
           if (computeNameSimilarity(bucket[i].name, bucket[j].name) >= 0.84) {
             await evaluatePair(bucket[i], bucket[j], "Similar name + matching DOB");
+          }
+        }
+      }
+    }
+    for (const bucket of phoneticYearBuckets.values()) {
+      if (bucket.length < 2 || bucket.length > 150) continue;
+      for (let i = 0; i < bucket.length; i++) {
+        for (let j = i + 1; j < bucket.length; j++) {
+          if (computeNameSimilarity(bucket[i].name, bucket[j].name) >= 0.84) {
+            await evaluatePair(bucket[i], bucket[j], "Phonetic/initial + near-DOB candidate");
           }
         }
       }
@@ -1772,14 +1852,14 @@ export async function runIntelligenceScan({
           riskScore: scored.riskScore,
           riskCategory: scored.riskCategory,
           triggeredRules: scored.triggeredRules,
-          explanation: `Cohort admissions in ${spike.monthKey} reached ${spike.observedCount} compared to historical monthly mean ${spike.historicalMean} (σ=${spike.stdDev}, Z=${spike.zScore} ≥ 2.5). Statistical outlier signal only.`,
+          explanation: `Cohort admissions in ${spike.monthKey} reached ${spike.observedCount} vs mean ${spike.historicalMean} (Z=${spike.zScore}) and median ${spike.historicalMedian} (MAD=${spike.mad}, modZ=${spike.modifiedZScore}). Statistical outlier signal only.`,
           evidenceRefs: [
             {
               type: "CohortZScore",
               refId: `${spike.instituteId}:${spike.monthKey}`,
               instituteId: spike.instituteId,
               maskedApaar: "",
-              detail: `Observed=${spike.observedCount}, Mean=${spike.historicalMean}, StdDev=${spike.stdDev}, Z=${spike.zScore}`,
+              detail: `Observed=${spike.observedCount}, Mean=${spike.historicalMean}, Median=${spike.historicalMedian}, Z=${spike.zScore}, ModZ=${spike.modifiedZScore}`,
             },
           ],
           recommendedAction: RISK_RULES.ADMISSION_SPIKE_ANOMALY.recommendedAction,
@@ -1835,8 +1915,150 @@ export async function runIntelligenceScan({
       await RiskAssessment.bulkWrite(assessmentOps);
     }
 
-    const durationMs = Date.now() - scanStartMs;
+    // F. Phase 3: Institution Compliance Evaluation, Institution RiskAssessment Upsert & RiskTrendSnapshot History
     const completedAt = new Date().toISOString();
+    let avgComplianceScore = null;
+    let avgInstitutionRiskScore = 0;
+
+    if (scope !== "student") {
+      const targetInsts =
+        normalizedScanScope === "institution" && targetId
+          ? instDocs.filter((i) => i.id === targetId)
+          : instDocs.filter((i) =>
+              normalizeDatasetScope(normalizedScanScope) === "all"
+                ? true
+                : classifyRecordDatasetPartition(i) === normalizeDatasetScope(normalizedScanScope)
+            );
+
+      const scopedAllStuIds = campusMonitorStudents.map((s) => s.id);
+      const alertScopeQuery =
+        normalizedScanScope === "institution" && targetId
+          ? {
+              $or: [{ instituteId: targetId }, { relatedInstituteIds: targetId }],
+              reviewStatus: {
+                $nin: ["False Positive", "Resolved", "Superseded", "Out of Scope"],
+              },
+            }
+          : {
+              ...buildMongoScopeFilter(normalizedScanScope),
+              reviewStatus: {
+                $nin: ["False Positive", "Resolved", "Superseded", "Out of Scope"],
+              },
+            };
+
+      const [instDocsUploaded, scopedActiveAlerts] = await Promise.all([
+        scopedAllStuIds.length > 0
+          ? Document.find({ studentId: { $in: scopedAllStuIds } })
+              .select("id studentId status")
+              .lean()
+          : [],
+        IntelligenceAlert.find(alertScopeQuery).lean(),
+      ]);
+
+      const instAssessmentOps = [];
+      let sumCompliance = 0;
+      let sumInstRisk = 0;
+      for (const inst of targetInsts) {
+        const instAlerts = scopedActiveAlerts.filter(
+          (a) =>
+            a.instituteId === inst.id ||
+            (Array.isArray(a.relatedInstituteIds) && a.relatedInstituteIds.includes(inst.id))
+        );
+        const comp = evaluateInstitutionCompliance({
+          institution: inst,
+          students: campusMonitorStudents,
+          documents: instDocsUploaded,
+          seatIntakes,
+          activeAlerts: instAlerts,
+        });
+        sumCompliance += comp.complianceScore;
+        sumInstRisk += comp.institutionRiskScore;
+
+        const triggeredCodes = [
+          ...new Set(
+            instAlerts.flatMap((a) => (a.triggeredRules || []).map((r) => r.code))
+          ),
+        ];
+        instAssessmentOps.push({
+          updateOne: {
+            filter: { entityType: "institution", entityId: inst.id },
+            update: {
+              $set: {
+                id: createId("rsk"),
+                entityType: "institution",
+                entityId: inst.id,
+                instituteId: inst.id,
+                maskedIdentifier: inst.code || inst.id,
+                riskScore: comp.institutionRiskScore,
+                riskCategory: comp.institutionRiskCategory,
+                triggeredRuleCodes: triggeredCodes,
+                ruleVersion: INTELLIGENCE_RULE_VERSION,
+                scanId,
+                assessedAt: completedAt,
+                isDemo: Boolean(inst.isDemo),
+                dataOrigin:
+                  classifyRecordDatasetPartition(inst) === "demo"
+                    ? "demo"
+                    : classifyRecordDatasetPartition(inst) === "synthetic_test"
+                      ? "synthetic_test"
+                      : "registered",
+              },
+            },
+            upsert: true,
+          },
+        });
+      }
+
+      if (instAssessmentOps.length > 0) {
+        await RiskAssessment.bulkWrite(instAssessmentOps);
+      }
+
+      avgComplianceScore =
+        targetInsts.length > 0 ? Math.round(sumCompliance / targetInsts.length) : null;
+      avgInstitutionRiskScore =
+        targetInsts.length > 0 ? Math.round(sumInstRisk / targetInsts.length) : 0;
+
+      const trendAlerts =
+        normalizedScanScope === "institution" && targetId
+          ? scopedActiveAlerts.filter((a) => a.instituteId === targetId && !a.crossInstitution)
+          : scopedActiveAlerts;
+
+      await RiskTrendSnapshot.create({
+        id: createId("rtr"),
+        scanId,
+        triggerType,
+        scope: normalizedScanScope,
+        instituteId: normalizedScanScope === "institution" ? targetId : null,
+        ruleVersion: INTELLIGENCE_RULE_VERSION,
+        scannedAt: completedAt,
+        recordsScanned: activeStudents.length,
+        activeAlertsCount: trendAlerts.length,
+        criticalCount: trendAlerts.filter((a) => a.riskCategory === "Critical").length,
+        highCount: trendAlerts.filter((a) => a.riskCategory === "High").length,
+        mediumCount: trendAlerts.filter((a) => a.riskCategory === "Medium").length,
+        lowCount: trendAlerts.filter((a) => a.riskCategory === "Low").length,
+        duplicateAlertsCount: trendAlerts.filter((a) => a.category === "Duplicate Identity").length,
+        suspiciousApaarCount: trendAlerts.filter((a) => a.category === "Suspicious APAAR").length,
+        admissionAnomalyCount: trendAlerts.filter((a) => a.category === "Admission Anomaly").length,
+        seatExcessCount: trendAlerts.filter((a) => a.category === "Seat Intake Excess").length,
+        academicInconsistencyCount: trendAlerts.filter(
+          (a) => a.category === "Academic Inconsistency"
+        ).length,
+        avgInstitutionComplianceScore: avgComplianceScore,
+        avgInstitutionRiskScore,
+        configuredSeatPrograms: seatAnalysis?.totals?.configuredPrograms || 0,
+        unconfiguredSeatPrograms: seatAnalysis?.totals?.unconfiguredPrograms || 0,
+        isDemo: scope === "demo",
+        dataOrigin:
+          scope === "demo"
+            ? "demo"
+            : scope === "synthetic_test"
+              ? "synthetic_test"
+              : "registered",
+      });
+    }
+
+    const durationMs = Date.now() - scanStartMs;
     const scanUpdate = {
       status: "completed",
       progressPct: 100,
@@ -1850,6 +2072,8 @@ export async function runIntelligenceScan({
         insufficientHistoricalBaseline: anomalyStats?.insufficientData ?? false,
         cohortCount: anomalyStats?.trendSeries?.length || 0,
         configuredSeatPrograms: seatAnalysis?.totals?.configuredPrograms || 0,
+        avgInstitutionComplianceScore: avgComplianceScore,
+        ruleVersion: INTELLIGENCE_RULE_VERSION,
       },
     };
 
@@ -1923,11 +2147,28 @@ export function stopIntelligenceScheduler() {
   }
 }
 
+const ALLOWED_REVIEW_REASON_CODES = new Set([
+  "",
+  "confirmed_duplicate",
+  "legitimate_transfer",
+  "permitted_dual_enrollment",
+  "family_shared_contact",
+  "common_name_coincidence",
+  "data_entry_typo",
+  "intake_reconciled",
+  "escalated_for_regulator",
+  "other",
+]);
+
 export async function reviewIntelligenceAlert({
   alertId,
   newStatus,
   evidenceSummary = "",
   reviewNotes = "",
+  reasonCode = "",
+  evidenceRefs = [],
+  checklist = {},
+  escalatedToAdmin = false,
   reviewer,
 }) {
   const validStatuses = [
@@ -1942,6 +2183,10 @@ export async function reviewIntelligenceAlert({
   if (!validStatuses.includes(newStatus)) {
     throw new HttpError(400, "Invalid alert review status.");
   }
+  const cleanReasonCode = String(reasonCode || "").trim();
+  if (!ALLOWED_REVIEW_REASON_CODES.has(cleanReasonCode)) {
+    throw new HttpError(400, "Invalid review rationale category.");
+  }
   const sensitiveStatuses = [
     "Confirmed Issue",
     "False Positive",
@@ -1951,6 +2196,23 @@ export async function reviewIntelligenceAlert({
   ];
   const cleanNotes = String(reviewNotes || "").trim();
   const cleanEvidence = String(evidenceSummary || "").trim();
+  const wantEscalation = Boolean(escalatedToAdmin);
+
+  const cleanChecklist = {
+    identityDocsChecked: Boolean(checklist?.identityDocsChecked),
+    nodalOfficerVerified: Boolean(checklist?.nodalOfficerVerified),
+    dualEnrollmentOrTransferChecked: Boolean(checklist?.dualEnrollmentOrTransferChecked),
+  };
+  const cleanStructuredRefs = Array.isArray(evidenceRefs)
+    ? evidenceRefs
+        .map((item) => ({
+          type: String(item?.type || "Document").trim().slice(0, 60),
+          refId: String(item?.refId || "").trim().slice(0, 80),
+          label: String(item?.label || "").trim().slice(0, 120),
+        }))
+        .filter((item) => item.refId || item.label)
+        .slice(0, 10)
+    : [];
 
   const alert = await IntelligenceAlert.findOne({ id: alertId }).lean();
   if (!alert) {
@@ -1972,8 +2234,9 @@ export async function reviewIntelligenceAlert({
       .trim()
       .replace(/\s+/g, " ");
   const prevStatus = alert.reviewStatus;
-  if (newStatus === prevStatus) {
-    if (!cleanNotes && !cleanEvidence) {
+  const newlyEscalated = wantEscalation && !alert.escalatedToAdmin;
+  if (newStatus === prevStatus && !newlyEscalated) {
+    if (!cleanNotes && !cleanEvidence && !cleanReasonCode && cleanStructuredRefs.length === 0) {
       throw new HttpError(
         409,
         `No changes detected: alert is already "${prevStatus}". Provide new review notes or choose a different status.`
@@ -1986,11 +2249,12 @@ export async function reviewIntelligenceAlert({
       latestReview &&
       normalizeReviewText(latestReview.reviewNotes) === normalizeReviewText(cleanNotes) &&
       normalizeReviewText(latestReview.evidenceSummary) ===
-        normalizeReviewText(cleanEvidence)
+        normalizeReviewText(cleanEvidence) &&
+      String(latestReview.reasonCode || "") === cleanReasonCode
     ) {
       throw new HttpError(
         409,
-        "Duplicate review submission blocked: status, evidence reference, and notes match the most recent review entry."
+        "Duplicate review submission blocked: status, rationale, evidence reference, and notes match the most recent review entry."
       );
     }
   }
@@ -2009,10 +2273,10 @@ export async function reviewIntelligenceAlert({
         `Review notes (minimum 5 characters) are required when marking an alert as "${newStatus}".`
       );
     }
-    if (cleanEvidence.length < 3) {
+    if (cleanEvidence.length < 3 && cleanStructuredRefs.length === 0) {
       throw new HttpError(
         400,
-        `Supporting evidence reference (minimum 3 characters) is required when marking an alert as "${newStatus}".`
+        `Supporting evidence reference (minimum 3 characters or structured reference) is required when marking an alert as "${newStatus}".`
       );
     }
   }
@@ -2028,30 +2292,40 @@ export async function reviewIntelligenceAlert({
     reviewerId: reviewer.id,
     reviewerName: reviewer.name,
     reviewerRole: reviewer.role,
+    reasonCode: cleanReasonCode || (newlyEscalated ? "escalated_for_regulator" : ""),
     evidenceSummary: cleanEvidence,
+    evidenceRefs: cleanStructuredRefs,
+    checklist: cleanChecklist,
+    escalatedToAdmin: Boolean(alert.escalatedToAdmin || wantEscalation),
     reviewNotes: cleanNotes,
     reviewedAt: nowIso,
     isDemo: Boolean(alert.isDemo),
   });
 
+  const alertSet = {
+    reviewStatus: newStatus,
+    lastReviewedBy: reviewer.name,
+    lastReviewedAt: nowIso,
+    ...(cleanReasonCode ? { lastReasonCode: cleanReasonCode } : {}),
+  };
+  if (newlyEscalated) {
+    alertSet.escalatedToAdmin = true;
+    alertSet.escalatedAt = nowIso;
+    alertSet.escalatedBy = reviewer.name;
+  }
+
   const updatedAlert = await IntelligenceAlert.findOneAndUpdate(
     { id: alert.id },
-    {
-      $set: {
-        reviewStatus: newStatus,
-        lastReviewedBy: reviewer.name,
-        lastReviewedAt: nowIso,
-      },
-    },
+    { $set: alertSet },
     { new: true }
   ).lean();
 
   await appendAuditLog({
     actorName: reviewer.name,
     actorRole: reviewer.role.toUpperCase(),
-    action: "INTELLIGENCE_ALERT_REVIEWED",
+    action: newlyEscalated ? "INTELLIGENCE_ALERT_ESCALATED" : "INTELLIGENCE_ALERT_REVIEWED",
     target: `${alert.id} (${alert.riskCategory} · ${alert.riskScore})`,
-    details: `Transitioned status from "${prevStatus}" to "${newStatus}" — Evidence: ${cleanEvidence || "None"}`,
+    details: `Transitioned status from "${prevStatus}" to "${newStatus}"${cleanReasonCode ? ` [Reason: ${cleanReasonCode}]` : ""}${newlyEscalated ? " [Escalated to Platform Admin]" : ""} — Evidence: ${cleanEvidence || cleanStructuredRefs.map((r) => r.refId || r.label).join(", ") || "None"}`,
     instituteId: alert.instituteId || null,
     isDemo: Boolean(alert.isDemo),
   });
@@ -2090,11 +2364,12 @@ export async function buildAdminIntelligenceOverview({
     lastFullScan,
     lastTargetedScan,
     dupAttemptCount,
+    riskTrendDocs,
   ] = await Promise.all([
     Institution.find(scopeFilter).lean(),
     Student.find(scopeFilter)
       .select(
-        "id name email mobile dob apaarId instituteId isDemo dataOrigin institutionLinkStatus recordStatus course branch admissionYear createdAt apaarVerification"
+        "id name email mobile dob apaarId instituteId isDemo dataOrigin institutionLinkStatus recordStatus course branch admissionYear createdAt apaarVerification institutionVerification"
       )
       .lean(),
     SeatIntake.find(scopeFilter).lean(),
@@ -2104,6 +2379,10 @@ export async function buildAdminIntelligenceOverview({
       .sort({ startedAt: -1 })
       .lean(),
     DuplicateAttempt.countDocuments(scopeFilter),
+    RiskTrendSnapshot.find({ scope: normalizedScope, instituteId: null })
+      .sort({ scannedAt: -1 })
+      .limit(16)
+      .lean(),
   ]);
 
   const instMap = new Map(instDocs.map((i) => [i.id, i]));
@@ -2186,11 +2465,76 @@ export async function buildAdminIntelligenceOverview({
     (a) => a.category === "Duplicate Identity"
   ).length;
 
+  const scopedStuIds = overviewCampusStudents.map((s) => s.id);
+  const scopedDocuments =
+    scopedStuIds.length > 0
+      ? await Document.find({ studentId: { $in: scopedStuIds } })
+          .select("id studentId status")
+          .lean()
+      : [];
+
+  const complianceRows = instDocs.map((inst) => {
+    const instAlerts = openOrActive.filter(
+      (a) =>
+        a.instituteId === inst.id ||
+        (Array.isArray(a.relatedInstituteIds) && a.relatedInstituteIds.includes(inst.id))
+    );
+    return evaluateInstitutionCompliance({
+      institution: inst,
+      students: overviewCampusStudents,
+      documents: scopedDocuments,
+      seatIntakes,
+      activeAlerts: instAlerts,
+    });
+  });
+  const complianceMap = new Map(complianceRows.map((c) => [c.instituteId, c]));
+  const complianceSummary = {
+    totals: {
+      institutionsCount: complianceRows.length,
+      avgComplianceScore:
+        complianceRows.length > 0
+          ? Math.round(
+              complianceRows.reduce((acc, r) => acc + r.complianceScore, 0) /
+                complianceRows.length
+            )
+          : 0,
+      avgRiskScore:
+        complianceRows.length > 0
+          ? Math.round(
+              complianceRows.reduce((acc, r) => acc + r.institutionRiskScore, 0) /
+                complianceRows.length
+            )
+          : 0,
+      strongReadinessCount: complianceRows.filter(
+        (r) => r.complianceBand === "Strong Readiness"
+      ).length,
+      moderateGapsCount: complianceRows.filter((r) => r.complianceBand === "Moderate Gaps")
+        .length,
+      needsRemediationCount: complianceRows.filter(
+        (r) => r.complianceBand === "Needs Remediation"
+      ).length,
+      missingGradingConfigCount: complianceRows.filter(
+        (r) => !r.pillars.academicConfig.hasGradingScale
+      ).length,
+      missingDefaultCreditsCount: complianceRows.filter(
+        (r) => !r.pillars.academicConfig.hasDefaultCredits
+      ).length,
+    },
+    rows: [...complianceRows].sort(
+      (a, b) => a.complianceScore - b.complianceScore || b.institutionRiskScore - a.institutionRiskScore
+    ),
+  };
+
   const institutionRiskBreakdown = [...instRiskMap.values()]
-    .map((e) => ({
-      ...e,
-      avgRiskScore: e.alertCount > 0 ? Math.round(e.scoreSum / e.alertCount) : 0,
-    }))
+    .map((e) => {
+      const comp = complianceMap.get(e.instituteId);
+      return {
+        ...e,
+        avgRiskScore: e.alertCount > 0 ? Math.round(e.scoreSum / e.alertCount) : 0,
+        complianceScore: comp ? comp.complianceScore : null,
+        complianceBand: comp ? comp.complianceBand : "",
+      };
+    })
     .sort((a, b) => b.maxRiskScore - a.maxRiskScore || b.alertCount - a.alertCount);
 
   const cleanQ = String(q || "").trim().toLowerCase();
@@ -2265,6 +2609,8 @@ export async function buildAdminIntelligenceOverview({
     },
     riskDistribution,
     institutionRiskBreakdown,
+    complianceSummary,
+    riskTrends: [...riskTrendDocs].reverse(),
     admissionAnomalyTrends: anomalyStats,
     seatIntakeSummary,
     availableYears,
@@ -2297,10 +2643,14 @@ export async function buildInstituteIntelligenceOverview({
     campusBlockedAttemptsCount,
     lastCampusScan,
     lastTargetedScan,
+    campusRiskAssessment,
+    campusTrendDocs,
   ] = await Promise.all([
     Institution.findOne({ id: instituteId }).lean(),
     Student.find({ instituteId })
-      .select("id instituteId isDemo dataOrigin institutionLinkStatus recordStatus course branch admissionYear createdAt apaarVerification")
+      .select(
+        "id instituteId isDemo dataOrigin institutionLinkStatus recordStatus course branch admissionYear createdAt apaarVerification institutionVerification"
+      )
       .lean(),
     SeatIntake.find({ instituteId }).lean(),
     // STRICT isolation: institutions NEVER receive cross-institution alert details
@@ -2333,6 +2683,11 @@ export async function buildInstituteIntelligenceOverview({
       targetId: instituteId,
     })
       .sort({ startedAt: -1 })
+      .lean(),
+    RiskAssessment.findOne({ entityType: "institution", entityId: instituteId }).lean(),
+    RiskTrendSnapshot.find({ scope: "institution", instituteId })
+      .sort({ scannedAt: -1 })
+      .limit(16)
       .lean(),
   ]);
 
@@ -2386,6 +2741,23 @@ export async function buildInstituteIntelligenceOverview({
     ]),
   ].sort((a, b) => b - a);
 
+  const campusStuIds = students.map((s) => s.id);
+  const campusDocs =
+    campusStuIds.length > 0
+      ? await Document.find({ studentId: { $in: campusStuIds } })
+          .select("id studentId status")
+          .lean()
+      : [];
+  const campusCompliance = instDoc
+    ? evaluateInstitutionCompliance({
+        institution: instDoc,
+        students,
+        documents: campusDocs,
+        seatIntakes,
+        activeAlerts: openOrActive,
+      })
+    : null;
+
   return {
     providerStatus: getIntelligenceProviderStatus(),
     disclaimer: MODEL_DISCLAIMER,
@@ -2393,6 +2765,9 @@ export async function buildInstituteIntelligenceOverview({
     lastScan: lastCampusScan,
     lastFullScan: lastCampusScan,
     lastTargetedScan,
+    campusCompliance,
+    campusRiskAssessment,
+    riskTrends: [...campusTrendDocs].reverse(),
     kpis: {
       totalCampusEligibleStudents: students.length,
       lastCampusScanRecords: lastCampusScan ? (lastCampusScan.scope === "institution" ? lastCampusScan.recordsScanned : students.length) : null,

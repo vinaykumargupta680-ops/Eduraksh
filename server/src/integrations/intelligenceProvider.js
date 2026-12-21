@@ -16,7 +16,7 @@ export function getIntelligenceProviderStatus() {
   const configured = isExternalIntelligenceConfigured();
   return {
     provider: "EduRaksh Explainable Rule & Statistical Engine",
-    ruleVersion: "1.1.0-rules",
+    ruleVersion: "2.0.0-rules",
     mode: configured ? "HYBRID_LOCAL_AND_SANDBOX" : "RULE_BASED_STATISTICAL",
     trainedMlActive: false,
     externalAiSendingPii: false,

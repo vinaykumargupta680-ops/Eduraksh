@@ -724,4 +724,19 @@ export const apaarApi = {
     const res = await api.patch(`/intelligence/seat-intake/${id}/verify`, payload);
     return res.data;
   },
+
+  async getIntelligenceTrends(params = {}) {
+    const res = await api.get("/intelligence/trends", { params });
+    return res.data;
+  },
+
+  async getComplianceSummary(params = {}) {
+    const res = await api.get("/intelligence/compliance", { params });
+    return res.data;
+  },
+
+  async exportComplianceEvidenceReport(params = {}) {
+    const res = await api.get("/intelligence/compliance/export", { params });
+    return res.data;
+  },
 };

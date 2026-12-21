@@ -289,7 +289,14 @@ export function SeatIntakeComparisonPanel({
           >
             {row.verificationStatus}
           </span>
-          <p className="text-[10px] text-slate-500">{row.source}</p>
+          <p className="text-[10px] text-slate-500">
+            {row.source}
+            {row.effectiveWindowStatus &&
+            row.effectiveWindowStatus !== "Not Specified" &&
+            row.effectiveWindowStatus !== "Not Configured"
+              ? ` · Window: ${row.effectiveWindowStatus}`
+              : ""}
+          </p>
         </div>
       ),
     },
@@ -402,6 +409,106 @@ export function SeatIntakeComparisonPanel({
         emptyTitle="No seat intake records yet"
         emptyMessage="Configure sanctioned intake per course and year or link admissions to compare capacity."
       />
+    </div>
+  );
+}
+
+export function HistoricalRiskTrendsPanel({ riskTrends = [] }) {
+  const maxAlerts = Math.max(
+    1,
+    ...riskTrends.map((t) => Number(t.activeAlertsCount || 0))
+  );
+
+  return (
+    <div className="v22-card rounded-3xl p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F254A] to-[#1D4ED8] text-[#93C5FD] shadow-xs">
+            <TrendingUp className="h-4 w-4" />
+          </span>
+          <div>
+            <h3 className="text-sm font-extrabold text-[#0B1D3A]">
+              Historical Intelligence Risk &amp; Alert Trends
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Chronological snapshots from completed platform/campus scans (not overwritten by single-student updates)
+            </p>
+          </div>
+        </div>
+        <span className="rounded-full bg-[#F3F6FB] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0F254A] tabular-nums">
+          {riskTrends.length} Scan Snapshot(s)
+        </span>
+      </div>
+
+      {riskTrends.length === 0 ? (
+        <div className="v22-capsule-well mt-4 rounded-2xl border border-dashed border-slate-300 p-5 text-center text-xs font-medium text-slate-500">
+          Run a full platform or campus scan to begin recording chronological risk &amp; readiness trend snapshots.
+        </div>
+      ) : (
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="flex h-36 items-end gap-2 px-1 lg:col-span-7">
+            {riskTrends.map((snap) => {
+              const alertsCount = Number(snap.activeAlertsCount || 0);
+              const critHigh = Number(snap.criticalCount || 0) + Number(snap.highCount || 0);
+              const hPct = alertsCount > 0 ? Math.max(12, Math.round((alertsCount / maxAlerts) * 100)) : 6;
+              return (
+                <div
+                  key={snap.id || snap.scanId}
+                  title={`Scan: ${new Date(snap.scannedAt).toLocaleString()} · Active: ${alertsCount} (Crit/High: ${critHigh}) · Avg Readiness: ${snap.avgInstitutionComplianceScore ?? "N/A"}/100`}
+                  className="group flex flex-1 flex-col items-center gap-1"
+                >
+                  <span className="text-[10px] font-extrabold text-[#0F254A] tabular-nums">
+                    {alertsCount}
+                  </span>
+                  <div className="v22-capsule-well flex h-24 w-full items-end rounded-xl p-1">
+                    <div
+                      className={`w-full rounded-lg transition-all duration-500 ${
+                        critHigh > 0
+                          ? "bg-gradient-to-t from-orange-600 to-amber-400"
+                          : "bg-gradient-to-t from-[#0F254A] via-[#1D4ED8] to-[#93C5FD]"
+                      }`}
+                      style={{ height: `${hPct}%` }}
+                    />
+                  </div>
+                  <span className="text-[9.5px] font-medium text-slate-500">
+                    {String(snap.scannedAt || "").slice(5, 10)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="space-y-2 lg:col-span-5">
+            {riskTrends.slice(-3).reverse().map((snap) => (
+              <div
+                key={`row-${snap.id || snap.scanId}`}
+                className="v22-subcard flex items-center justify-between rounded-2xl px-3.5 py-2 text-[11px]"
+              >
+                <div>
+                  <p className="font-bold text-[#0B1D3A]">
+                    {new Date(snap.scannedAt).toLocaleDateString()} ·{" "}
+                    <span className="font-mono text-[10px] text-slate-500">
+                      {snap.ruleVersion || "2.0.0-rules"}
+                    </span>
+                  </p>
+                  <p className="text-[10.5px] text-slate-500">
+                    Scanned {snap.recordsScanned} · Crit/High{" "}
+                    {(snap.criticalCount || 0) + (snap.highCount || 0)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-extrabold text-[#0F254A]">
+                    {snap.avgInstitutionComplianceScore !== null &&
+                    snap.avgInstitutionComplianceScore !== undefined
+                      ? `${snap.avgInstitutionComplianceScore}/100`
+                      : "—"}
+                  </p>
+                  <p className="text-[10px] text-slate-400">Readiness Avg</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
