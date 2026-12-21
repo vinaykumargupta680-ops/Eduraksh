@@ -22,8 +22,17 @@ import {
   normalizeSemesterKey,
 } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
+import {
+  buildMongoScopeFilter,
+  classifyRecordDatasetPartition,
+  classifyStudentProvenance,
+  normalizeDatasetScope,
+  summarizeDatasetBreakdown,
+} from "./datasetScopeService.js";
 import { hashApaarId, hasValidIdentitySnapshot } from "./integrityService.js";
 import { appendAuditLog } from "./studentService.js";
+
+export { classifyStudentProvenance };
 
 export const INTELLIGENCE_RULE_VERSION = "1.1.0-rules";
 export const MODEL_DISCLAIMER =
@@ -371,96 +380,6 @@ export function normalizePhoneDigits(mobile = "") {
 }
 
 /**
- * Multi-factor read-only provenance classifier (never relies on email domain alone).
- * Explicitly distinguishes demo, confirmed_synthetic_test, registered_real, and uncertain.
- */
-export function classifyStudentProvenance(student, inst = null, user = null) {
-  if (student?.dataOrigin === "demo" || student?.isDemo) {
-    return { bucket: "demo", reasons: ["isDemo flag / demo provenance"] };
-  }
-  if (student?.dataOrigin === "synthetic_test") {
-    return { bucket: "confirmed_synthetic_test", reasons: ["Explicit dataOrigin=synthetic_test"] };
-  }
-  if (student?.dataOrigin === "registered") {
-    return { bucket: "registered_real", reasons: ["Explicit dataOrigin=registered"] };
-  }
-
-  const name = String(student?.name || "");
-  const email = String(student?.email || "").toLowerCase();
-  const instName = String(inst?.name || "");
-  const instCode = String(inst?.code || "");
-  const reasons = [];
-
-  if (
-    /^Apex Sec College [AB] \d{4}$/.test(instName) ||
-    /^Other Sec College [AB] \d{4}$/.test(instName) ||
-    /^sec\.(stu\d|college[AB])\.\d+@eduraksh\.test$/.test(email) ||
-    ((name === "Aditi Kulkarni" || name === "Kabir Malhotra") && email.startsWith("sec."))
-  ) {
-    reasons.push("securityRegression.live.mjs fixture provenance");
-  }
-
-  if (
-    email.endsWith("@eduraksh.test") ||
-    email.endsWith("@example-univ.edu") ||
-    email.endsWith("@example-tech.edu") ||
-    email.endsWith("@example.edu") ||
-    email.endsWith("@student-portal.edu") ||
-    email.endsWith("@college-portal.edu") ||
-    email.endsWith("@student.edu")
-  ) {
-    if (
-      /^(Test|Real|Demo|E2E|Fixture|Bulk|Verify|Apex|National Sec|Isolation|Check|Audit|AddRecord|Regression|College)/i.test(name) ||
-      /^(Test|E2E|Real|AddRecord|Apex|Other Sec|Bulk|Isolation|Verification)/i.test(instName) ||
-      ["Aditi Kulkarni", "Kabir Malhotra", "Priya Sharma", "Riya Verma", "Sanya Verma", "Neha Sharma", "Karan Patel", "Sneha Iyer", "Vikram Desai", "Rohan Mehta", "Meera Nair"].includes(name) ||
-      student?.course === "B.Tech (Honors)" ||
-      ["2004-01-20", "2004-08-19", "2004-07-22", "2004-05-11"].includes(student?.dob) ||
-      email.startsWith("sec.") ||
-      email.startsWith("e2e.") ||
-      email.startsWith("bulk.") ||
-      email.startsWith("test")
-    ) {
-      reasons.push("synthetic E2E script provenance (naming/cohort/institution metadata)");
-    }
-  }
-
-  if (
-    email.endsWith("@eduraksh.edu.in") &&
-    (/^(Test|E2E|Bulk|Add|Check|Verify|Isolation|Audit)/i.test(name) ||
-      /^(Test|E2E|Bulk|Apex|Eduraksh Test)/i.test(instName) ||
-      student?.course === "B.Tech (Honors)" ||
-      ["2004-01-20", "2004-08-19", "2004-07-22", "2004-05-11"].includes(student?.dob) ||
-      /^TEST/i.test(instCode))
-  ) {
-    reasons.push("synthetic QA fixture under eduraksh.edu.in");
-  }
-
-  if (reasons.length > 0) {
-    return { bucket: "confirmed_synthetic_test", reasons };
-  }
-
-  const isPersonalDomain =
-    email.endsWith("@gmail.com") ||
-    email.endsWith("@outlook.com") ||
-    email.endsWith("@yahoo.com");
-  const createdViaGoogleOrPersonal =
-    (user && Array.isArray(user.authProviders) && user.authProviders.includes("google")) ||
-    isPersonalDomain;
-
-  if (createdViaGoogleOrPersonal) {
-    return {
-      bucket: "registered_real",
-      reasons: ["Personal or Google-authenticated account with no synthetic markers"],
-    };
-  }
-
-  return {
-    bucket: "uncertain",
-    reasons: ["Non-demo account without conclusive synthetic or personal provenance; kept in active monitoring"],
-  };
-}
-
-/**
  * Pure Academic Record grading validator:
  * - Validates marks, SGPA, CGPA, grade & credits against configured scale + rounding tolerance.
  * - Supports legitimate 10-point records during institutional grading transitions.
@@ -643,9 +562,7 @@ export function evaluateAcademicRecordIntegrity(
  */
 export function getStudentDatasetPartition(student) {
   if (!student) return "real";
-  if (student.dataOrigin === "demo" || student.isDemo) return "demo";
-  if (student.dataOrigin === "synthetic_test") return "synthetic_test";
-  return "real";
+  return classifyRecordDatasetPartition(student);
 }
 
 export function evaluatePairSignals(a, b, extraReason = "") {
@@ -1030,10 +947,10 @@ export async function captureDuplicateApaarAttempt({
 
   const existing = existingStudentId
     ? await Student.findOne({ id: existingStudentId })
-        .select("id name dob instituteId isDemo")
+        .select("id name dob instituteId isDemo dataOrigin")
         .lean()
     : await Student.findOne({ apaarId: cleanApaar })
-        .select("id name dob instituteId isDemo")
+        .select("id name dob instituteId isDemo dataOrigin")
         .lean();
 
   if (!existing) return null;
@@ -1056,6 +973,13 @@ export async function captureDuplicateApaarAttempt({
     crossInstitution ||
     (Boolean(attemptedName) && sim < 0.72);
 
+  const attemptOrigin =
+    isDemo || existing.isDemo
+      ? "demo"
+      : existing.dataOrigin === "synthetic_test"
+        ? "synthetic_test"
+        : "registered";
+
   const attemptDoc = await DuplicateAttempt.create({
     id: createId("dpa"),
     apaarHash,
@@ -1073,6 +997,7 @@ export async function captureDuplicateApaarAttempt({
     actorRole,
     occurredAt: nowIso,
     isDemo: Boolean(isDemo || existing.isDemo),
+    dataOrigin: attemptOrigin,
   });
 
   const signals = [
@@ -1195,24 +1120,62 @@ async function upsertAlertIdempotent({
         ? "Open"
         : existing.reviewStatus;
 
+    const mergedEvidence = [...(existing.evidenceRefs || [])];
+    for (const ev of evidenceRefs || []) {
+      const idx = mergedEvidence.findIndex(
+        (m) => m.type === ev.type && m.refId === ev.refId
+      );
+      if (idx === -1) mergedEvidence.push(ev);
+    }
+    const cappedEvidence = mergedEvidence.slice(-15);
+
     const updated = await IntelligenceAlert.findOneAndUpdate(
       { id: existing.id },
       {
         $set: {
           scope,
-          crossInstitution,
+          crossInstitution: Boolean(existing.crossInstitution || crossInstitution),
           category,
           title,
-          instituteId,
-          relatedInstituteIds,
-          studentIds,
-          maskedApaars,
-          subjectLabels,
-          riskScore,
-          riskCategory,
-          triggeredRules,
+          instituteId:
+            existing.crossInstitution || crossInstitution ? null : instituteId,
+          relatedInstituteIds: [
+            ...new Set([
+              ...(existing.relatedInstituteIds || []),
+              ...(relatedInstituteIds || []),
+            ]),
+          ],
+          studentIds: [
+            ...new Set([...(existing.studentIds || []), ...(studentIds || [])]),
+          ],
+          maskedApaars: [
+            ...new Set([
+              ...(existing.maskedApaars || []),
+              ...(maskedApaars || []),
+            ]),
+          ],
+          subjectLabels: [
+            ...new Set([
+              ...(existing.subjectLabels || []),
+              ...(subjectLabels || []),
+            ]),
+          ],
+          riskScore:
+            existing.ruleVersion === INTELLIGENCE_RULE_VERSION
+              ? Math.max(existing.riskScore || 0, riskScore)
+              : riskScore,
+          riskCategory:
+            existing.ruleVersion === INTELLIGENCE_RULE_VERSION &&
+            (existing.riskScore || 0) >= riskScore
+              ? existing.riskCategory
+              : riskCategory,
+          triggeredRules:
+            existing.ruleVersion === INTELLIGENCE_RULE_VERSION &&
+            (existing.riskScore || 0) > riskScore
+              ? existing.triggeredRules
+              : triggeredRules,
           explanation,
-          evidenceRefs,
+          evidenceRefs: cappedEvidence,
           recommendedAction,
           ruleVersion: INTELLIGENCE_RULE_VERSION,
           reviewStatus: nextReviewStatus,
@@ -1437,16 +1400,14 @@ export async function runIntelligenceScan({
     const instMap = new Map(instDocs.map((i) => [i.id, i]));
 
     // Never silently exclude uncertain records from real monitoring!
+    const normalizedScanScope =
+      scope === "institution" || scope === "student"
+        ? scope
+        : normalizeDatasetScope(scope);
     const studentFilter =
-      scope === "real"
-        ? { isDemo: { $ne: true }, dataOrigin: { $ne: "synthetic_test" } }
-        : scope === "demo"
-          ? { $or: [{ isDemo: true }, { dataOrigin: "demo" }] }
-          : scope === "synthetic_test"
-            ? { dataOrigin: "synthetic_test" }
-            : scope === "institution" && targetId
-              ? { $or: [{ instituteId: targetId }, { pendingInstituteId: targetId }] }
-              : {};
+      normalizedScanScope === "institution" && targetId
+        ? { $or: [{ instituteId: targetId }, { pendingInstituteId: targetId }] }
+        : buildMongoScopeFilter(normalizedScanScope);
 
     const totalTargetStudents = await Student.countDocuments(studentFilter);
     const BATCH_SIZE = 200;
@@ -1505,20 +1466,19 @@ export async function runIntelligenceScan({
         (rejectedCorrByStudent.get(c.studentId) || 0) + 1
       );
     }
-    const dupCountByStudent = new Map();
+    // Count distinct conflicting APAAR hashes per ATTEMPTING student only (never blame verified original holders or inflate repeated attempts)
+    const attemptedHashesByStudent = new Map();
     for (const d of dupAttempts) {
-      if (d.existingStudentId) {
-        dupCountByStudent.set(
-          d.existingStudentId,
-          (dupCountByStudent.get(d.existingStudentId) || 0) + 1
-        );
+      if (d.attemptedStudentId && d.apaarHash) {
+        if (!attemptedHashesByStudent.has(d.attemptedStudentId)) {
+          attemptedHashesByStudent.set(d.attemptedStudentId, new Set());
+        }
+        attemptedHashesByStudent.get(d.attemptedStudentId).add(d.apaarHash);
       }
-      if (d.attemptedStudentId) {
-        dupCountByStudent.set(
-          d.attemptedStudentId,
-          (dupCountByStudent.get(d.attemptedStudentId) || 0) + 1
-        );
-      }
+    }
+    const dupCountByStudent = new Map();
+    for (const [sid, hashSet] of attemptedHashesByStudent.entries()) {
+      dupCountByStudent.set(sid, hashSet.size);
     }
 
     let alertsGenerated = 0;
@@ -1992,6 +1952,13 @@ export async function reviewIntelligenceAlert({
   const cleanNotes = String(reviewNotes || "").trim();
   const cleanEvidence = String(evidenceSummary || "").trim();
 
+  if (newStatus === "Under Review" && cleanNotes.length < 5) {
+    throw new HttpError(
+      400,
+      'Meaningful reviewer notes (minimum 5 characters) are required when transitioning an alert to "Under Review".'
+    );
+  }
+
   if (sensitiveStatuses.includes(newStatus)) {
     if (cleanNotes.length < 5) {
       throw new HttpError(
@@ -1999,10 +1966,10 @@ export async function reviewIntelligenceAlert({
         `Review notes (minimum 5 characters) are required when marking an alert as "${newStatus}".`
       );
     }
-    if (!cleanEvidence) {
+    if (cleanEvidence.length < 3) {
       throw new HttpError(
         400,
-        `Supporting evidence reference is required when marking an alert as "${newStatus}".`
+        `Supporting evidence reference (minimum 3 characters) is required when marking an alert as "${newStatus}".`
       );
     }
   }
@@ -2022,8 +1989,35 @@ export async function reviewIntelligenceAlert({
     }
   }
 
-  const nowIso = new Date().toISOString();
+  const normalizeReviewText = (v) =>
+    String(v || "")
+      .trim()
+      .replace(/\s+/g, " ");
   const prevStatus = alert.reviewStatus;
+  if (newStatus === prevStatus) {
+    const latestReview = await IntelligenceReview.findOne({ alertId: alert.id })
+      .sort({ reviewedAt: -1 })
+      .lean();
+    if (!cleanNotes && !cleanEvidence) {
+      throw new HttpError(
+        409,
+        `No changes detected: alert is already "${prevStatus}". Provide new review notes or choose a different status.`
+      );
+    }
+    if (
+      latestReview &&
+      normalizeReviewText(latestReview.reviewNotes) === normalizeReviewText(cleanNotes) &&
+      normalizeReviewText(latestReview.evidenceSummary) ===
+        normalizeReviewText(cleanEvidence)
+    ) {
+      throw new HttpError(
+        409,
+        "Duplicate review submission blocked: status, evidence reference, and notes match the most recent review entry."
+      );
+    }
+  }
+
+  const nowIso = new Date().toISOString();
   const reviewDoc = await IntelligenceReview.create({
     id: createId("irv"),
     alertId: alert.id,
@@ -2079,19 +2073,13 @@ export async function buildAdminIntelligenceOverview({
   page = 1,
   limit = 10,
 } = {}) {
-  const scopeFilter =
-    scope === "real"
-      ? { isDemo: { $ne: true }, dataOrigin: { $ne: "synthetic_test" } }
-      : scope === "demo"
-        ? { $or: [{ isDemo: true }, { dataOrigin: "demo" }] }
-        : scope === "synthetic_test"
-          ? { dataOrigin: "synthetic_test" }
-          : {};
+  const normalizedScope = normalizeDatasetScope(scope);
+  const scopeFilter = buildMongoScopeFilter(normalizedScope);
 
   const fullScanQuery = {
     status: "completed",
     triggerType: { $ne: "targeted" },
-    scope,
+    scope: normalizedScope,
   };
 
   const [
@@ -2239,6 +2227,14 @@ export async function buildAdminIntelligenceOverview({
     ]),
   ].sort((a, b) => b - a);
 
+  const suspiciousApaarSignalsCount = openOrActive.filter(
+    (a) => a.category === "Suspicious APAAR"
+  ).length;
+  const datasetBreakdown = summarizeDatasetBreakdown({
+    students,
+    institutions: instDocs,
+  });
+
   return {
     providerStatus: getIntelligenceProviderStatus(),
     disclaimer: MODEL_DISCLAIMER,
@@ -2246,18 +2242,20 @@ export async function buildAdminIntelligenceOverview({
     lastFullScan,
     lastTargetedScan,
     provenanceCounts,
+    datasetBreakdown,
     kpis: {
       totalEligibleStudents: students.length,
       lastFullScanRecords: lastFullScan ? lastFullScan.recordsScanned : null,
       lastFullScanStatus: lastFullScan ? lastFullScan.status : "Not Yet Scanned",
       lastTargetedScanRecords: lastTargetedScan ? lastTargetedScan.recordsScanned : 0,
       totalRecordsScanned: lastFullScan ? lastFullScan.recordsScanned : null,
+      totalBlockedDuplicateAttempts: dupAttemptCount,
+      uniqueConflictingPairs: duplicateMatchingPairs,
       duplicateMatchingPairs,
       uniqueAffectedStudents: uniqueAffectedStudentsSet.size,
       potentialDuplicateStudents: uniqueDupStudentsSet.size,
-      suspiciousApaarSubmissions:
-        openOrActive.filter((a) => a.category === "Suspicious APAAR").length +
-        dupAttemptCount,
+      suspiciousApaarSignals: suspiciousApaarSignalsCount,
+      suspiciousApaarSubmissions: suspiciousApaarSignalsCount,
       admissionAnomalies: openOrActive.filter((a) =>
         ["Admission Anomaly", "Seat Intake Excess"].includes(a.category)
       ).length,
@@ -2296,6 +2294,7 @@ export async function buildInstituteIntelligenceOverview({
     seatIntakes,
     singleInstAlerts,
     crossEscalationsCount,
+    campusBlockedAttemptsCount,
     lastCampusScan,
     lastTargetedScan,
   ] = await Promise.all([
@@ -2314,6 +2313,9 @@ export async function buildInstituteIntelligenceOverview({
       reviewStatus: {
         $nin: ["False Positive", "Resolved", "Superseded", "Out of Scope"],
       },
+    }),
+    DuplicateAttempt.countDocuments({
+      $or: [{ existingInstituteId: instituteId }, { attemptedInstituteId: instituteId }],
     }),
     IntelligenceScan.findOne({
       status: "completed",
@@ -2398,6 +2400,10 @@ export async function buildInstituteIntelligenceOverview({
       totalCampusStudentsScanned: lastCampusScan ? (lastCampusScan.scope === "institution" ? lastCampusScan.recordsScanned : students.length) : null,
       campusOpenAlerts: openOrActive.length,
       uniqueAffectedStudents: uniqueCampusAffected.size,
+      totalBlockedDuplicateAttempts: campusBlockedAttemptsCount,
+      suspiciousApaarSignals: openOrActive.filter(
+        (a) => a.category === "Suspicious APAAR"
+      ).length,
       criticalAndHighAlerts:
         (riskDistribution.Critical || 0) + (riskDistribution.High || 0),
       escalatedCrossInstituteCount: crossEscalationsCount,

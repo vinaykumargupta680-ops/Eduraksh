@@ -27,6 +27,11 @@ import {
   stripMongoMeta,
 } from "../services/studentService.js";
 import {
+  matchesRecordDatasetScope,
+  normalizeDatasetScope,
+  summarizeDatasetBreakdown,
+} from "../services/datasetScopeService.js";
+import {
   aicteRegistry,
   apaarGateway,
   getIntegrationStatus,
@@ -42,12 +47,7 @@ router.get(
   requireRole("admin"),
   async (req, res, next) => {
     try {
-      const requestedScope = String(req.query.scope || "all")
-        .trim()
-        .toLowerCase();
-      const scope = ["real", "demo"].includes(requestedScope)
-        ? requestedScope
-        : "all";
+      const scope = normalizeDatasetScope(req.query.scope);
 
       const [
         usersRaw,
@@ -65,11 +65,25 @@ router.get(
         AuditLog.find({}).sort({ sortOrder: -1 }).lean(),
       ]);
 
-      const matchesScope = (item) => {
-        if (scope === "real") return !item?.isDemo;
-        if (scope === "demo") return Boolean(item?.isDemo);
-        return true;
+      const datasetBreakdown = summarizeDatasetBreakdown({
+        students: studentDocs,
+        institutions: instRaw,
+        users: usersRaw,
+      });
+
+      const matchesScope = (item) => matchesRecordDatasetScope(item, scope);
+      const getUserOrLogPartition = (item) => {
+        if (item?.isDemo || item?.dataOrigin === "demo") return "demo";
+        const linkedSynthetic =
+          item?.dataOrigin === "synthetic_test" ||
+          (item?.studentId &&
+            datasetBreakdown.syntheticStudentIds.has(item.studentId)) ||
+          (item?.instituteId &&
+            datasetBreakdown.syntheticInstituteIds.has(item.instituteId));
+        return linkedSynthetic ? "synthetic_test" : "real";
       };
+      const matchesUserOrLogScope = (item) =>
+        scope === "all" || getUserOrLogPartition(item) === scope;
 
       const allUsers = usersRaw.map((u) => ({
         ...stripMongoMeta(u),
@@ -108,7 +122,7 @@ router.get(
         };
       });
 
-      const users = allUsers.filter(matchesScope);
+      const users = allUsers.filter(matchesUserOrLogScope);
       const students = allStudents.filter(matchesScope);
       const scopedStudentIds = new Set(students.map((s) => s.id));
       const scopedVh = vhRaw.filter((v) => scopedStudentIds.has(v.studentId));
@@ -247,7 +261,7 @@ router.get(
         .filter(matchesScope);
       const auditLogs = auditLogsRaw
         .map((l) => ({ ...stripMongoMeta(l), isDemo: Boolean(l.isDemo) }))
-        .filter(matchesScope);
+        .filter(matchesUserOrLogScope);
       const monthlyVerificationTrend = buildMonthlyTrendCounts(
         scopedVh,
         (v) => v.verifiedAt,
@@ -288,15 +302,34 @@ router.get(
           totalInstitutes: institutes.length,
           totalVerifications: scopedVh.length,
           monthlyVerificationTrend,
-          realUsers: allUsers.filter((u) => !u.isDemo).length,
-          demoUsers: allUsers.filter((u) => Boolean(u.isDemo)).length,
-          realInstitutions: allInstitutesRaw.filter((i) => !i.isDemo).length,
-          demoInstitutions: allInstitutesRaw.filter((i) => Boolean(i.isDemo))
+          realUsers: allUsers.filter((u) => getUserOrLogPartition(u) === "real")
             .length,
-          realStudents: allStudents.filter((s) => !s.isDemo).length,
-          demoStudents: allStudents.filter((s) => Boolean(s.isDemo)).length,
-          realAuditLogs: auditLogsRaw.filter((l) => !l.isDemo).length,
-          demoAuditLogs: auditLogsRaw.filter((l) => Boolean(l.isDemo)).length,
+          syntheticTestUsers: allUsers.filter(
+            (u) => getUserOrLogPartition(u) === "synthetic_test"
+          ).length,
+          demoUsers: allUsers.filter((u) => getUserOrLogPartition(u) === "demo")
+            .length,
+          realInstitutions: datasetBreakdown.institutions.monitoredReal,
+          registeredInstitutions: datasetBreakdown.institutions.registered,
+          uncertainInstitutions: datasetBreakdown.institutions.uncertain,
+          syntheticTestInstitutions:
+            datasetBreakdown.institutions.syntheticTest,
+          demoInstitutions: datasetBreakdown.institutions.demo,
+          realStudents: datasetBreakdown.students.monitoredReal,
+          registeredStudents: datasetBreakdown.students.registered,
+          uncertainStudents: datasetBreakdown.students.uncertain,
+          syntheticTestStudents: datasetBreakdown.students.syntheticTest,
+          demoStudents: datasetBreakdown.students.demo,
+          datasetBreakdown: {
+            students: datasetBreakdown.students,
+            institutions: datasetBreakdown.institutions,
+          },
+          realAuditLogs: auditLogsRaw.filter(
+            (l) => getUserOrLogPartition(l) === "real"
+          ).length,
+          demoAuditLogs: auditLogsRaw.filter(
+            (l) => getUserOrLogPartition(l) === "demo"
+          ).length,
         },
       });
     } catch (err) {
