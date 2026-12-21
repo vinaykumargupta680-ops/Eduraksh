@@ -150,7 +150,14 @@ async function runLiveServerChecks() {
   });
   assert.equal(mobileDisabled.status, 503);
 
-  // Cookie logout revokes session in MongoDB; replay afterwards returns 401
+  // Cookie logout WITHOUT CSRF token MUST be blocked 403 while session stays active
+  const logoutNoCsrf = await httpJson(LIVE_PORT_5000, "/auth/logout", {
+    method: "POST",
+    jar: demoLogin.cookies.jar,
+  });
+  assert.equal(logoutNoCsrf.status, 403, "Cookie logout without X-CSRF-Token must fail 403");
+
+  // Cookie logout WITH valid CSRF token revokes session in MongoDB; replay afterwards returns 401
   const logoutRes = await httpJson(LIVE_PORT_5000, "/auth/logout", {
     method: "POST",
     jar: demoLogin.cookies.jar,

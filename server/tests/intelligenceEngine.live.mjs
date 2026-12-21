@@ -532,14 +532,39 @@ async function main() {
     });
     assert.equal(dupPostRes.status, 409, "Unique APAAR index & route check must still reject 409");
 
-    const capturedDup = await DuplicateAttempt.findOne({
+    // Repeated conflicting duplicate APAAR submission -> increments attempt & occurrenceCount WITHOUT multiplying alerts or inflating score
+    const dupPostResRepeat = await httpReq(baseUrl, "/students", {
+      method: "POST",
+      token: instBTok,
+      body: {
+        name: "Different Identity Imposter",
+        apaarId: apaarMain,
+        dob: "2001-01-01",
+        course: "B.Sc",
+        branch: "Physics",
+        admissionYear: 2026,
+        email: `dup.attempt.repeat.${tag}@eduraksh.test`,
+      },
+    });
+    assert.equal(dupPostResRepeat.status, 409);
+
+    const dupAttemptsList = await DuplicateAttempt.find({
       apaarHash: hashApaarId(apaarMain),
     }).lean();
+    assert.equal(dupAttemptsList.length, 2, "Both blocked submissions must be recorded");
+    const capturedDup = dupAttemptsList[0];
     assert.ok(capturedDup);
     assert.equal(capturedDup.crossInstitution, true);
     assert.equal(capturedDup.identityConflict, true);
     assert.ok(capturedDup.maskedApaar.startsWith("XXXX-XXXX-"));
     assert.equal(JSON.stringify(capturedDup).includes(apaarMain), false, "Raw APAAR MUST NEVER be stored");
+
+    const dupAlertsForMain = await IntelligenceAlert.find({
+      alertKey: `dup_apaar_attempt:${hashApaarId(apaarMain)}`,
+    }).lean();
+    assert.equal(dupAlertsForMain.length, 1, "Repeated attempts must deduplicate into 1 alert");
+    assert.equal(dupAlertsForMain[0].occurrenceCount, 2, "Alert occurrenceCount must track repeated attempts");
+    assert.equal(dupAlertsForMain[0].riskScore, 95, "Risk score must NOT inflate above 95 on repeats");
 
     // Verify pre-scan overview reports Not Yet Scanned cleanly instead of raw DB count
     const preScanOv = await httpReq(
@@ -701,9 +726,91 @@ async function main() {
       "College B must NOT inspect cross-institution alert"
     );
 
-    // 7. Alert Review Workflow + False Positive Suppression + Non-Destructive Guarantee
+    // 7. Alert Review Workflow + Validation + Duplicate Review Guard + False Positive Suppression
     const campusAlert = instAOv.data.alerts.find((a) => a.studentIds.includes(stuIncId));
     assert.ok(campusAlert);
+
+    // Phase 2.3: Dataset scope consistency check between Admin Dashboard stats & Intelligence KPIs
+    const [adminDashReal, adminIntelReal] = await Promise.all([
+      httpReq(baseUrl, "/admin/dashboard?scope=real", { token: adminTok }),
+      httpReq(baseUrl, "/intelligence/admin/overview?scope=real", { token: adminTok }),
+    ]);
+    assert.equal(adminDashReal.status, 200);
+    assert.equal(adminIntelReal.status, 200);
+    assert.equal(
+      adminDashReal.data.stats.realStudents,
+      adminIntelReal.data.kpis.totalEligibleStudents,
+      "Admin dashboard realStudents must match Registered Monitoring cohort exactly"
+    );
+    assert.equal(
+      adminIntelReal.data.kpis.totalBlockedDuplicateAttempts >= 2,
+      true,
+      "Separated blocked duplicate attempts count must be exposed"
+    );
+    assert.equal(
+      adminIntelReal.data.kpis.uniqueConflictingPairs >= 1,
+      true,
+      "Unique conflicting submission pairs must stay deduplicated"
+    );
+
+    // Transitioning to "Under Review" without meaningful notes MUST fail 400
+    assert.equal(
+      (
+        await httpReq(baseUrl, `/intelligence/alerts/${campusAlert.id}/review`, {
+          method: "PATCH",
+          token: instATok,
+          body: { status: "Under Review", reviewNotes: "ok" },
+        })
+      ).status,
+      400
+    );
+
+    // Transitioning to "Under Review" with meaningful notes succeeds 200 & logs 1 review + 1 audit
+    const underReviewRes = await httpReq(
+      baseUrl,
+      `/intelligence/alerts/${campusAlert.id}/review`,
+      {
+        method: "PATCH",
+        token: instATok,
+        body: {
+          status: "Under Review",
+          reviewNotes: "Checking original semester marksheets and register records.",
+        },
+      }
+    );
+    assert.equal(underReviewRes.status, 200);
+    assert.equal(underReviewRes.data.alert.reviewStatus, "Under Review");
+
+    const reviewCountBeforeDup = await IntelligenceReview.countDocuments({ alertId: campusAlert.id });
+    // Re-submitting identical "Under Review" or empty status/notes MUST fail 409 without duplicate logs
+    assert.equal(
+      (
+        await httpReq(baseUrl, `/intelligence/alerts/${campusAlert.id}/review`, {
+          method: "PATCH",
+          token: instATok,
+          body: {
+            status: "Under Review",
+            reviewNotes: "Checking original semester marksheets and register records.",
+          },
+        })
+      ).status,
+      409
+    );
+    assert.equal(
+      (
+        await httpReq(baseUrl, `/intelligence/alerts/${campusAlert.id}/review`, {
+          method: "PATCH",
+          token: instATok,
+          body: { status: "Under Review", reviewNotes: "", evidenceSummary: "" },
+        })
+      ).status,
+      409
+    );
+    assert.equal(
+      await IntelligenceReview.countDocuments({ alertId: campusAlert.id }),
+      reviewCountBeforeDup,
+      "Redundant identical reviews must NOT write extra IntelligenceReview records"
+    );
 
     // Reject False Positive without notes/evidence -> 400
     assert.equal(

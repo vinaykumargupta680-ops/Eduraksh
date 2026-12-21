@@ -7,6 +7,12 @@ import {
   verifyApaarHashMatch,
 } from "../src/services/integrityService.js";
 import {
+  buildMongoScopeFilter,
+  classifyRecordDatasetPartition,
+  matchesRecordDatasetScope,
+  summarizeDatasetBreakdown,
+} from "../src/services/datasetScopeService.js";
+import {
   calculateRiskScore,
   classifyStudentProvenance,
   computeNameSimilarity,
@@ -350,5 +356,48 @@ describe("EduRaksh AI Intelligence Engine — Explainable Rules & Statistical Un
       ).bucket,
       "registered_real"
     );
+  });
+
+  it("Phase 2.3 shared dataset scope classification accurately separates Registered, Uncertain, Synthetic Test, and Demo", () => {
+    const sampleStudents = [
+      { id: "s-reg", name: "Anshi", email: "anshi@gmail.com", isDemo: false, dataOrigin: "registered" },
+      { id: "s-unc1", name: "Asha", email: "asha@college.ac.in", isDemo: false },
+      { id: "s-unc2", name: "Ravi", email: "ravi@custom.org", isDemo: false },
+      { id: "s-syn", name: "Fixture Stu", email: "e2e@eduraksh.test", isDemo: false, dataOrigin: "synthetic_test" },
+      { id: "s-demo", name: "Aarav", isDemo: true, dataOrigin: "demo" },
+    ];
+    const sampleInsts = [
+      { id: "i-real", name: "Real Inst", isDemo: false, dataOrigin: "registered" },
+      { id: "i-unc", name: "Legacy Inst", isDemo: false },
+      { id: "i-syn", name: "Synth Inst", isDemo: false, dataOrigin: "synthetic_test" },
+      { id: "i-demo", name: "Demo Inst", isDemo: true },
+    ];
+
+    const summary = summarizeDatasetBreakdown({
+      students: sampleStudents,
+      institutions: sampleInsts,
+    });
+
+    assert.equal(summary.students.total, 5);
+    assert.equal(summary.students.registered, 1);
+    assert.equal(summary.students.uncertain, 2);
+    assert.equal(summary.students.monitoredReal, 3);
+    assert.equal(summary.students.syntheticTest, 1);
+    assert.equal(summary.students.demo, 1);
+
+    assert.equal(summary.institutions.total, 4);
+    assert.equal(summary.institutions.monitoredReal, 2);
+    assert.equal(summary.institutions.syntheticTest, 1);
+    assert.equal(summary.institutions.demo, 1);
+
+    assert.equal(classifyRecordDatasetPartition(sampleStudents[3]), "synthetic_test");
+    assert.equal(classifyRecordDatasetPartition(sampleStudents[4]), "demo");
+    assert.equal(classifyRecordDatasetPartition(sampleStudents[1]), "real");
+    assert.equal(matchesRecordDatasetScope(sampleStudents[3], "real"), false);
+    assert.equal(matchesRecordDatasetScope(sampleStudents[1], "real"), true);
+    assert.deepEqual(buildMongoScopeFilter("real"), {
+      isDemo: { $ne: true },
+      dataOrigin: { $ne: "synthetic_test" },
+    });
   });
 });

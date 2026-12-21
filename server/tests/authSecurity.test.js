@@ -308,23 +308,48 @@ describe("Eduraksh Google OAuth, OTP & Cookie Security Units", () => {
     assert.equal(safeIncomplete.googleLinked, true);
   });
 
-  it("enforces Phase 2 production secret policy and legacy verification eligibility flags", () => {
+  it("enforces Phase 2.3 production secret policy and legacy verification eligibility flags", () => {
     const devWeak = assessSecretPolicy({
       nodeEnv: "development",
       jwtSecret: "eduraksh-dev-secret-change-this-in-production",
+      sessionSecret: "eduraksh-dev-secret-change-this-in-production",
+      sessionSecretExplicit: false,
       otpHmacSecret: "short",
       otpHmacExplicit: false,
+      apaarHmacSecret: "",
+      apaarHmacExplicit: false,
     });
     assert.equal(devWeak.productionReadySecrets, false);
     assert.equal(devWeak.otpHmacExplicit, false);
+    assert.equal(devWeak.apaarHmacExplicit, false);
+    assert.equal(devWeak.sessionSecretExplicit, false);
+    assert.equal(devWeak.qrTokenStrategy, "OPAQUE_CSPRNG_192BIT_DB_REVOCABLE");
 
     assert.throws(
       () =>
         assessSecretPolicy({
           nodeEnv: "production",
           jwtSecret: "x".repeat(48),
+          sessionSecret: "s".repeat(48),
+          sessionSecretExplicit: false,
+          otpHmacSecret: "y".repeat(48),
+          otpHmacExplicit: true,
+          apaarHmacSecret: "p".repeat(48),
+          apaarHmacExplicit: true,
+        }),
+      /SESSION_SECRET must be explicitly configured/i
+    );
+    assert.throws(
+      () =>
+        assessSecretPolicy({
+          nodeEnv: "production",
+          jwtSecret: "x".repeat(48),
+          sessionSecret: "s".repeat(48),
+          sessionSecretExplicit: true,
           otpHmacSecret: "y".repeat(48),
           otpHmacExplicit: false,
+          apaarHmacSecret: "p".repeat(48),
+          apaarHmacExplicit: true,
         }),
       /OTP_HMAC_SECRET must be explicitly configured/i
     );
@@ -332,19 +357,42 @@ describe("Eduraksh Google OAuth, OTP & Cookie Security Units", () => {
       () =>
         assessSecretPolicy({
           nodeEnv: "production",
+          jwtSecret: "x".repeat(48),
+          sessionSecret: "s".repeat(48),
+          sessionSecretExplicit: true,
+          otpHmacSecret: "y".repeat(48),
+          otpHmacExplicit: true,
+          apaarHmacSecret: "",
+          apaarHmacExplicit: false,
+        }),
+      /APAAR_HMAC_SECRET must be explicitly configured/i
+    );
+    assert.throws(
+      () =>
+        assessSecretPolicy({
+          nodeEnv: "production",
           jwtSecret: "z".repeat(48),
+          sessionSecret: "s".repeat(48),
+          sessionSecretExplicit: true,
           otpHmacSecret: "z".repeat(48),
           otpHmacExplicit: true,
+          apaarHmacSecret: "p".repeat(48),
+          apaarHmacExplicit: true,
         }),
-      /distinct from JWT_SECRET/i
+      /OTP_HMAC_SECRET must be distinct from JWT_SECRET/i
     );
     const prodReady = assessSecretPolicy({
       nodeEnv: "production",
       jwtSecret: "a".repeat(48),
+      sessionSecret: "s".repeat(48),
+      sessionSecretExplicit: true,
       otpHmacSecret: "b".repeat(48),
       otpHmacExplicit: true,
+      apaarHmacSecret: "c".repeat(48),
+      apaarHmacExplicit: true,
     });
     assert.equal(prodReady.productionReadySecrets, true);
+    assert.equal(prodReady.issues.length, 0);
 
     const legacyStudent = buildSafeSessionUser({
       id: "usr-leg-stu",
