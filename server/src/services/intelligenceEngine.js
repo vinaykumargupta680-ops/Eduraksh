@@ -34,6 +34,7 @@ import {
   normalizePhoneticName,
   normalizeStudentName,
   tokenOverlapSimilarity,
+  toPhoneticToken,
 } from "../utils/identityMatcher.js";
 import { evaluateInstitutionCompliance } from "./complianceService.js";
 import {
@@ -585,8 +586,21 @@ export function evaluatePairSignals(a, b, extraReasonOrOptions = "") {
   }
 
   // Conflicting simultaneous program escalation REQUIRES independent corroboration AND false-positive damping checks
+  const firstTokA = normalizeStudentName(a.name).split(" ")[0] || "";
+  const firstTokB = normalizeStudentName(b.name).split(" ")[0] || "";
+  const distinctFirstTokens =
+    firstTokA &&
+    firstTokB &&
+    !nameMatch.initialAligned &&
+    jaroWinklerSimilarity(firstTokA, firstTokB) < 0.72 &&
+    jaroWinklerSimilarity(toPhoneticToken(firstTokA), toPhoneticToken(firstTokB)) < 0.75;
+
   const householdTwinGuard =
-    !sameApaar && !sameEnrollmentSameInst && !sameEmail && sameMobile && sim < 0.75;
+    !sameApaar &&
+    !sameEnrollmentSameInst &&
+    !sameEmail &&
+    sameMobile &&
+    (sim < 0.84 || distinctFirstTokens);
   const hasIndependentCorroboration =
     sameApaar ||
     sameEnrollmentSameInst ||
