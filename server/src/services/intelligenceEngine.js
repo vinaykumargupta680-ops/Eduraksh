@@ -1952,28 +1952,6 @@ export async function reviewIntelligenceAlert({
   const cleanNotes = String(reviewNotes || "").trim();
   const cleanEvidence = String(evidenceSummary || "").trim();
 
-  if (newStatus === "Under Review" && cleanNotes.length < 5) {
-    throw new HttpError(
-      400,
-      'Meaningful reviewer notes (minimum 5 characters) are required when transitioning an alert to "Under Review".'
-    );
-  }
-
-  if (sensitiveStatuses.includes(newStatus)) {
-    if (cleanNotes.length < 5) {
-      throw new HttpError(
-        400,
-        `Review notes (minimum 5 characters) are required when marking an alert as "${newStatus}".`
-      );
-    }
-    if (cleanEvidence.length < 3) {
-      throw new HttpError(
-        400,
-        `Supporting evidence reference (minimum 3 characters) is required when marking an alert as "${newStatus}".`
-      );
-    }
-  }
-
   const alert = await IntelligenceAlert.findOne({ id: alertId }).lean();
   if (!alert) {
     throw new HttpError(404, "Intelligence alert not found.");
@@ -1995,15 +1973,15 @@ export async function reviewIntelligenceAlert({
       .replace(/\s+/g, " ");
   const prevStatus = alert.reviewStatus;
   if (newStatus === prevStatus) {
-    const latestReview = await IntelligenceReview.findOne({ alertId: alert.id })
-      .sort({ reviewedAt: -1 })
-      .lean();
     if (!cleanNotes && !cleanEvidence) {
       throw new HttpError(
         409,
         `No changes detected: alert is already "${prevStatus}". Provide new review notes or choose a different status.`
       );
     }
+    const latestReview = await IntelligenceReview.findOne({ alertId: alert.id })
+      .sort({ reviewedAt: -1 })
+      .lean();
     if (
       latestReview &&
       normalizeReviewText(latestReview.reviewNotes) === normalizeReviewText(cleanNotes) &&
@@ -2013,6 +1991,28 @@ export async function reviewIntelligenceAlert({
       throw new HttpError(
         409,
         "Duplicate review submission blocked: status, evidence reference, and notes match the most recent review entry."
+      );
+    }
+  }
+
+  if (newStatus === "Under Review" && cleanNotes.length < 5) {
+    throw new HttpError(
+      400,
+      'Meaningful reviewer notes (minimum 5 characters) are required when transitioning an alert to "Under Review".'
+    );
+  }
+
+  if (sensitiveStatuses.includes(newStatus)) {
+    if (cleanNotes.length < 5) {
+      throw new HttpError(
+        400,
+        `Review notes (minimum 5 characters) are required when marking an alert as "${newStatus}".`
+      );
+    }
+    if (cleanEvidence.length < 3) {
+      throw new HttpError(
+        400,
+        `Supporting evidence reference (minimum 3 characters) is required when marking an alert as "${newStatus}".`
       );
     }
   }
