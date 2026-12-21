@@ -57,7 +57,7 @@ export const signAuthToken = (user, sessionMeta = {}) =>
       instituteId: user.instituteId || null,
       studentId: user.studentId || null,
     },
-    env.jwtSecret,
+    env.sessionSecret,
     { expiresIn: env.jwtExpiresIn }
   );
 
@@ -81,7 +81,7 @@ function createAuthMiddleware({
 
       let payload;
       try {
-        payload = jwt.verify(rawToken, env.jwtSecret);
+        payload = jwt.verify(rawToken, env.sessionSecret);
       } catch {
         throw new HttpError(401, "Invalid or expired session token");
       }

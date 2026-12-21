@@ -68,7 +68,7 @@ export function clearSessionCookies(res) {
 
 export function signCookieToken(prefix, value) {
   const sig = crypto
-    .createHmac("sha256", env.otpHmacSecret)
+    .createHmac("sha256", env.cookieSecret)
     .update(`${prefix}:${value}`)
     .digest("hex");
   return `${value}.${sig}`;
@@ -80,7 +80,7 @@ export function verifySignedCookieToken(raw, prefix) {
   const val = raw.slice(0, dotIdx);
   const sig = raw.slice(dotIdx + 1);
   const expectedSig = crypto
-    .createHmac("sha256", env.otpHmacSecret)
+    .createHmac("sha256", env.cookieSecret)
     .update(`${prefix}:${val}`)
     .digest("hex");
   const a = Buffer.from(sig, "utf8");

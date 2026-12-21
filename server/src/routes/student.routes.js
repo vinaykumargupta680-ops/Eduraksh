@@ -786,6 +786,12 @@ router.post(
           "Student must be actively linked to this institution before adding academic records."
         );
       }
+      if (student.isDemo && !env.demoMode) {
+        throw new HttpError(
+          403,
+          "Demo record actions are disabled in production."
+        );
+      }
       if (req.user.role === "institute" && institute?.status !== "approved") {
         throw new HttpError(
           403,
@@ -907,6 +913,12 @@ router.patch(
   async (req, res, next) => {
     try {
       const { student, institute } = await findStudentOrThrow(req.params.id);
+      if (student.isDemo && !env.demoMode) {
+        throw new HttpError(
+          403,
+          "Demo record actions are disabled in production."
+        );
+      }
       if (req.user.role === "institute" && institute?.status !== "approved") {
         throw new HttpError(
           403,
@@ -1163,6 +1175,12 @@ router.patch(
       const { student, institute } = await findStudentOrThrow(req.params.id);
       const patch = req.body || {};
 
+      if (student.isDemo && !env.demoMode) {
+        throw new HttpError(
+          403,
+          "Demo record actions are disabled in production."
+        );
+      }
       if (req.user.role === "institute" && institute?.status !== "approved") {
         throw new HttpError(
           403,
@@ -1781,6 +1799,12 @@ router.patch(
   async (req, res, next) => {
     try {
       const { student, institute } = await findStudentOrThrow(req.params.id);
+      if (student.isDemo && !env.demoMode) {
+        throw new HttpError(
+          403,
+          "Demo record actions are disabled in production."
+        );
+      }
       if (req.user.role === "institute" && institute?.status !== "approved") {
         throw new HttpError(
           403,
@@ -2087,6 +2111,12 @@ router.patch(
         throw new HttpError(
           403,
           "Students cannot directly modify verification status. Institutional verification must be completed by an authorized institution officer or Platform Admin."
+        );
+      }
+      if (student.isDemo && !env.demoMode) {
+        throw new HttpError(
+          403,
+          "Demo record actions are disabled in production."
         );
       }
       if (req.user.role === "institute" && institute?.status !== "approved") {

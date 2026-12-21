@@ -305,16 +305,22 @@ export default function AdminDashboard() {
           <span className="font-bold">Dataset Scope:</span>
           {data?.stats && (
             <span className="text-[11px] font-medium text-slate-600">
-              Registered ({data.stats.realInstitutions ?? 0} inst ·{" "}
-              {data.stats.realStudents ?? 0} stu) vs Demo ({data.stats.demoInstitutions ?? 0} inst ·{" "}
+              Registered Monitoring ({data.stats.realInstitutions ?? 0} inst ·{" "}
+              {data.stats.realStudents ?? 0} stu:{" "}
+              {data.stats.registeredStudents ?? 0} reg +{" "}
+              {data.stats.uncertainStudents ?? 0} uncertain) · Synthetic Test (
+              {data.stats.syntheticTestInstitutions ?? 0} inst ·{" "}
+              {data.stats.syntheticTestStudents ?? 0} stu) · Demo (
+              {data.stats.demoInstitutions ?? 0} inst ·{" "}
               {data.stats.demoStudents ?? 0} stu)
             </span>
           )}
         </div>
-        <div className="inline-flex rounded-full bg-[#EDF2FA] p-0.5 text-[11px] font-bold">
+        <div className="inline-flex flex-wrap rounded-full bg-[#EDF2FA] p-0.5 text-[11px] font-bold">
           {[
             { id: "all", label: "All Records" },
-            { id: "real", label: "Registered Only" },
+            { id: "real", label: "Registered Monitoring" },
+            { id: "synthetic_test", label: "Synthetic Test" },
             { id: "demo", label: "Demo Sandbox" },
           ].map((opt) => (
             <button

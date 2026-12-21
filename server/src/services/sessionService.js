@@ -16,7 +16,7 @@ export function signSessionJwt(user, { sid, tid, maxAgeMs = env.sessionTtlMs } =
       instituteId: user.instituteId || null,
       studentId: user.studentId || null,
     },
-    env.jwtSecret,
+    env.sessionSecret,
     { expiresIn: expiresInSeconds }
   );
 }

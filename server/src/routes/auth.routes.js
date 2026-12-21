@@ -194,7 +194,7 @@ async function resolveActiveOnboardingContext(req) {
 
   let payload;
   try {
-    payload = jwt.verify(rawToken, env.jwtSecret);
+    payload = jwt.verify(rawToken, env.sessionSecret);
   } catch {
     return null;
   }
@@ -378,7 +378,7 @@ router.get("/csrf", async (req, res) => {
   const rawSidToken = cookies[SESSION_COOKIE_NAME] || "";
   if (rawSidToken) {
     try {
-      const payload = jwt.verify(rawSidToken, env.jwtSecret);
+      const payload = jwt.verify(rawSidToken, env.sessionSecret);
       if (payload?.sid) {
         const session = await AuthSession.findOne({
           id: payload.sid,
@@ -458,10 +458,7 @@ router.post("/login", loginLimiter, loginEmailLimiter, async (req, res, next) =>
       throw demoErr;
     }
     if (!user.passwordHash) {
-      throw new HttpError(
-        401,
-        "Invalid email or password. If you signed up with Google, continue with Google or use Forgot Password."
-      );
+      throw new HttpError(401, "Invalid email or password");
     }
 
     const validPassword = await bcrypt.compare(password, user.passwordHash);
@@ -1157,8 +1154,12 @@ router.get("/google/start", loginLimiter, async (req, res) => {
 router.get("/google/callback", loginLimiter, async (req, res) => {
   try {
     if (req.query.error) {
+      const errCode = String(req.query.error || "").trim().toLowerCase();
       return redirectToClientLogin(res, {
-        googleError: `Google authentication declined: ${String(req.query.error)}`,
+        googleError:
+          errCode === "access_denied"
+            ? "Google sign-in was cancelled."
+            : "Google authentication was declined or could not complete.",
       });
     }
 
@@ -1226,6 +1227,15 @@ router.get("/google/callback", loginLimiter, async (req, res) => {
 // Direct Google OIDC ID Token verification (used cleanly by Google One Tap / verified SDK clients)
 router.post("/google/verify-token", loginLimiter, async (req, res, next) => {
   try {
+    const requestedRole = String(req.body?.role || "")
+      .trim()
+      .toLowerCase();
+    if (requestedRole && requestedRole !== "student") {
+      throw new HttpError(
+        403,
+        "Google authentication is supported only for Student onboarding."
+      );
+    }
     const idToken = String(req.body?.idToken || "").trim();
     const expectedNonce = req.body?.nonce
       ? String(req.body.nonce).trim()
@@ -1552,6 +1562,16 @@ router.post("/google/link", loginLimiter, async (req, res, next) => {
 
     const validPassword = await bcrypt.compare(password, user.passwordHash);
     if (!validPassword) {
+      await appendAuditLog({
+        actorName: user.name,
+        actorRole: user.role.toUpperCase(),
+        action: "GOOGLE_LINK_AUTH_FAILED",
+        target: user.email,
+        details: "Blocked Google linking attempt due to incorrect existing account password",
+        instituteId: user.instituteId || null,
+        studentId: user.studentId || null,
+        isDemo: Boolean(user.isDemo),
+      }).catch(() => {});
       throw new HttpError(
         401,
         "Incorrect password. Google account linking aborted."
@@ -1730,17 +1750,53 @@ router.delete("/sessions/:sessionId", requireAuthAllowIncomplete, async (req, re
   }
 });
 
-router.post("/logout", async (req, res) => {
-  const cookies = parseCookies(req.headers.cookie);
-  const cookieToken = cookies[SESSION_COOKIE_NAME] || "";
-  const header = req.headers.authorization || "";
-  const bearerToken = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  const rawToken = cookieToken || bearerToken;
+router.post("/logout", async (req, res, next) => {
+  try {
+    const origin = String(req.headers.origin || "").replace(/\/+$/, "");
+    if (
+      origin &&
+      !env.clientOrigins.includes("*") &&
+      !env.clientOrigins.includes(origin)
+    ) {
+      throw new HttpError(403, "Blocked cross-origin logout request");
+    }
 
-  if (rawToken) {
-    try {
-      const payload = jwt.verify(rawToken, env.jwtSecret);
+    const cookies = parseCookies(req.headers.cookie);
+    const cookieToken = cookies[SESSION_COOKIE_NAME] || "";
+    const header = req.headers.authorization || "";
+    const bearerToken = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+    const rawToken = cookieToken || bearerToken;
+    const authTransport = cookieToken ? "cookie" : "bearer";
+
+    if (rawToken) {
+      let payload = null;
+      try {
+        payload = jwt.verify(rawToken, env.sessionSecret);
+      } catch {
+        payload = null;
+      }
+
       if (payload?.sid) {
+        if (authTransport === "cookie") {
+          const activeSess = await AuthSession.findOne({
+            id: payload.sid,
+            revokedAt: null,
+          })
+            .select("csrfToken expiresAt")
+            .lean();
+          if (activeSess && new Date(activeSess.expiresAt) > new Date()) {
+            const headerCsrf = String(req.headers["x-csrf-token"] || "").trim();
+            const cookieCsrf = String(cookies[CSRF_COOKIE_NAME] || "").trim();
+            if (
+              !headerCsrf ||
+              !timingSafeStringEqual(headerCsrf, activeSess.csrfToken) ||
+              (cookieCsrf && !timingSafeStringEqual(cookieCsrf, headerCsrf))
+            ) {
+              throw new HttpError(403, "Invalid or missing CSRF protection token");
+            }
+          }
+        }
+
         await revokeSessionById(payload.sid, "User logged out");
         await appendAuditLog({
           actorName: "Portal User",
@@ -1752,13 +1808,13 @@ router.post("/logout", async (req, res) => {
           studentId: payload.studentId || null,
         }).catch(() => {});
       }
-    } catch {
-      // Even expired/tampered logout clears cookies cleanly
     }
-  }
 
-  clearSessionCookies(res);
-  res.json({ ok: true });
+    clearSessionCookies(res);
+    return res.json({ ok: true });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 router.post("/logout-all", requireAuthAllowIncomplete, async (req, res, next) => {

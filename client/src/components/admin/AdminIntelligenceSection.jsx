@@ -257,7 +257,7 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
       )}
 
       {/* KPI Metrics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Records Scanned"
           value={
@@ -266,20 +266,47 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
               : "Not Yet Scanned"
           }
           subtitle={`Eligible Cohort: ${kpis.totalEligibleStudents ?? 0} · Targeted: ${kpis.lastTargetedScanRecords ?? 0}`}
+          tooltip="Number of students evaluated in the latest completed full scan for the active dataset scope. Single-student targeted checks never overwrite full scan counts."
           icon={Database}
           highlight="blue"
         />
         <StatCard
-          title="Potential Duplicates"
-          value={kpis.duplicateMatchingPairs ?? kpis.potentialDuplicateStudents ?? 0}
-          subtitle={`Affected Students: ${kpis.uniqueAffectedStudents ?? 0} · Active Alerts: ${kpis.totalActiveAlerts ?? 0}`}
+          title="Blocked Duplicate Attempts"
+          value={kpis.totalBlockedDuplicateAttempts ?? 0}
+          subtitle="Rejected HTTP 409 / bulk APAAR events"
+          tooltip="Total rejected attempts to submit an already-registered APAAR ID. Repeated tries increment this event counter without creating extra alerts or inflating risk scores."
+          icon={ShieldAlert}
+          highlight="amber"
+        />
+        <StatCard
+          title="Conflicting Pairs"
+          value={kpis.uniqueConflictingPairs ?? kpis.duplicateMatchingPairs ?? 0}
+          subtitle="Deduplicated duplicate identity cases"
+          tooltip="Count of unique active Duplicate Identity alerts (deduplicated conflicting submissions or record pairs, regardless of how many times an attempt was retried)."
           icon={Users}
           highlight="amber"
         />
         <StatCard
-          title="Suspicious APAAR"
-          value={kpis.suspiciousApaarSubmissions ?? 0}
-          subtitle="Format & rejected attempt captures"
+          title="Active Intelligence Alerts"
+          value={kpis.totalActiveAlerts ?? 0}
+          subtitle={`Open / Under Review / Confirmed`}
+          tooltip="Total unresolved intelligence alerts across all categories in the selected dataset scope (excludes False Positive, Resolved, Superseded, and Out of Scope)."
+          icon={BrainCircuit}
+          highlight="indigo"
+        />
+        <StatCard
+          title="Affected Students"
+          value={kpis.uniqueAffectedStudents ?? 0}
+          subtitle="Distinct students in active alerts"
+          tooltip="Unique student records referenced across all active intelligence alerts. A student involved in multiple rules or repeated attempts is counted once."
+          icon={Users}
+          highlight="blue"
+        />
+        <StatCard
+          title="Suspicious APAAR Signals"
+          value={kpis.suspiciousApaarSignals ?? 0}
+          subtitle="Format & verification validation flags"
+          tooltip="Active alerts flagged by 12-digit APAAR format rules, verification inconsistencies, or repeated rejected verifications (separated from duplicate APAAR attempts and not official government verification)."
           icon={FileWarning}
           highlight="indigo"
         />
@@ -287,13 +314,15 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
           title="Admission Anomalies"
           value={kpis.admissionAnomalies ?? 0}
           subtitle="Spikes, dates & excess intake"
+          tooltip="Active alerts for statistical cohort admission spikes, implausible chronological dates, or admissions exceeding configured approved seat intake."
           icon={AlertTriangle}
           highlight="slate"
         />
         <StatCard
           title="Critical & High Alerts"
           value={kpis.criticalAndHighAlerts ?? 0}
-          subtitle="Score ≥ 70 requiring priority review"
+          subtitle="Score >= 70 requiring human review"
+          tooltip="Active alerts with explainable rule-based prioritization scores >= 70/100. High scores never automatically suspend students or revoke QR credentials."
           icon={ShieldAlert}
           highlight="amber"
         />

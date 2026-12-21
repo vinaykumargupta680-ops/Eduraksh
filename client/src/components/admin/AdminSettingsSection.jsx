@@ -180,8 +180,11 @@ export default function AdminSettingsSection({
               </div>
               {stats && (
                 <p className="text-[11px] font-semibold">
-                  • Separation Active: {stats.realStudents ?? 0} real student(s) &amp;{" "}
-                  {stats.realInstitutions ?? 0} real institution(s) tracked separately from{" "}
+                  • Separation Active: {stats.realStudents ?? 0} monitored student(s) (
+                  {stats.registeredStudents ?? 0} registered +{" "}
+                  {stats.uncertainStudents ?? 0} uncertain) &amp;{" "}
+                  {stats.realInstitutions ?? 0} institution(s) ·{" "}
+                  {stats.syntheticTestStudents ?? 0} isolated synthetic test ·{" "}
                   {stats.demoStudents ?? 0} demo records.
                 </p>
               )}

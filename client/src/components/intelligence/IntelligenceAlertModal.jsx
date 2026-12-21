@@ -69,19 +69,47 @@ export default function IntelligenceAlertModal({
     };
   }, [isOpen, alertId]);
 
+  const SENSITIVE_FINAL_STATUSES = [
+    "Confirmed Issue",
+    "False Positive",
+    "Resolved",
+    "Superseded",
+    "Out of Scope",
+  ];
+  const isUnchangedReviewSubmission =
+    Boolean(alert) &&
+    nextStatus === alert.reviewStatus &&
+    !reviewNotes.trim() &&
+    !evidenceSummary.trim();
+
   const handleSubmitReview = async (e) => {
     e.preventDefault();
     setError("");
-    const sensitive = ["Confirmed Issue", "False Positive", "Resolved"].includes(
-      nextStatus
-    );
-    if (sensitive && !evidenceSummary.trim()) {
+    const cleanNotes = reviewNotes.trim();
+    const cleanEvidence = evidenceSummary.trim();
+
+    if (isUnchangedReviewSubmission) {
       setError(
-        `Evidence reference is required before setting status to ${nextStatus}.`
+        `No changes detected: alert is already "${alert.reviewStatus}". Add new reviewer notes or choose a new status.`
       );
       return;
     }
-    if (sensitive && reviewNotes.trim().length < 5) {
+
+    if (nextStatus === "Under Review" && cleanNotes.length < 5) {
+      setError(
+        'Meaningful reviewer notes (min 5 chars) are required when marking an alert as "Under Review".'
+      );
+      return;
+    }
+
+    const sensitive = SENSITIVE_FINAL_STATUSES.includes(nextStatus);
+    if (sensitive && cleanEvidence.length < 3) {
+      setError(
+        `Supporting evidence reference (min 3 chars) is required before setting status to ${nextStatus}.`
+      );
+      return;
+    }
+    if (sensitive && cleanNotes.length < 5) {
       setError(
         `Review justification notes (min 5 chars) are required for ${nextStatus}.`
       );
@@ -92,8 +120,8 @@ export default function IntelligenceAlertModal({
     try {
       const res = await apaarApi.reviewIntelligenceAlert(alert.id, {
         status: nextStatus,
-        evidenceSummary: evidenceSummary.trim(),
-        reviewNotes: reviewNotes.trim(),
+        evidenceSummary: cleanEvidence,
+        reviewNotes: cleanNotes,
       });
       setAlert(res.alert);
       setReviews((prev) => [res.review, ...prev]);
@@ -299,13 +327,13 @@ export default function IntelligenceAlertModal({
 
             <div>
               <label className="mb-1 block text-[10px] font-bold tracking-wider text-slate-600 uppercase">
-                Reviewer Notes (Audit Logged)
+                Reviewer Notes (Audit Logged · Required for Under Review &amp; Final Decisions)
               </label>
               <textarea
                 rows={2}
                 value={reviewNotes}
                 onChange={(e) => setReviewNotes(e.target.value)}
-                placeholder="Document findings, false-positive rationale, or follow-up steps..."
+                placeholder="Document findings (min 5 chars for Under Review / decisions), false-positive rationale, or follow-up steps..."
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-[#1D4ED8]/30"
               />
             </div>
@@ -321,7 +349,7 @@ export default function IntelligenceAlertModal({
               </button>
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || isUnchangedReviewSubmission}
                 className="rounded-xl bg-[#0F254A] px-4 py-2 text-xs font-bold text-[#93C5FD] transition hover:bg-[#1D4ED8] hover:text-white disabled:opacity-60"
               >
                 {saving ? "Recording Decision..." : "Save Review Decision"}

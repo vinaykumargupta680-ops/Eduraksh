@@ -201,7 +201,7 @@ export default function Login() {
     handledGoogleParamRef.current = true;
 
     if (gErr) {
-      toast.error(gErr);
+      toast.error(sanitizeUiErrorText(gErr));
       setSearchParams({}, { replace: true });
       return;
     }

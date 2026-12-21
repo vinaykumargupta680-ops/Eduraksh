@@ -201,7 +201,8 @@ export default function CollegeIntelligenceSection({ instituteId }) {
               ? kpis.lastCampusScanRecords
               : "Not Yet Scanned"
           }
-          subtitle={`Campus Eligible: ${kpis.totalCampusEligibleStudents ?? kpis.totalCampusStudentsScanned ?? 0}`}
+          subtitle={`Campus Eligible: ${kpis.totalCampusEligibleStudents ?? kpis.totalCampusStudentsScanned ?? 0} · Blocked Dup Attempts: ${kpis.totalBlockedDuplicateAttempts ?? 0}`}
+          tooltip="Number of students in your institution evaluated by the latest completed scan, plus count-only campus duplicate submission rejections (cross-campus PII stays masked/withheld)."
           icon={Database}
           highlight="blue"
         />
@@ -209,13 +210,15 @@ export default function CollegeIntelligenceSection({ instituteId }) {
           title="Open Campus Alerts"
           value={kpis.campusOpenAlerts ?? 0}
           subtitle={`Unique Affected: ${kpis.uniqueAffectedStudents ?? 0} students`}
+          tooltip="Active institution-scoped intelligence alerts awaiting human review and distinct campus students referenced."
           icon={AlertTriangle}
           highlight="amber"
         />
         <StatCard
           title="Critical & High Alerts"
           value={kpis.criticalAndHighAlerts ?? 0}
-          subtitle="Score ≥ 70 inside your campus"
+          subtitle="Score >= 70 inside your campus"
+          tooltip="Institution alerts scoring >= 70/100 on explainable rules. Scores never auto-suspend accounts or revoke QR passes."
           icon={ShieldAlert}
           highlight="indigo"
         />
@@ -223,6 +226,7 @@ export default function CollegeIntelligenceSection({ instituteId }) {
           title="Excess Intake Programs"
           value={kpis.excessSeatPrograms ?? 0}
           subtitle="Programs exceeding configured seats"
+          tooltip="Configured academic programs where active linked admissions exceed approved seat intake."
           icon={BrainCircuit}
           highlight="slate"
         />
