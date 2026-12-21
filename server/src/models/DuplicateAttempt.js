@@ -28,6 +28,11 @@ const duplicateAttemptSchema = new mongoose.Schema(
       index: { expires: 0 },
     },
     isDemo: { type: Boolean, default: false, index: true },
+    dataOrigin: {
+      type: String,
+      enum: ["registered", "demo", "synthetic_test", "uncertain"],
+      index: true,
+    },
   },
   { timestamps: true }
 );
