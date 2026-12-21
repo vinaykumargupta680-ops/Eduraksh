@@ -17,6 +17,7 @@ import { SeatIntake } from "../src/models/SeatIntake.js";
 import { Student } from "../src/models/Student.js";
 import { User } from "../src/models/User.js";
 import { seedIfEmpty } from "../src/services/seedService.js";
+import { runIntelligenceScan } from "../src/services/intelligenceEngine.js";
 import { createId } from "../src/utils/apaar.js";
 
 async function httpReq(baseUrl, route, { method = "GET", token, csrf, body } = {}) {
@@ -280,6 +281,23 @@ async function main() {
       scope: "real",
       instituteId: null,
     });
+    const targetedStuScan = await runIntelligenceScan({
+      triggerType: "targeted",
+      scope: "student",
+      targetId: stu1Id,
+      startedBy: "test-hook",
+      throwOnConcurrent: false,
+    });
+    assert.equal(targetedStuScan.status, "completed");
+    const trendCountAfter = await RiskTrendSnapshot.countDocuments({
+      scope: "real",
+      instituteId: null,
+    });
+    assert.equal(
+      trendCountAfter,
+      trendCountBefore,
+      "Targeted student scan must not create macro RiskTrendSnapshot entries"
+    );
     const instATrendRes = await httpReq(baseUrl, "/intelligence/trends", { token: instAToken });
     assert.equal(instATrendRes.status, 200);
     assert.ok(instATrendRes.data.trends.length >= 1, "Expected Campus A trend snapshot recorded");
@@ -355,6 +373,14 @@ async function main() {
       }
     );
     assert.equal(dupReviewRes.status, 409);
+
+    // Verify audit logs persisted INTELLIGENCE_ALERT_ESCALATED and COMPLIANCE_EVIDENCE_EXPORTED
+    const [escAudit, expAudit] = await Promise.all([
+      AuditLog.findOne({ action: "INTELLIGENCE_ALERT_ESCALATED", instituteId: instAId }).lean(),
+      AuditLog.findOne({ action: "COMPLIANCE_EVIDENCE_EXPORTED", createdAt: { $gte: runStart } }).lean(),
+    ]);
+    assert.ok(escAudit, "Expected INTELLIGENCE_ALERT_ESCALATED audit entry");
+    assert.ok(expAudit, "Expected COMPLIANCE_EVIDENCE_EXPORTED audit entry");
 
     // Verify no automated punitive suspension or QR revocation happened to stu1
     const stu1Check = await Student.findOne({ id: stu1Id }).lean();
