@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
@@ -97,7 +98,27 @@ const TAB_META = {
  */
 export default function InstituteDashboard() {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get("tab") || "dashboard";
+  const activeTab = Object.prototype.hasOwnProperty.call(TAB_META, rawTab)
+    ? rawTab
+    : "dashboard";
+  const setActiveTab = useCallback(
+    (nextTab) => {
+      const safeTab = Object.prototype.hasOwnProperty.call(TAB_META, nextTab)
+        ? nextTab
+        : "dashboard";
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("tab", safeTab);
+          return next;
+        },
+        { replace: false }
+      );
+    },
+    [setSearchParams]
+  );
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);

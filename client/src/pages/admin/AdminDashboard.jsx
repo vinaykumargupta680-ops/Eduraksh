@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   LayoutDashboard,
   Building2,
@@ -93,15 +94,56 @@ const TAB_META = {
   },
 };
 
+const VALID_SCOPES = new Set(["all", "real", "synthetic_test", "demo"]);
+
 /**
  * Modular 11-section Platform Admin Console matching Dashboard V22 styling.
  */
 export default function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState("dashboard");
-  const [dataScope, setDataScope] = useState("all"); // "all" | "real" | "demo"
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get("tab") || "dashboard";
+  const activeTab = Object.prototype.hasOwnProperty.call(TAB_META, rawTab)
+    ? rawTab
+    : "dashboard";
+  const rawScope = searchParams.get("scope") || "all";
+  const dataScope = VALID_SCOPES.has(rawScope) ? rawScope : "all";
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const setActiveTab = useCallback(
+    (nextTab) => {
+      const safeTab = Object.prototype.hasOwnProperty.call(TAB_META, nextTab)
+        ? nextTab
+        : "dashboard";
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("tab", safeTab);
+          next.set("scope", dataScope);
+          return next;
+        },
+        { replace: false }
+      );
+    },
+    [setSearchParams, dataScope]
+  );
+
+  const setDataScope = useCallback(
+    (nextScope) => {
+      const safeScope = VALID_SCOPES.has(nextScope) ? nextScope : "all";
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("scope", safeScope);
+          next.set("tab", activeTab);
+          return next;
+        },
+        { replace: false }
+      );
+    },
+    [setSearchParams, activeTab]
+  );
 
   const loadData = useCallback(() => {
     setRefreshKey((k) => k + 1);
@@ -245,13 +287,20 @@ export default function AdminDashboard() {
             students={data.students}
             documents={data.documents}
             auditLogs={data.auditLogs}
+            globalAuditLogs={data.globalAuditLogs || []}
             consentEvents={data.consentEvents}
             dataScope={dataScope}
             onUpdated={loadData}
           />
         );
       case "audit":
-        return <AdminAuditSection auditLogs={data.auditLogs} />;
+        return (
+          <AdminAuditSection
+            auditLogs={data.auditLogs}
+            globalAuditLogs={data.globalAuditLogs || []}
+            dataScope={dataScope}
+          />
+        );
       case "notifications":
         return (
           <AdminNotificationsSection

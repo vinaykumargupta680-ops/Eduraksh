@@ -145,6 +145,7 @@ export default function IntelligenceAlertModal({
     try {
       const res = await apaarApi.reviewIntelligenceAlert(alert.id, {
         status: nextStatus,
+        expectedStatus: alert.reviewStatus,
         reasonCode,
         evidenceSummary: cleanEvidence,
         reviewNotes: cleanNotes,

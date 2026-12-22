@@ -669,9 +669,9 @@ export const apaarApi = {
     return (await getMockService()).assignAdminRoleUser(payload, actor);
   },
 
-  async logAdminExport(format, reportTitle, actor) {
+  async logAdminExport(format, reportTitle, actor, scope = null) {
     if (USE_REAL_API) {
-      await api.post("/admin/exports/log", { format, reportTitle });
+      await api.post("/admin/exports/log", { format, reportTitle, ...(scope ? { scope } : {}) });
       return;
     }
     return (await getMockService()).logAdminExport(format, reportTitle, actor);

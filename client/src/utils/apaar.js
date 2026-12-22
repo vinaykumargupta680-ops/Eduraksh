@@ -180,3 +180,15 @@ export const parseSubjectsInput = (raw) => {
   }
   return [];
 };
+
+/**
+ * Neutralize spreadsheet formula injection (=, +, -, @, \t, \r) and RFC-4180 quote every CSV cell.
+ */
+export const escapeCsvCell = (value) => {
+  if (value === null || value === undefined) return '""';
+  let str = String(value).replace(/\r\n/g, " ").replace(/[\r\n]/g, " ");
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+};
