@@ -291,14 +291,15 @@ async function main() {
     // 1. Check Governance Compliance Summary v2.0 + Overlapping seat config status
     const compRes = await httpReq(
       baseUrl,
-      `/intelligence/compliance/summary?scope=synthetic_test`,
+      `/intelligence/compliance?scope=synthetic_test`,
       { token: adminToken }
     );
     assert.equal(compRes.status, 200);
     assert.equal(compRes.data.formulaVersion, "compliance-v2.0");
-    assert.equal(compRes.data.disclaimers.isOfficialGovernmentCertification, false);
+    assert.equal(compRes.data.officialApisConnected, false);
     const zRow = compRes.data.rows.find((r) => r.instituteId === instZeroId);
     assert.ok(zRow, "Zero campus row present");
+    assert.equal(zRow.disclaimers.isOfficialGovernmentCertification, false);
     assert.equal(zRow.seatConfigStatus, "Conflicting or Overlapping Sanctions");
     assert.ok(Array.isArray(zRow.pillarDetails) && zRow.pillarDetails.length === 5);
 
@@ -317,9 +318,9 @@ async function main() {
     createdScanIds.push(scan2.id);
 
     const targeted = await runIntelligenceScan({
-      triggerType: "student_submission",
-      scope: "institution",
-      targetId: instZeroId,
+      triggerType: "targeted",
+      scope: "student",
+      targetId: formulaTestStuId,
       startedBy: `p35-suite-${tag}`,
     });
     createdScanIds.push(targeted.id);
@@ -412,7 +413,7 @@ async function main() {
         body: {
           status: "Under Review",
           expectedStatus: zeroAlert.reviewStatus,
-          reasonCode: "MANUAL_VERIFICATION",
+          reasonCode: "data_entry_typo",
           reviewNotes: `Phase 3.5 valid campus review (${tag})`,
         },
       }
