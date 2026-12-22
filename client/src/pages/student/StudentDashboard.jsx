@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -81,8 +81,26 @@ export default function StudentDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const isOnboarding =
     Boolean(user?.onboardingRequired) || searchParams.get("onboarding") === "1";
-  const [activeTab, setActiveTab] = useState(
-    isOnboarding ? "profile" : "dashboard"
+  const rawTab = searchParams.get("tab") || "dashboard";
+  const urlTab = Object.prototype.hasOwnProperty.call(SECTION_META, rawTab)
+    ? rawTab
+    : "dashboard";
+  const activeTab = isOnboarding ? "profile" : urlTab;
+  const setActiveTab = useCallback(
+    (nextTab) => {
+      const safeTab = Object.prototype.hasOwnProperty.call(SECTION_META, nextTab)
+        ? nextTab
+        : "dashboard";
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("tab", safeTab);
+          return next;
+        },
+        { replace: false }
+      );
+    },
+    [setSearchParams]
   );
   const [student, setStudent] = useState(null);
   const [token, setToken] = useState(null);
@@ -291,7 +309,16 @@ export default function StudentDashboard() {
                   {searchParams.get("onboarding") === "1" && (
                     <button
                       type="button"
-                      onClick={() => setSearchParams({}, { replace: true })}
+                      onClick={() =>
+                        setSearchParams(
+                          (prev) => {
+                            const next = new URLSearchParams(prev);
+                            next.delete("onboarding");
+                            return next;
+                          },
+                          { replace: true }
+                        )
+                      }
                       className="mt-2 font-semibold text-[#1D4ED8] hover:underline"
                     >
                       Dismiss notice

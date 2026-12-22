@@ -22,26 +22,32 @@ function actionTone(action = "") {
  */
 export default function AdminAuditSection({
   auditLogs = [],
+  globalAuditLogs = [],
+  dataScope = "all",
   title = "Platform Activity & Audit Trail",
   subtitle = "Immutable operational history recording actor, action, target, details, and timestamp.",
 }) {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [actionFilter, setActionFilter] = useState("all");
+  const [auditView, setAuditView] = useState("scoped"); // "scoped" | "global"
+
+  const sourceLogs =
+    auditView === "global" && globalAuditLogs.length > 0 ? globalAuditLogs : auditLogs;
 
   const roles = useMemo(
-    () => Array.from(new Set(auditLogs.map((l) => l.actorRole).filter(Boolean))),
-    [auditLogs]
+    () => Array.from(new Set(sourceLogs.map((l) => l.actorRole).filter(Boolean))),
+    [sourceLogs]
   );
 
   const actions = useMemo(
-    () => Array.from(new Set(auditLogs.map((l) => l.action).filter(Boolean))),
-    [auditLogs]
+    () => Array.from(new Set(sourceLogs.map((l) => l.action).filter(Boolean))),
+    [sourceLogs]
   );
 
   const filteredLogs = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return auditLogs.filter((l) => {
+    return sourceLogs.filter((l) => {
       const matchRole = roleFilter === "all" || l.actorRole === roleFilter;
       const matchAction = actionFilter === "all" || l.action === actionFilter;
       const matchQ =
@@ -52,7 +58,7 @@ export default function AdminAuditSection({
         (l.action || "").toLowerCase().includes(q);
       return matchRole && matchAction && matchQ;
     });
-  }, [auditLogs, search, roleFilter, actionFilter]);
+  }, [sourceLogs, search, roleFilter, actionFilter]);
 
   const columns = [
     {
@@ -121,9 +127,37 @@ export default function AdminAuditSection({
             {subtitle}
           </p>
         </div>
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-3.5 py-1.5 text-xs font-bold text-[#93C5FD] shadow-xs">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          {filteredLogs.length} of {auditLogs.length} Events
+        <div className="flex flex-wrap items-center gap-2">
+          {globalAuditLogs.length > 0 && (
+            <div className="inline-flex rounded-full bg-[#EDF2FA] p-0.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setAuditView("scoped")}
+                className={`rounded-full px-3 py-1 transition ${
+                  auditView === "scoped"
+                    ? "bg-[#0F254A] text-[#93C5FD]"
+                    : "text-slate-600 hover:text-[#0F254A]"
+                }`}
+              >
+                {dataScope === "real" ? "Registered Scope" : "Scoped"} ({auditLogs.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuditView("global")}
+                className={`rounded-full px-3 py-1 transition ${
+                  auditView === "global"
+                    ? "bg-[#0F254A] text-[#93C5FD]"
+                    : "text-slate-600 hover:text-[#0F254A]"
+                }`}
+              >
+                Platform-Global ({globalAuditLogs.length})
+              </button>
+            </div>
+          )}
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-3.5 py-1.5 text-xs font-bold text-[#93C5FD] shadow-xs">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {filteredLogs.length} of {sourceLogs.length} Events
+          </div>
         </div>
       </div>
 

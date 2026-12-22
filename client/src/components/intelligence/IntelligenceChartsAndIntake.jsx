@@ -24,7 +24,14 @@ export function RiskScoreBadge({ riskScore, riskCategory }) {
 export function IntelligenceChartsRow({
   riskDistribution = {},
   admissionAnomalyTrends = {},
+  thresholds = null,
 }) {
+  const minCohortsReq =
+    thresholds?.minCohorts ?? admissionAnomalyTrends?.minCohortsRequired ?? 4;
+  const minAdmissionsReq =
+    thresholds?.minAdmissions ?? admissionAnomalyTrends?.minAdmissionsRequired ?? 15;
+  const zThresholdReq = thresholds?.zScoreThreshold ?? 2.5;
+  const dateProvenance = admissionAnomalyTrends?.dateProvenance || null;
   const distEntries = [
     { key: "Critical", label: "Critical (90–100)", color: "bg-gradient-to-r from-rose-600 to-rose-500", dot: "bg-rose-500" },
     { key: "High", label: "High (70–89)", color: "bg-gradient-to-r from-orange-600 to-amber-500", dot: "bg-orange-500" },
@@ -106,7 +113,7 @@ export function IntelligenceChartsRow({
                 Admission Cohort Anomaly Trends
               </h3>
               <p className="text-[11px] text-slate-500">
-                Statistical cohort baseline comparison (Z-score ≥ 2.5 flags spikes)
+                Leave-one-out cohort baseline comparison (Modified Z / Z-score ≥ {zThresholdReq} eligibility threshold)
               </p>
             </div>
           </div>
@@ -167,8 +174,15 @@ export function IntelligenceChartsRow({
             </div>
             {admissionAnomalyTrends?.insufficientData && (
               <p className="mt-3 text-[11px] text-slate-500">
-                Note: At least 3 monthly cohorts and 10 admissions are required per
-                institution before statistical spike alerts can be triggered reliably.
+                Note: At least {minCohortsReq} monthly cohorts and {minAdmissionsReq} admissions per
+                institution are required before statistical spike checks become eligible. Meeting
+                minimum volume checks eligibility only and does not prove misconduct.
+              </p>
+            )}
+            {dateProvenance?.usesOnboardingFallback && (
+              <p className="mt-1.5 text-[10.5px] font-medium text-amber-800">
+                Date provenance: {dateProvenance.onboardingFallbackCount} record(s) use portal onboarding
+                timestamp fallback because explicit admission dates are missing.
               </p>
             )}
           </>
@@ -240,8 +254,12 @@ export function SeatIntakeComparisonPanel({
       header: "Available / Excess",
       key: "delta",
       render: (row) => {
-        if (row.approvedSeats === null) {
-          return <span className="text-xs text-slate-400">—</span>;
+        if (row.approvedSeats === null || row.approvedSeats === undefined) {
+          return (
+            <span className="text-[11px] font-medium text-slate-500">
+              Cannot Assess (Intake Not Configured)
+            </span>
+          );
         }
         if (row.excessAdmissions > 0) {
           return (
@@ -261,7 +279,7 @@ export function SeatIntakeComparisonPanel({
       header: "Occupancy",
       key: "occupancyPct",
       render: (row) =>
-        row.occupancyPct !== null ? (
+        row.occupancyPct !== null && row.occupancyPct !== undefined ? (
           <span
             className={`font-bold ${
               row.occupancyPct > 100 ? "text-rose-700" : "text-slate-800"
@@ -270,35 +288,42 @@ export function SeatIntakeComparisonPanel({
             {row.occupancyPct}%
           </span>
         ) : (
-          <span className="text-xs text-slate-400">—</span>
+          <span className="text-xs font-medium text-slate-400">N/A</span>
         ),
     },
     {
       header: "Source & Status",
       key: "verificationStatus",
-      render: (row) => (
-        <div className="space-y-1">
-          <span
-            className={`inline-block rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${
-              row.verificationStatus === "Verified"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : row.verificationStatus === "Unverified"
+      render: (row) => {
+        const statusLabel = row.configStatus || row.verificationStatus || "Not Configured";
+        const badgeCls =
+          statusLabel === "Verified and Active" || statusLabel === "Verified"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+            : statusLabel === "Conflicting or Overlapping Sanctions"
+              ? "border-rose-200 bg-rose-50 text-rose-800"
+              : statusLabel === "Expired" || statusLabel === "Future Effective Date"
+                ? "border-purple-200 bg-purple-50 text-purple-800"
+                : statusLabel === "Self-Declared / Unverified" || statusLabel === "Unverified"
                   ? "border-amber-200 bg-amber-50 text-amber-800"
-                  : "border-slate-200 bg-slate-100 text-slate-600"
-            }`}
-          >
-            {row.verificationStatus}
-          </span>
-          <p className="text-[10px] text-slate-500">
-            {row.source}
-            {row.effectiveWindowStatus &&
-            row.effectiveWindowStatus !== "Not Specified" &&
-            row.effectiveWindowStatus !== "Not Configured"
-              ? ` · Window: ${row.effectiveWindowStatus}`
-              : ""}
-          </p>
-        </div>
-      ),
+                  : "border-slate-200 bg-slate-100 text-slate-600";
+        return (
+          <div className="space-y-1">
+            <span
+              className={`inline-block rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${badgeCls}`}
+            >
+              {statusLabel}
+            </span>
+            <p className="text-[10px] text-slate-500">
+              {row.source}
+              {row.effectiveWindowStatus &&
+              row.effectiveWindowStatus !== "Not Specified" &&
+              row.effectiveWindowStatus !== "Not Configured"
+                ? ` · Window: ${row.effectiveWindowStatus}`
+                : ""}
+            </p>
+          </div>
+        );
+      },
     },
     ...(isAdmin
       ? [
@@ -362,42 +387,55 @@ export function SeatIntakeComparisonPanel({
             Course-Wise Intake Occupancy Chart
           </p>
           <div className="space-y-3">
-            {rows.slice(0, 6).map((row) => (
-              <div key={row.id} className="space-y-1">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <span className="font-semibold text-slate-800">
-                    {row.course} ({row.branch}) · {row.academicYear}
-                    {isAdmin ? ` · ${row.instituteCode || row.instituteName}` : ""}
-                  </span>
-                  <span className="font-bold text-[#0F254A]">
-                    Actual {row.actualAdmissions} /{" "}
-                    {row.approvedSeats !== null ? row.approvedSeats : "Not Configured"}
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  {row.approvedSeats !== null && (
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-slate-400"
-                        style={{
-                          width: `${Math.max(4, Math.round((row.approvedSeats / maxVal) * 100))}%`,
-                        }}
-                      />
-                    </div>
-                  )}
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className={`h-full rounded-full ${
-                        (row.excessAdmissions || 0) > 0 ? "bg-rose-600" : "bg-[#1D4ED8]"
-                      }`}
-                      style={{
-                        width: `${Math.max(4, Math.round((row.actualAdmissions / maxVal) * 100))}%`,
-                      }}
-                    />
+            {rows.slice(0, 6).map((row) => {
+              const hasApproved =
+                row.approvedSeats !== null &&
+                row.approvedSeats !== undefined &&
+                row.approvedSeats > 0;
+              return (
+                <div key={row.id} className="space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-slate-800">
+                      {row.course} ({row.branch}) · {row.academicYear}
+                      {isAdmin ? ` · ${row.instituteCode || row.instituteName}` : ""}
+                    </span>
+                    <span className="font-bold text-[#0F254A]">
+                      {hasApproved
+                        ? `Actual ${row.actualAdmissions} / Approved ${row.approvedSeats} (${row.occupancyPct ?? Math.round((row.actualAdmissions / row.approvedSeats) * 100)}%)`
+                        : `Actual: ${row.actualAdmissions} · Occupancy N/A (${row.configStatus || "Intake Not Configured"})`}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {hasApproved ? (
+                      <>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full bg-slate-400"
+                            style={{
+                              width: `${Math.max(4, Math.min(100, Math.round((row.approvedSeats / maxVal) * 100)))}%`,
+                            }}
+                          />
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className={`h-full rounded-full ${
+                              (row.excessAdmissions || 0) > 0 ? "bg-rose-600" : "bg-[#1D4ED8]"
+                            }`}
+                            style={{
+                              width: `${Math.max(4, Math.min(100, Math.round((row.actualAdmissions / maxVal) * 100)))}%`,
+                            }}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex h-3 w-full items-center rounded-full border border-dashed border-slate-300 bg-slate-50 px-2.5 text-[9.5px] font-semibold text-slate-500">
+                        Capacity Unknown — Cannot assess excess without sanctioned seats ({row.actualAdmissions} enrolled)
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
