@@ -272,17 +272,17 @@ async function main() {
       },
     ]);
 
-    const adminLogin = await httpReq(baseUrl, "/api/auth/login", {
+    const adminLogin = await httpReq(baseUrl, "/auth/login", {
       method: "POST",
-      body: { email: `p35.admin.${tag}@eduraksh.test`, password: "Phase35Test!23", portalRole: "admin" },
+      body: { email: `p35.admin.${tag}@eduraksh.test`, password: "Phase35Test!23", role: "admin" },
     });
     assert.equal(adminLogin.status, 200);
     const adminToken = adminLogin.data.token;
     const adminCsrf = adminLogin.data.csrfToken;
 
-    const offZeroLogin = await httpReq(baseUrl, "/api/auth/login", {
+    const offZeroLogin = await httpReq(baseUrl, "/auth/login", {
       method: "POST",
-      body: { email: `p35.offz.${tag}@eduraksh.test`, password: "Phase35Test!23", portalRole: "institute" },
+      body: { email: `p35.offz.${tag}@eduraksh.test`, password: "Phase35Test!23", role: "institute" },
     });
     assert.equal(offZeroLogin.status, 200);
     const offZeroToken = offZeroLogin.data.token;
@@ -291,7 +291,7 @@ async function main() {
     // 1. Check Governance Compliance Summary v2.0 + Overlapping seat config status
     const compRes = await httpReq(
       baseUrl,
-      `/api/intelligence/compliance/summary?scope=synthetic_test`,
+      `/intelligence/compliance/summary?scope=synthetic_test`,
       { token: adminToken }
     );
     assert.equal(compRes.status, 200);
@@ -337,7 +337,7 @@ async function main() {
 
     const ovSyn = await httpReq(
       baseUrl,
-      `/api/intelligence/admin/overview?scope=synthetic_test`,
+      `/intelligence/admin/overview?scope=synthetic_test`,
       { token: adminToken }
     );
     assert.equal(ovSyn.status, 200);
@@ -361,7 +361,7 @@ async function main() {
 
     const crossEvidenceAttempt = await httpReq(
       baseUrl,
-      `/api/intelligence/alerts/${zeroAlert.id}/review`,
+      `/intelligence/alerts/${zeroAlert.id}/review`,
       {
         method: "PATCH",
         token: offZeroToken,
@@ -383,7 +383,7 @@ async function main() {
     // Stale expectedStatus MUST return 409 Conflict
     const staleConcurrencyAttempt = await httpReq(
       baseUrl,
-      `/api/intelligence/alerts/${zeroAlert.id}/review`,
+      `/intelligence/alerts/${zeroAlert.id}/review`,
       {
         method: "PATCH",
         token: adminToken,
@@ -404,7 +404,7 @@ async function main() {
     // Valid optimistic update works cleanly
     const validReview = await httpReq(
       baseUrl,
-      `/api/intelligence/alerts/${zeroAlert.id}/review`,
+      `/intelligence/alerts/${zeroAlert.id}/review`,
       {
         method: "PATCH",
         token: offZeroToken,
@@ -421,7 +421,7 @@ async function main() {
     assert.equal(validReview.data.alert.reviewStatus, "Under Review");
 
     // 4. Audit log scope separation: Registered Monitoring ("real") must NOT include synthetic_test scan logs
-    const realDash = await httpReq(baseUrl, `/api/admin/dashboard?scope=real`, {
+    const realDash = await httpReq(baseUrl, `/admin/dashboard?scope=real`, {
       token: adminToken,
     });
     assert.equal(realDash.status, 200);
@@ -441,14 +441,14 @@ async function main() {
     // 5. Export RBAC & Zero-PII verification
     const exportDenied = await httpReq(
       baseUrl,
-      `/api/intelligence/compliance/export?scope=all&instituteId=${instExtId}`,
+      `/intelligence/compliance/export?scope=all&instituteId=${instExtId}`,
       { token: offZeroToken }
     );
     assert.equal(exportDenied.status, 403, "Cross-campus compliance export must fail with 403");
 
     const exportAdmin = await httpReq(
       baseUrl,
-      `/api/intelligence/compliance/export?scope=synthetic_test`,
+      `/intelligence/compliance/export?scope=synthetic_test`,
       { token: adminToken }
     );
     assert.equal(exportAdmin.status, 200);
