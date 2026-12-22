@@ -41,6 +41,8 @@ export async function appendAuditLog({
   instituteId = null,
   studentId = null,
   isDemo = false,
+  auditScope = null,
+  dataOrigin = null,
 }) {
   const entry = {
     id: createId("log"),
@@ -53,6 +55,8 @@ export async function appendAuditLog({
     instituteId,
     studentId,
     isDemo: Boolean(isDemo),
+    ...(auditScope ? { auditScope } : {}),
+    ...(dataOrigin ? { dataOrigin } : {}),
     sortOrder: Date.now(),
   };
   await AuditLog.create(entry);

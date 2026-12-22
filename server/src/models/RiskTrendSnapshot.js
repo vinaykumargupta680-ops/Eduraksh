@@ -8,7 +8,7 @@ import { applyCleanJson } from "./schemaOptions.js";
 const riskTrendSnapshotSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
-    scanId: { type: String, required: true, index: true },
+    scanId: { type: String, required: true, unique: true, index: true },
     triggerType: {
       type: String,
       enum: ["manual", "scheduled", "targeted"],

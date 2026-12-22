@@ -13,6 +13,8 @@ const auditLogSchema = new mongoose.Schema(
     instituteId: { type: String, default: null, index: true },
     studentId: { type: String, default: null, index: true },
     isDemo: { type: Boolean, default: false, index: true },
+    auditScope: { type: String, default: null, index: true },
+    dataOrigin: { type: String, default: null, index: true },
     sortOrder: { type: Number, default: () => Date.now(), index: true },
   },
   { timestamps: true }

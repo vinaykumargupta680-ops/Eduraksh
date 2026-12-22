@@ -278,3 +278,73 @@ export function summarizeDatasetBreakdown({
     syntheticInstituteIds,
   };
 }
+
+/**
+ * Classifies an AuditLog document strictly read-only into:
+ * "demo" | "synthetic_test" | "platform_global" | "real"
+ * Prevents synthetic_test scans/fixtures and "all"-scope scans from leaking into Registered Monitoring.
+ */
+export function classifyAuditLogPartition(
+  log,
+  {
+    syntheticStudentIds = new Set(),
+    syntheticInstituteIds = new Set(),
+    demoStudentIds = new Set(),
+    demoInstituteIds = new Set(),
+  } = {}
+) {
+  if (!log) return "platform_global";
+  const action = String(log.action || "");
+  const target = String(log.target || "").trim();
+  const details = String(log.details || "").trim();
+
+  if (
+    log.isDemo ||
+    log.dataOrigin === "demo" ||
+    log.auditScope === "demo" ||
+    action === "DEMO_DATABASE_RESET" ||
+    (log.studentId && demoStudentIds.has(log.studentId)) ||
+    (log.instituteId && demoInstituteIds.has(log.instituteId)) ||
+    (action === "INTELLIGENCE_SCAN_COMPLETED" && /^demo\b/i.test(target)) ||
+    /\(demo\)|Scope:demo/i.test(target)
+  ) {
+    return "demo";
+  }
+
+  if (
+    log.dataOrigin === "synthetic_test" ||
+    log.auditScope === "synthetic_test" ||
+    (log.studentId && syntheticStudentIds.has(log.studentId)) ||
+    (log.instituteId && syntheticInstituteIds.has(log.instituteId)) ||
+    (action === "INTELLIGENCE_SCAN_COMPLETED" && /^synthetic_test\b/i.test(target)) ||
+    /\(synthetic_test\)|Scope:synthetic_test/i.test(target) ||
+    /@eduraksh\.test\b/i.test(`${target} ${details}`)
+  ) {
+    return "synthetic_test";
+  }
+
+  if (
+    log.auditScope === "all" ||
+    log.auditScope === "platform" ||
+    log.dataOrigin === "mixed" ||
+    log.dataOrigin === "platform" ||
+    (action === "INTELLIGENCE_SCAN_COMPLETED" && /^all\b/i.test(target)) ||
+    /\(all\)|Scope:all/i.test(target)
+  ) {
+    return "platform_global";
+  }
+
+  // Legacy/global records without studentId or instituteId scoping
+  if (!log.studentId && !log.instituteId && !log.auditScope) {
+    if (
+      action === "INTELLIGENCE_SCAN_COMPLETED" ||
+      action === "COMPLIANCE_EVIDENCE_EXPORTED" ||
+      action === "REPORT_EXPORTED" ||
+      action === "ROLE_USER_ASSIGNED"
+    ) {
+      return "platform_global";
+    }
+  }
+
+  return "real";
+}
