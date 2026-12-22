@@ -13,7 +13,12 @@ import { Institution } from "../models/Institution.js";
 import { IntelligenceAlert } from "../models/IntelligenceAlert.js";
 import { SeatIntake } from "../models/SeatIntake.js";
 import { Student } from "../models/Student.js";
-import { buildMongoScopeFilter, normalizeDatasetScope } from "./datasetScopeService.js";
+import { User } from "../models/User.js";
+import {
+  buildMongoScopeFilter,
+  normalizeDatasetScope,
+  resolveEffectiveDatasetScopeMatch,
+} from "./datasetScopeService.js";
 
 export const COMPLIANCE_FORMULA_VERSION = "compliance-v2.0";
 
@@ -499,7 +504,9 @@ export async function buildComplianceSummary({
   const scopeFilter = instituteId ? { id: instituteId } : buildMongoScopeFilter(normalizedScope);
   const stuFilter = instituteId
     ? { instituteId }
-    : buildMongoScopeFilter(normalizedScope);
+    : normalizedScope === "synthetic_test"
+      ? { isDemo: { $ne: true } }
+      : buildMongoScopeFilter(normalizedScope);
   const intakeFilter = instituteId
     ? { instituteId }
     : buildMongoScopeFilter(normalizedScope);
@@ -519,18 +526,37 @@ export async function buildComplianceSummary({
         },
       };
 
-  const [institutions, students, seatIntakes, activeAlerts] = await Promise.all([
+  const [institutions, rawStudents, seatIntakes, activeAlerts, rawUsers] = await Promise.all([
     Institution.find(scopeFilter).sort({ sortOrder: -1 }).lean(),
     Student.find(stuFilter)
       .select(
-        "id instituteId institutionLinkStatus recordStatus admissionYear course branch apaarVerification institutionVerification isDemo dataOrigin"
+        "id name email instituteId institutionLinkStatus recordStatus admissionYear course branch dob apaarVerification institutionVerification isDemo dataOrigin"
       )
       .lean(),
     SeatIntake.find(intakeFilter).lean(),
     IntelligenceAlert.find(alertFilter)
       .select("id instituteId relatedInstituteIds crossInstitution riskCategory riskScore category reviewStatus")
       .lean(),
+    instituteId
+      ? Promise.resolve([])
+      : User.find({}).select("id studentId authProviders email isDemo dataOrigin").lean(),
   ]);
+
+  const instMap = new Map(institutions.map((i) => [i.id, i]));
+  const userByStu = new Map();
+  for (const u of rawUsers) {
+    if (u?.studentId) userByStu.set(u.studentId, u);
+  }
+  const students = instituteId
+    ? rawStudents
+    : rawStudents.filter((s) =>
+        resolveEffectiveDatasetScopeMatch(
+          s,
+          normalizedScope,
+          instMap.get(s.instituteId),
+          userByStu.get(s.id)
+        )
+      );
 
   const studentIds = students.map((s) => s.id);
   const documents =

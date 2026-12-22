@@ -13,6 +13,7 @@ import {
   buildInstituteIntelligenceOverview,
   reviewIntelligenceAlert,
   runIntelligenceScan,
+  serializeIntelligenceAlert,
 } from "../services/intelligenceEngine.js";
 import { appendAuditLog, stripMongoMeta } from "../services/studentService.js";
 import { createId } from "../utils/apaar.js";
@@ -190,7 +191,7 @@ router.get(
         .lean();
 
       res.json({
-        alert: stripMongoMeta(alert),
+        alert: serializeIntelligenceAlert(stripMongoMeta(alert)),
         reviews: reviews.map(stripMongoMeta),
       });
     } catch (err) {
@@ -207,6 +208,7 @@ router.patch(
   async (req, res, next) => {
     try {
       const newStatus = String(req.body?.status || "").trim();
+      const expectedReviewVersion = req.body?.expectedReviewVersion;
       const expectedStatus = req.body?.expectedStatus ? String(req.body.expectedStatus).trim() : null;
       const evidenceSummary = String(req.body?.evidenceSummary || "").trim();
       const reviewNotes = String(req.body?.reviewNotes || "").trim();
@@ -218,6 +220,7 @@ router.patch(
       const result = await reviewIntelligenceAlert({
         alertId: req.params.alertId,
         newStatus,
+        expectedReviewVersion,
         expectedStatus,
         evidenceSummary,
         reviewNotes,

@@ -30,6 +30,7 @@ import {
   classifyAuditLogPartition,
   matchesRecordDatasetScope,
   normalizeDatasetScope,
+  resolveEffectiveDatasetScopeMatch,
   summarizeDatasetBreakdown,
 } from "../services/datasetScopeService.js";
 import {
@@ -80,6 +81,10 @@ router.get(
       );
 
       const matchesScope = (item) => matchesRecordDatasetScope(item, scope);
+      const userByStudentId = new Map();
+      for (const u of usersRaw) {
+        if (u?.studentId) userByStudentId.set(u.studentId, u);
+      }
       const getUserOrLogPartition = (item) => {
         if (item?.isDemo || item?.dataOrigin === "demo") return "demo";
         const linkedSynthetic =
@@ -143,7 +148,14 @@ router.get(
       });
 
       const users = allUsers.filter(matchesUserScope);
-      const students = allStudents.filter(matchesScope);
+      const students = allStudents.filter((s) =>
+        resolveEffectiveDatasetScopeMatch(
+          s,
+          scope,
+          instMap.get(s.instituteId),
+          userByStudentId.get(s.id)
+        )
+      );
       const scopedStudentIds = new Set(students.map((s) => s.id));
       const scopedVh = vhRaw.filter((v) => scopedStudentIds.has(v.studentId));
 

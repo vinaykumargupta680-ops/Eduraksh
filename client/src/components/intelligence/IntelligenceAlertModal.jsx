@@ -59,6 +59,7 @@ export default function IntelligenceAlertModal({
   const [escalatedToAdmin, setEscalatedToAdmin] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [conflictWarning, setConflictWarning] = useState("");
 
   useEffect(() => {
     if (!isOpen || !alertId) return undefined;
@@ -78,6 +79,7 @@ export default function IntelligenceAlertModal({
         setDualEnrollmentOrTransferChecked(false);
         setEscalatedToAdmin(Boolean(res.alert?.escalatedToAdmin));
         setError("");
+        setConflictWarning("");
       })
       .catch((err) => {
         if (!cancelled) {
@@ -110,6 +112,7 @@ export default function IntelligenceAlertModal({
   const handleSubmitReview = async (e) => {
     e.preventDefault();
     setError("");
+    setConflictWarning("");
     const cleanNotes = reviewNotes.trim();
     const cleanEvidence = evidenceSummary.trim();
 
@@ -145,6 +148,7 @@ export default function IntelligenceAlertModal({
     try {
       const res = await apaarApi.reviewIntelligenceAlert(alert.id, {
         status: nextStatus,
+        expectedReviewVersion: Number.isInteger(alert.reviewVersion) ? alert.reviewVersion : 0,
         expectedStatus: alert.reviewStatus,
         reasonCode,
         evidenceSummary: cleanEvidence,
@@ -160,6 +164,7 @@ export default function IntelligenceAlertModal({
       setReviews((prev) => [res.review, ...prev]);
       setEvidenceSummary("");
       setReviewNotes("");
+      setConflictWarning("");
       toast.success(
         escalatedToAdmin && !alert.escalatedToAdmin
           ? `Alert escalated & updated to ${nextStatus}`
@@ -167,9 +172,24 @@ export default function IntelligenceAlertModal({
       );
       onReviewed?.();
     } catch (err) {
+      const status = err?.response?.status;
       const msg =
         err?.response?.data?.message || err?.message || "Review update failed";
-      setError(msg);
+      if (status === 409) {
+        setConflictWarning(
+          `${msg} Latest authorized alert version has been loaded below while your unsaved draft notes remain intact.`
+        );
+        try {
+          const fresh = await apaarApi.getIntelligenceAlertDetail(alert.id);
+          if (fresh?.alert) setAlert(fresh.alert);
+          if (Array.isArray(fresh?.reviews)) setReviews(fresh.reviews);
+        } catch {
+          // Keep existing alert state if background reload fails
+        }
+        onReviewed?.();
+      } else {
+        setError(msg);
+      }
       toast.error(msg);
     } finally {
       setSaving(false);
@@ -220,7 +240,8 @@ export default function IntelligenceAlertModal({
                 )}
               </div>
               <p className="text-[11px] text-slate-500">
-                Alert ID: <code>{alert.id}</code> · Rule Version:{" "}
+                Alert ID: <code>{alert.id}</code> · Version:{" "}
+                <strong>v{alert.reviewVersion ?? 0}</strong> · Rule Version:{" "}
                 <code>{alert.ruleVersion}</code> · Occurrences:{" "}
                 <strong>{alert.occurrenceCount || 1}</strong> · Detected:{" "}
                 {alert.detectedAt ? new Date(alert.detectedAt).toLocaleString() : "N/A"}
@@ -332,6 +353,15 @@ export default function IntelligenceAlertModal({
               <CheckCircle2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
               Human Review &amp; Audit Decision
             </p>
+
+            {conflictWarning && (
+              <div
+                role="alert"
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900"
+              >
+                {conflictWarning}
+              </div>
+            )}
 
             {error && (
               <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700">
