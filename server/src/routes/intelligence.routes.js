@@ -207,6 +207,7 @@ router.patch(
   async (req, res, next) => {
     try {
       const newStatus = String(req.body?.status || "").trim();
+      const expectedStatus = req.body?.expectedStatus ? String(req.body.expectedStatus).trim() : null;
       const evidenceSummary = String(req.body?.evidenceSummary || "").trim();
       const reviewNotes = String(req.body?.reviewNotes || "").trim();
       const reasonCode = String(req.body?.reasonCode || "").trim();
@@ -217,6 +218,7 @@ router.patch(
       const result = await reviewIntelligenceAlert({
         alertId: req.params.alertId,
         newStatus,
+        expectedStatus,
         evidenceSummary,
         reviewNotes,
         reasonCode,
@@ -361,11 +363,25 @@ router.get(
         target: targetInst && targetInst !== "All" ? targetInst : `Scope:${scope}`,
         details: `Exported zero-PII compliance & intelligence evidence report (${summary.rows.length} campus rows, ${activeAlerts.length} active alert refs).`,
         instituteId: isAdmin ? null : req.user.instituteId,
+        isDemo: isAdmin ? scope === "demo" : Boolean(req.user.isDemo),
+        auditScope: isAdmin ? scope : "institution",
+        dataOrigin: isAdmin
+          ? scope === "demo"
+            ? "demo"
+            : scope === "synthetic_test"
+              ? "synthetic_test"
+              : scope === "all"
+                ? "mixed"
+                : "registered"
+          : Boolean(req.user.isDemo)
+            ? "demo"
+            : "registered",
       });
 
       return res.json({
         generatedAt: new Date().toISOString(),
         ruleVersion: "2.0.0-rules",
+        complianceFormulaVersion: "compliance-v2.0",
         officialApisConnected: false,
         piiExposed: false,
         ...summary,

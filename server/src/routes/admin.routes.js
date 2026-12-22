@@ -27,6 +27,7 @@ import {
   stripMongoMeta,
 } from "../services/studentService.js";
 import {
+  classifyAuditLogPartition,
   matchesRecordDatasetScope,
   normalizeDatasetScope,
   summarizeDatasetBreakdown,
@@ -71,6 +72,13 @@ router.get(
         users: usersRaw,
       });
 
+      const demoStudentIds = new Set(
+        studentDocs.filter((s) => s.isDemo || s.dataOrigin === "demo").map((s) => s.id)
+      );
+      const demoInstituteIds = new Set(
+        instRaw.filter((i) => i.isDemo || i.dataOrigin === "demo").map((i) => i.id)
+      );
+
       const matchesScope = (item) => matchesRecordDatasetScope(item, scope);
       const getUserOrLogPartition = (item) => {
         if (item?.isDemo || item?.dataOrigin === "demo") return "demo";
@@ -82,8 +90,20 @@ router.get(
             datasetBreakdown.syntheticInstituteIds.has(item.instituteId));
         return linkedSynthetic ? "synthetic_test" : "real";
       };
-      const matchesUserOrLogScope = (item) =>
+      const getAuditPartition = (log) =>
+        classifyAuditLogPartition(log, {
+          syntheticStudentIds: datasetBreakdown.syntheticStudentIds,
+          syntheticInstituteIds: datasetBreakdown.syntheticInstituteIds,
+          demoStudentIds,
+          demoInstituteIds,
+        });
+      const matchesUserScope = (item) =>
         scope === "all" || getUserOrLogPartition(item) === scope;
+      const matchesAuditScope = (log) => {
+        const part = getAuditPartition(log);
+        if (scope === "all") return true;
+        return part === scope;
+      };
 
       const allUsers = usersRaw.map((u) => ({
         ...stripMongoMeta(u),
@@ -122,7 +142,7 @@ router.get(
         };
       });
 
-      const users = allUsers.filter(matchesUserOrLogScope);
+      const users = allUsers.filter(matchesUserScope);
       const students = allStudents.filter(matchesScope);
       const scopedStudentIds = new Set(students.map((s) => s.id));
       const scopedVh = vhRaw.filter((v) => scopedStudentIds.has(v.studentId));
@@ -260,8 +280,19 @@ router.get(
         .map((a) => ({ ...stripMongoMeta(a), isDemo: Boolean(a.isDemo) }))
         .filter(matchesScope);
       const auditLogs = auditLogsRaw
-        .map((l) => ({ ...stripMongoMeta(l), isDemo: Boolean(l.isDemo) }))
-        .filter(matchesUserOrLogScope);
+        .map((l) => ({
+          ...stripMongoMeta(l),
+          isDemo: Boolean(l.isDemo),
+          resolvedAuditScope: getAuditPartition(l),
+        }))
+        .filter(matchesAuditScope);
+      const globalAuditLogs = auditLogsRaw
+        .map((l) => ({
+          ...stripMongoMeta(l),
+          isDemo: Boolean(l.isDemo),
+          resolvedAuditScope: getAuditPartition(l),
+        }))
+        .filter((l) => l.resolvedAuditScope === "platform_global");
       const monthlyVerificationTrend = buildMonthlyTrendCounts(
         scopedVh,
         (v) => v.verifiedAt,
@@ -285,6 +316,7 @@ router.get(
         correctionRequests,
         announcements,
         auditLogs,
+        globalAuditLogs,
         consentEvents,
         integrations: getIntegrationStatus(),
         stats: {
@@ -325,10 +357,11 @@ router.get(
             institutions: datasetBreakdown.institutions,
           },
           realAuditLogs: auditLogsRaw.filter(
-            (l) => getUserOrLogPartition(l) === "real"
+            (l) => getAuditPartition(l) === "real"
           ).length,
+          globalAuditLogs: globalAuditLogs.length,
           demoAuditLogs: auditLogsRaw.filter(
-            (l) => getUserOrLogPartition(l) === "demo"
+            (l) => getAuditPartition(l) === "demo"
           ).length,
         },
       });
@@ -1089,6 +1122,7 @@ router.post(
       const reportTitle = String(
         req.body?.reportTitle || "Summary Report"
       ).trim();
+      const reqScope = req.body?.scope ? normalizeDatasetScope(req.body.scope) : null;
 
       await appendAuditLog({
         actorName: req.user.name,
@@ -1097,7 +1131,16 @@ router.post(
         target: reportTitle,
         details: `Exported permitted summary report (${format})`,
         instituteId: req.user.instituteId || null,
-        isDemo: Boolean(req.user.isDemo),
+        isDemo: reqScope === "demo" || Boolean(req.user.isDemo),
+        auditScope: reqScope || (req.user.role === "institute" ? "institution" : "platform"),
+        dataOrigin:
+          reqScope === "demo" || req.user.isDemo
+            ? "demo"
+            : reqScope === "synthetic_test"
+              ? "synthetic_test"
+              : reqScope === "all"
+                ? "mixed"
+                : "registered",
       });
 
       res.json({ logged: true });
