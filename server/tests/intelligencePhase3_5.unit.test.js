@@ -7,7 +7,11 @@ import {
   detectOverlappingSeatIntakes,
   evaluateInstitutionCompliance,
 } from "../src/services/complianceService.js";
-import { classifyAuditLogPartition } from "../src/services/datasetScopeService.js";
+import {
+  classifyAuditLogPartition,
+  resolveEffectiveDatasetScopeMatch,
+  resolveStudentEffectivePartition,
+} from "../src/services/datasetScopeService.js";
 import {
   ANOMALY_THRESHOLDS,
   calculateRiskScore,
@@ -18,6 +22,8 @@ import {
   evaluatePairSignals,
   normalizeDob,
   normalizePhoneticName,
+  resolveAlertReviewVersion,
+  serializeIntelligenceAlert,
 } from "../src/services/intelligenceEngine.js";
 
 const clientApaarUrl = pathToFileURL("d:/Eduraksh/client/src/utils/apaar.js").href;
@@ -261,5 +267,44 @@ describe("EduRaksh Phase 3.5 Comprehensive QA Unit Invariants", () => {
     assert.equal(scored.riskCategory, "Low");
     assert.ok(scored.riskScore <= 35);
     assert.ok(evaluateAdvancedNameMatch("Rohan Sharma", "Rohan Shrama").compositeSimilarity >= 0.88);
+  });
+
+  it("handles legacy alert reviewVersion (missing/null -> 0) and unifies legacy untagged synthetic vs uncertain scope partitioning", () => {
+    assert.equal(resolveAlertReviewVersion({ id: "a1" }), 0);
+    assert.equal(resolveAlertReviewVersion({ id: "a2", reviewVersion: null }), 0);
+    assert.equal(resolveAlertReviewVersion({ id: "a3", reviewVersion: 3 }), 3);
+    assert.equal(serializeIntelligenceAlert({ id: "a1", riskScore: 70 }).reviewVersion, 0);
+
+    const legacyUntaggedFixture = {
+      id: "s-untagged",
+      name: "Aditi Kulkarni",
+      dob: "2004-01-20",
+      email: "sec.stu1.99999@eduraksh.test",
+      isDemo: false,
+    };
+    const ambiguousStu = {
+      id: "s-ambig",
+      name: "Harshvardhan Rao",
+      dob: "2004-08-09",
+      email: "rao@regional.edu.in",
+      isDemo: false,
+    };
+    const gmailRealStu = {
+      id: "s-gmail",
+      name: "Nisha Kapoor",
+      dob: "2004-04-05",
+      email: "nisha@gmail.com",
+      isDemo: false,
+    };
+
+    assert.equal(resolveStudentEffectivePartition(legacyUntaggedFixture), "synthetic_test");
+    assert.equal(resolveEffectiveDatasetScopeMatch(legacyUntaggedFixture, "real"), false);
+    assert.equal(resolveEffectiveDatasetScopeMatch(legacyUntaggedFixture, "synthetic_test"), true);
+
+    assert.equal(resolveStudentEffectivePartition(ambiguousStu), "real");
+    assert.equal(resolveEffectiveDatasetScopeMatch(ambiguousStu, "real"), true);
+
+    assert.equal(resolveStudentEffectivePartition(gmailRealStu), "real");
+    assert.equal(resolveEffectiveDatasetScopeMatch(gmailRealStu, "real"), true);
   });
 });

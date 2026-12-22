@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
+import mongoose from "mongoose";
 import { getIntelligenceProviderStatus } from "../integrations/intelligenceProvider.js";
 import { env } from "../config/env.js";
 import { AcademicRecord } from "../models/AcademicRecord.js";
+import { AuditLog } from "../models/AuditLog.js";
 import { Document } from "../models/Document.js";
 import { DuplicateAttempt } from "../models/DuplicateAttempt.js";
 import { Institution } from "../models/Institution.js";
@@ -13,6 +15,7 @@ import { RiskAssessment } from "../models/RiskAssessment.js";
 import { RiskTrendSnapshot } from "../models/RiskTrendSnapshot.js";
 import { SeatIntake } from "../models/SeatIntake.js";
 import { Student } from "../models/Student.js";
+import { User } from "../models/User.js";
 import {
   calculateCgpa,
   calculateSgpa,
@@ -47,6 +50,8 @@ import {
   classifyRecordDatasetPartition,
   classifyStudentProvenance,
   normalizeDatasetScope,
+  resolveEffectiveDatasetScopeMatch,
+  resolveStudentEffectivePartition,
   summarizeDatasetBreakdown,
 } from "./datasetScopeService.js";
 import { hashApaarId, hasValidIdentitySnapshot } from "./integrityService.js";
@@ -490,6 +495,19 @@ export function evaluateAcademicRecordIntegrity(
 export function getStudentDatasetPartition(student) {
   if (!student) return "real";
   return classifyRecordDatasetPartition(student);
+}
+
+export function resolveAlertReviewVersion(alert) {
+  const rv = alert?.reviewVersion;
+  return Number.isInteger(rv) && rv >= 1 ? rv : 0;
+}
+
+export function serializeIntelligenceAlert(alert) {
+  if (!alert) return null;
+  return {
+    ...alert,
+    reviewVersion: resolveAlertReviewVersion(alert),
+  };
 }
 
 export function evaluatePairSignals(a, b, extraReasonOrOptions = "") {
@@ -1543,8 +1561,15 @@ export async function runIntelligenceScan({
   });
 
   try {
-    const instDocs = await Institution.find({}).lean();
+    const [instDocs, userDocs] = await Promise.all([
+      Institution.find({}).lean(),
+      User.find({}).select("id studentId authProviders email dataOrigin isDemo").lean(),
+    ]);
     const instMap = new Map(instDocs.map((i) => [i.id, i]));
+    const userByStu = new Map();
+    for (const u of userDocs) {
+      if (u?.studentId) userByStu.set(u.studentId, u);
+    }
 
     // Never silently exclude uncertain records from real monitoring!
     const normalizedScanScope =
@@ -1554,11 +1579,13 @@ export async function runIntelligenceScan({
     const studentFilter =
       normalizedScanScope === "institution" && targetId
         ? { $or: [{ instituteId: targetId }, { pendingInstituteId: targetId }] }
-        : buildMongoScopeFilter(normalizedScanScope);
+        : normalizedScanScope === "synthetic_test"
+          ? { isDemo: { $ne: true } }
+          : buildMongoScopeFilter(normalizedScanScope);
 
     const totalTargetStudents = await Student.countDocuments(studentFilter);
     const BATCH_SIZE = 200;
-    const allStudents = [];
+    const rawStudents = [];
 
     for (let skip = 0; skip < totalTargetStudents; skip += BATCH_SIZE) {
       const chunk = await Student.find(studentFilter)
@@ -1566,8 +1593,19 @@ export async function runIntelligenceScan({
         .skip(skip)
         .limit(BATCH_SIZE)
         .lean();
-      allStudents.push(...chunk);
+      rawStudents.push(...chunk);
     }
+
+    const allStudents = ["real", "demo", "synthetic_test"].includes(normalizedScanScope)
+      ? rawStudents.filter((s) =>
+          resolveEffectiveDatasetScopeMatch(
+            s,
+            normalizedScanScope,
+            instMap.get(s.instituteId),
+            userByStu.get(s.id)
+          )
+        )
+      : rawStudents;
 
     // For targeted student scan, still compare cross-account identity/duplicates cleanly
     const activeStudents =
@@ -1671,9 +1709,9 @@ export async function runIntelligenceScan({
           scanId,
           isDemo: Boolean(student.isDemo),
           dataOrigin:
-            getStudentDatasetPartition(student) === "demo"
+            resolveStudentEffectivePartition(student, inst, userByStu.get(student.id)) === "demo"
               ? "demo"
-              : getStudentDatasetPartition(student) === "synthetic_test"
+              : resolveStudentEffectivePartition(student, inst, userByStu.get(student.id)) === "synthetic_test"
                 ? "synthetic_test"
                 : "registered",
           nowIso,
@@ -1732,7 +1770,9 @@ export async function runIntelligenceScan({
     const handledPairs = new Set();
     const evaluatePair = async (a, b, extraReason = "") => {
       if (!a || !b || a.id === b.id) return;
-      if (getStudentDatasetPartition(a) !== getStudentDatasetPartition(b)) return;
+      const partA = resolveStudentEffectivePartition(a, instMap.get(a.instituteId), userByStu.get(a.id));
+      const partB = resolveStudentEffectivePartition(b, instMap.get(b.instituteId), userByStu.get(b.id));
+      if (partA !== partB) return;
       if (
         scope === "student" &&
         targetId &&
@@ -1786,10 +1826,11 @@ export async function runIntelligenceScan({
         scanId,
         isDemo: Boolean(a.isDemo || b.isDemo),
         dataOrigin:
-          getStudentDatasetPartition(a) === "demo" || getStudentDatasetPartition(b) === "demo"
+          resolveStudentEffectivePartition(a, instMap.get(a.instituteId), userByStu.get(a.id)) === "demo" ||
+          resolveStudentEffectivePartition(b, instMap.get(b.instituteId), userByStu.get(b.id)) === "demo"
             ? "demo"
-            : getStudentDatasetPartition(a) === "synthetic_test" ||
-                getStudentDatasetPartition(b) === "synthetic_test"
+            : resolveStudentEffectivePartition(a, instMap.get(a.instituteId), userByStu.get(a.id)) === "synthetic_test" ||
+                resolveStudentEffectivePartition(b, instMap.get(b.instituteId), userByStu.get(b.id)) === "synthetic_test"
               ? "synthetic_test"
               : "registered",
         nowIso,
@@ -1855,7 +1896,8 @@ export async function runIntelligenceScan({
         ? allStudents
         : allStudents.filter(
             (s) =>
-              s.dataOrigin !== "synthetic_test" ||
+              resolveStudentEffectivePartition(s, instMap.get(s.instituteId), userByStu.get(s.id)) !==
+                "synthetic_test" ||
               instMap.get(s.instituteId)?.dataOrigin === "synthetic_test"
           );
 
@@ -1996,9 +2038,9 @@ export async function runIntelligenceScan({
               assessedAt: nowIso,
               isDemo: Boolean(st.isDemo),
               dataOrigin:
-                getStudentDatasetPartition(st) === "demo"
+                resolveStudentEffectivePartition(st, instMap.get(st.instituteId), userByStu.get(st.id)) === "demo"
                   ? "demo"
-                  : getStudentDatasetPartition(st) === "synthetic_test"
+                  : resolveStudentEffectivePartition(st, instMap.get(st.instituteId), userByStu.get(st.id)) === "synthetic_test"
                     ? "synthetic_test"
                     : "registered",
             },
@@ -2273,6 +2315,7 @@ const ALLOWED_REVIEW_REASON_CODES = new Set([
 export async function reviewIntelligenceAlert({
   alertId,
   newStatus,
+  expectedReviewVersion,
   expectedStatus = null,
   evidenceSummary = "",
   reviewNotes = "",
@@ -2281,6 +2324,7 @@ export async function reviewIntelligenceAlert({
   checklist = {},
   escalatedToAdmin = false,
   reviewer,
+  _testTxFailureHook = null,
 }) {
   const validStatuses = [
     "Open",
@@ -2293,6 +2337,25 @@ export async function reviewIntelligenceAlert({
   ];
   if (!validStatuses.includes(newStatus)) {
     throw new HttpError(400, "Invalid alert review status.");
+  }
+  if (
+    expectedReviewVersion === undefined ||
+    expectedReviewVersion === null ||
+    expectedReviewVersion === "" ||
+    typeof expectedReviewVersion === "boolean" ||
+    typeof expectedReviewVersion === "object"
+  ) {
+    throw new HttpError(
+      400,
+      "Valid integer expectedReviewVersion is required for optimistic concurrency control."
+    );
+  }
+  const parsedExpectedVersion = Number(expectedReviewVersion);
+  if (!Number.isInteger(parsedExpectedVersion) || parsedExpectedVersion < 0) {
+    throw new HttpError(
+      400,
+      "expectedReviewVersion must be a non-negative integer matching the alert version you viewed."
+    );
   }
   const cleanReasonCode = String(reasonCode || "").trim();
   if (!ALLOWED_REVIEW_REASON_CODES.has(cleanReasonCode)) {
@@ -2325,86 +2388,6 @@ export async function reviewIntelligenceAlert({
         .slice(0, 10)
     : [];
 
-  const alert = await IntelligenceAlert.findOne({ id: alertId }).lean();
-  if (!alert) {
-    throw new HttpError(404, "Intelligence alert not found.");
-  }
-
-  const isAdmin = reviewer.role === "admin" || reviewer.role === "aicte";
-  if (!isAdmin) {
-    if (alert.crossInstitution || alert.instituteId !== reviewer.instituteId) {
-      throw new HttpError(
-        403,
-        "Forbidden: cross-institution and external-campus alerts are restricted to authorized Platform Admins."
-      );
-    }
-
-    // Validate any referenced database entities belong exclusively to the reviewer's institution
-    if (cleanStructuredRefs.length > 0) {
-      const refIds = [...new Set(cleanStructuredRefs.map((r) => r.refId).filter(Boolean))];
-      if (refIds.length > 0) {
-        const [refDocs, refStudents, refIntakes] = await Promise.all([
-          Document.find({ id: { $in: refIds } }).select("id studentId").lean(),
-          Student.find({ id: { $in: refIds } }).select("id instituteId").lean(),
-          SeatIntake.find({ id: { $in: refIds } }).select("id instituteId").lean(),
-        ]);
-
-        for (const intake of refIntakes) {
-          if (intake.instituteId !== reviewer.instituteId) {
-            throw new HttpError(403, "Forbidden: evidence seat intake belongs to another institution.");
-          }
-        }
-        const docStudentIds = refDocs.map((d) => d.studentId).filter(Boolean);
-        const docStudents =
-          docStudentIds.length > 0
-            ? await Student.find({ id: { $in: docStudentIds } }).select("id instituteId").lean()
-            : [];
-        for (const st of [...refStudents, ...docStudents]) {
-          if (st.instituteId !== reviewer.instituteId) {
-            throw new HttpError(403, "Forbidden: evidence record or document belongs to an external institution.");
-          }
-        }
-      }
-    }
-  }
-
-  if (expectedStatus && alert.reviewStatus !== String(expectedStatus).trim()) {
-    throw new HttpError(
-      409,
-      `Concurrent review update detected: alert status changed from "${expectedStatus}" to "${alert.reviewStatus}". Refresh and retry.`
-    );
-  }
-
-  const normalizeReviewText = (v) =>
-    String(v || "")
-      .trim()
-      .replace(/\s+/g, " ");
-  const prevStatus = alert.reviewStatus;
-  const newlyEscalated = wantEscalation && !alert.escalatedToAdmin;
-  if (newStatus === prevStatus && !newlyEscalated) {
-    if (!cleanNotes && !cleanEvidence && !cleanReasonCode && cleanStructuredRefs.length === 0) {
-      throw new HttpError(
-        409,
-        `No changes detected: alert is already "${prevStatus}". Provide new review notes or choose a different status.`
-      );
-    }
-    const latestReview = await IntelligenceReview.findOne({ alertId: alert.id })
-      .sort({ reviewedAt: -1 })
-      .lean();
-    if (
-      latestReview &&
-      normalizeReviewText(latestReview.reviewNotes) === normalizeReviewText(cleanNotes) &&
-      normalizeReviewText(latestReview.evidenceSummary) ===
-        normalizeReviewText(cleanEvidence) &&
-      String(latestReview.reasonCode || "") === cleanReasonCode
-    ) {
-      throw new HttpError(
-        409,
-        "Duplicate review submission blocked: status, rationale, evidence reference, and notes match the most recent review entry."
-      );
-    }
-  }
-
   if (newStatus === "Under Review" && cleanNotes.length < 5) {
     throw new HttpError(
       400,
@@ -2427,59 +2410,247 @@ export async function reviewIntelligenceAlert({
     }
   }
 
-  const nowIso = new Date().toISOString();
-  const reviewDoc = await IntelligenceReview.create({
-    id: createId("irv"),
-    alertId: alert.id,
-    alertKey: alert.alertKey,
-    instituteId: alert.instituteId || null,
-    previousStatus: prevStatus,
-    newStatus,
-    reviewerId: reviewer.id,
-    reviewerName: reviewer.name,
-    reviewerRole: reviewer.role,
-    reasonCode: cleanReasonCode || (newlyEscalated ? "escalated_for_regulator" : ""),
-    evidenceSummary: cleanEvidence,
-    evidenceRefs: cleanStructuredRefs,
-    checklist: cleanChecklist,
-    escalatedToAdmin: Boolean(alert.escalatedToAdmin || wantEscalation),
-    reviewNotes: cleanNotes,
-    reviewedAt: nowIso,
-    isDemo: Boolean(alert.isDemo),
-  });
+  const isAdmin = reviewer.role === "admin" || reviewer.role === "aicte";
+  const normalizeReviewText = (v) =>
+    String(v || "")
+      .trim()
+      .replace(/\s+/g, " ");
 
-  const alertSet = {
-    reviewStatus: newStatus,
-    lastReviewedBy: reviewer.name,
-    lastReviewedAt: nowIso,
-    ...(cleanReasonCode ? { lastReasonCode: cleanReasonCode } : {}),
-  };
-  if (newlyEscalated) {
-    alertSet.escalatedToAdmin = true;
-    alertSet.escalatedAt = nowIso;
-    alertSet.escalatedBy = reviewer.name;
+  let txResult = null;
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const alert = await IntelligenceAlert.findOne({ id: alertId }).session(session).lean();
+      if (!alert) {
+        throw new HttpError(404, "Intelligence alert not found.");
+      }
+
+      if (!isAdmin) {
+        if (alert.crossInstitution || alert.instituteId !== reviewer.instituteId) {
+          throw new HttpError(
+            403,
+            "Forbidden: cross-institution and external-campus alerts are restricted to authorized Platform Admins."
+          );
+        }
+
+        if (cleanStructuredRefs.length > 0) {
+          const refIds = [...new Set(cleanStructuredRefs.map((r) => r.refId).filter(Boolean))];
+          if (refIds.length > 0) {
+            const [refDocs, refStudents, refIntakes] = await Promise.all([
+              Document.find({ id: { $in: refIds } }).select("id studentId").session(session).lean(),
+              Student.find({ id: { $in: refIds } }).select("id instituteId").session(session).lean(),
+              SeatIntake.find({ id: { $in: refIds } }).select("id instituteId").session(session).lean(),
+            ]);
+
+            for (const intake of refIntakes) {
+              if (intake.instituteId !== reviewer.instituteId) {
+                throw new HttpError(403, "Forbidden: evidence seat intake belongs to another institution.");
+              }
+            }
+            const docStudentIds = refDocs.map((d) => d.studentId).filter(Boolean);
+            const docStudents =
+              docStudentIds.length > 0
+                ? await Student.find({ id: { $in: docStudentIds } }).select("id instituteId").session(session).lean()
+                : [];
+            for (const st of [...refStudents, ...docStudents]) {
+              if (st.instituteId !== reviewer.instituteId) {
+                throw new HttpError(403, "Forbidden: evidence record or document belongs to an external institution.");
+              }
+            }
+          }
+        }
+      }
+
+      const currentVersion = resolveAlertReviewVersion(alert);
+      if (parsedExpectedVersion !== currentVersion) {
+        const conflictErr = new HttpError(
+          409,
+          `Concurrent review update detected: alert is now at version ${currentVersion} (status "${alert.reviewStatus}"). Your unsaved draft was preserved; reload and retry.`
+        );
+        conflictErr.code = "VERSION_CONFLICT";
+        conflictErr.details = {
+          code: "VERSION_CONFLICT",
+          expectedReviewVersion: parsedExpectedVersion,
+          currentReviewVersion: currentVersion,
+          currentReviewStatus: alert.reviewStatus,
+          lastReviewedBy: alert.lastReviewedBy || null,
+          lastReviewedAt: alert.lastReviewedAt || null,
+        };
+        throw conflictErr;
+      }
+
+      if (expectedStatus && alert.reviewStatus !== String(expectedStatus).trim()) {
+        const statusErr = new HttpError(
+          409,
+          `Concurrent review update detected: alert status changed from "${expectedStatus}" to "${alert.reviewStatus}". Refresh and retry.`
+        );
+        statusErr.code = "STATUS_CONFLICT";
+        statusErr.details = {
+          code: "STATUS_CONFLICT",
+          currentReviewVersion: currentVersion,
+          currentReviewStatus: alert.reviewStatus,
+        };
+        throw statusErr;
+      }
+
+      const prevStatus = alert.reviewStatus;
+      const newlyEscalated = wantEscalation && !alert.escalatedToAdmin;
+      if (newStatus === prevStatus && !newlyEscalated) {
+        if (!cleanNotes && !cleanEvidence && !cleanReasonCode && cleanStructuredRefs.length === 0) {
+          throw new HttpError(
+            409,
+            `No changes detected: alert is already "${prevStatus}". Provide new review notes or choose a different status.`
+          );
+        }
+        const latestReview = await IntelligenceReview.findOne({ alertId: alert.id })
+          .sort({ reviewedAt: -1 })
+          .session(session)
+          .lean();
+        if (
+          latestReview &&
+          normalizeReviewText(latestReview.reviewNotes) === normalizeReviewText(cleanNotes) &&
+          normalizeReviewText(latestReview.evidenceSummary) ===
+            normalizeReviewText(cleanEvidence) &&
+          String(latestReview.reasonCode || "") === cleanReasonCode
+        ) {
+          throw new HttpError(
+            409,
+            "Duplicate review submission blocked: status, rationale, evidence reference, and notes match the most recent review entry."
+          );
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      const nextVersion = currentVersion + 1;
+      const alertSet = {
+        reviewStatus: newStatus,
+        lastReviewedBy: reviewer.name,
+        lastReviewedAt: nowIso,
+        reviewVersion: nextVersion,
+        ...(cleanReasonCode ? { lastReasonCode: cleanReasonCode } : {}),
+      };
+      if (newlyEscalated) {
+        alertSet.escalatedToAdmin = true;
+        alertSet.escalatedAt = nowIso;
+        alertSet.escalatedBy = reviewer.name;
+      }
+
+      const versionFilter =
+        currentVersion === 0
+          ? {
+              $or: [
+                { reviewVersion: { $exists: false } },
+                { reviewVersion: null },
+                { reviewVersion: 0 },
+              ],
+            }
+          : { reviewVersion: currentVersion };
+
+      const atomicFilter = {
+        id: alert.id,
+        reviewStatus: prevStatus,
+        ...versionFilter,
+        ...(!isAdmin ? { instituteId: reviewer.instituteId, crossInstitution: false } : {}),
+      };
+
+      const updatedAlert = await IntelligenceAlert.findOneAndUpdate(
+        atomicFilter,
+        { $set: alertSet },
+        { new: true, session }
+      ).lean();
+
+      if (!updatedAlert) {
+        const raceErr = new HttpError(
+          409,
+          "Concurrent review update detected: another reviewer modified this alert simultaneously. Reload the latest alert version and retry."
+        );
+        raceErr.code = "CONCURRENT_MODIFICATION";
+        throw raceErr;
+      }
+
+      const [reviewDoc] = await IntelligenceReview.create(
+        [
+          {
+            id: createId("irv"),
+            alertId: alert.id,
+            alertKey: alert.alertKey,
+            instituteId: alert.instituteId || null,
+            previousStatus: prevStatus,
+            newStatus,
+            reviewerId: reviewer.id,
+            reviewerName: reviewer.name,
+            reviewerRole: reviewer.role,
+            reasonCode: cleanReasonCode || (newlyEscalated ? "escalated_for_regulator" : ""),
+            evidenceSummary: cleanEvidence,
+            evidenceRefs: cleanStructuredRefs,
+            checklist: cleanChecklist,
+            escalatedToAdmin: Boolean(alert.escalatedToAdmin || wantEscalation),
+            reviewNotes: cleanNotes,
+            reviewedAt: nowIso,
+            isDemo: Boolean(alert.isDemo),
+          },
+        ],
+        { session }
+      );
+
+      if (typeof _testTxFailureHook === "function") {
+        await _testTxFailureHook({ alert: updatedAlert, review: reviewDoc });
+      }
+
+      const auditOrigin = alert.isDemo
+        ? "demo"
+        : alert.dataOrigin === "synthetic_test"
+          ? "synthetic_test"
+          : "registered";
+
+      await AuditLog.create(
+        [
+          {
+            id: createId("aud"),
+            timestamp: nowIso,
+            actorName: reviewer.name,
+            actorRole: reviewer.role.toUpperCase(),
+            action: newlyEscalated
+              ? "INTELLIGENCE_ALERT_ESCALATED"
+              : "INTELLIGENCE_ALERT_REVIEWED",
+            target: `${alert.id} (${alert.riskCategory} · ${alert.riskScore})`,
+            details: `Transitioned status from "${prevStatus}" to "${newStatus}" (v${currentVersion}->v${nextVersion})${cleanReasonCode ? ` [Reason: ${cleanReasonCode}]` : ""}${newlyEscalated ? " [Escalated to Platform Admin]" : ""} — Evidence: ${cleanEvidence || cleanStructuredRefs.map((r) => r.refId || r.label).join(", ") || "None"}`,
+            instituteId: alert.instituteId || null,
+            studentId: null,
+            isDemo: Boolean(alert.isDemo),
+            auditScope: auditOrigin === "registered" ? "real" : auditOrigin,
+            dataOrigin: auditOrigin,
+            sortOrder: Date.now(),
+          },
+        ],
+        { session }
+      );
+
+      txResult = {
+        alert: serializeIntelligenceAlert(updatedAlert),
+        review: reviewDoc.toObject(),
+      };
+    });
+  } catch (err) {
+    const isTxWriteConflict =
+      err?.code === 112 ||
+      err?.codeName === "WriteConflict" ||
+      (err?.hasErrorLabel && err.hasErrorLabel("TransientTransactionError")) ||
+      (Array.isArray(err?.errorLabels) && err.errorLabels.includes("TransientTransactionError"));
+    if (isTxWriteConflict) {
+      const conflictErr = new HttpError(
+        409,
+        "Concurrent review update detected under simultaneous transaction contention. Reload the latest alert version and retry."
+      );
+      conflictErr.code = "CONCURRENT_MODIFICATION";
+      throw conflictErr;
+    }
+    throw err;
+  } finally {
+    await session.endSession();
   }
 
-  const updatedAlert = await IntelligenceAlert.findOneAndUpdate(
-    { id: alert.id },
-    { $set: alertSet },
-    { new: true }
-  ).lean();
-
-  await appendAuditLog({
-    actorName: reviewer.name,
-    actorRole: reviewer.role.toUpperCase(),
-    action: newlyEscalated ? "INTELLIGENCE_ALERT_ESCALATED" : "INTELLIGENCE_ALERT_REVIEWED",
-    target: `${alert.id} (${alert.riskCategory} · ${alert.riskScore})`,
-    details: `Transitioned status from "${prevStatus}" to "${newStatus}"${cleanReasonCode ? ` [Reason: ${cleanReasonCode}]` : ""}${newlyEscalated ? " [Escalated to Platform Admin]" : ""} — Evidence: ${cleanEvidence || cleanStructuredRefs.map((r) => r.refId || r.label).join(", ") || "None"}`,
-    instituteId: alert.instituteId || null,
-    isDemo: Boolean(alert.isDemo),
-  });
-
-  return {
-    alert: updatedAlert,
-    review: reviewDoc.toObject(),
-  };
+  return txResult;
 }
 
 export async function buildAdminIntelligenceOverview({
@@ -2503,8 +2674,9 @@ export async function buildAdminIntelligenceOverview({
   };
 
   const [
-    instDocs,
-    students,
+    instDocsAll,
+    studentDocsAll,
+    userDocsAll,
     seatIntakes,
     allScopedAlerts,
     lastFullScan,
@@ -2512,12 +2684,13 @@ export async function buildAdminIntelligenceOverview({
     dupAttemptCount,
     riskTrendDocs,
   ] = await Promise.all([
-    Institution.find(scopeFilter).lean(),
-    Student.find(scopeFilter)
+    Institution.find({}).lean(),
+    Student.find({})
       .select(
         "id name email mobile dob apaarId instituteId isDemo dataOrigin institutionLinkStatus recordStatus course branch admissionYear createdAt apaarVerification institutionVerification"
       )
       .lean(),
+    User.find({}).select("id studentId authProviders email isDemo dataOrigin").lean(),
     SeatIntake.find(scopeFilter).lean(),
     IntelligenceAlert.find(scopeFilter).sort({ riskScore: -1, lastSeenAt: -1 }).lean(),
     IntelligenceScan.findOne(fullScanQuery).sort({ startedAt: -1 }).lean(),
@@ -2531,13 +2704,46 @@ export async function buildAdminIntelligenceOverview({
       .lean(),
   ]);
 
+  const instMapAll = new Map(instDocsAll.map((i) => [i.id, i]));
+  const userByStuAll = new Map();
+  for (const u of userDocsAll) {
+    if (u?.studentId) userByStuAll.set(u.studentId, u);
+  }
+  const datasetBreakdown = summarizeDatasetBreakdown({
+    students: studentDocsAll,
+    institutions: instDocsAll,
+    users: userDocsAll,
+  });
+
+  const instDocs =
+    normalizedScope === "all"
+      ? instDocsAll
+      : instDocsAll.filter((i) =>
+          normalizedScope === "demo"
+            ? i.isDemo || i.dataOrigin === "demo"
+            : normalizedScope === "synthetic_test"
+              ? i.dataOrigin === "synthetic_test"
+              : !i.isDemo && i.dataOrigin !== "synthetic_test"
+        );
+  const students = studentDocsAll.filter((s) =>
+    resolveEffectiveDatasetScopeMatch(
+      s,
+      normalizedScope,
+      instMapAll.get(s.instituteId),
+      userByStuAll.get(s.id)
+    )
+  );
   const instMap = new Map(instDocs.map((i) => [i.id, i]));
   const overviewCampusStudents =
     scope === "synthetic_test"
       ? students
       : students.filter(
           (s) =>
-            s.dataOrigin !== "synthetic_test" ||
+            resolveStudentEffectivePartition(
+              s,
+              instMapAll.get(s.instituteId),
+              userByStuAll.get(s.id)
+            ) !== "synthetic_test" ||
             instMap.get(s.instituteId)?.dataOrigin === "synthetic_test"
         );
   const seatIntakeSummary = computeSeatIntakeAnalysis({
@@ -2603,7 +2809,11 @@ export async function buildAdminIntelligenceOverview({
     uncertain: 0,
   };
   for (const st of students) {
-    const prov = classifyStudentProvenance(st, instMap.get(st.instituteId));
+    const prov = classifyStudentProvenance(
+      st,
+      instMapAll.get(st.instituteId),
+      userByStuAll.get(st.id)
+    );
     provenanceCounts[prov.bucket] = (provenanceCounts[prov.bucket] || 0) + 1;
   }
 
@@ -2708,10 +2918,9 @@ export async function buildAdminIntelligenceOverview({
 
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(50, Math.max(1, Number(limit) || 10));
-  const pagedAlerts = filteredAlerts.slice(
-    (safePage - 1) * safeLimit,
-    safePage * safeLimit
-  );
+  const pagedAlerts = filteredAlerts
+    .slice((safePage - 1) * safeLimit, safePage * safeLimit)
+    .map(serializeIntelligenceAlert);
 
   const availableYears = [
     ...new Set([
@@ -2723,10 +2932,6 @@ export async function buildAdminIntelligenceOverview({
   const suspiciousApaarSignalsCount = openOrActive.filter(
     (a) => a.category === "Suspicious APAAR"
   ).length;
-  const datasetBreakdown = summarizeDatasetBreakdown({
-    students,
-    institutions: instDocs,
-  });
 
   return {
     providerStatus: getIntelligenceProviderStatus(),
@@ -2880,10 +3085,9 @@ export async function buildInstituteIntelligenceOverview({
 
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(50, Math.max(1, Number(limit) || 10));
-  const pagedAlerts = filteredAlerts.slice(
-    (safePage - 1) * safeLimit,
-    safePage * safeLimit
-  );
+  const pagedAlerts = filteredAlerts
+    .slice((safePage - 1) * safeLimit, safePage * safeLimit)
+    .map(serializeIntelligenceAlert);
 
   const availableYears = [
     ...new Set([

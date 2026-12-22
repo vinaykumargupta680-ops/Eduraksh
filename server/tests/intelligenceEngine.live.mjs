@@ -759,7 +759,11 @@ async function main() {
         await httpReq(baseUrl, `/intelligence/alerts/${campusAlert.id}/review`, {
           method: "PATCH",
           token: instATok,
-          body: { status: "Under Review", reviewNotes: "ok" },
+          body: {
+            status: "Under Review",
+            expectedReviewVersion: campusAlert.reviewVersion ?? 1,
+            reviewNotes: "ok",
+          },
         })
       ).status,
       400
@@ -774,6 +778,7 @@ async function main() {
         token: instATok,
         body: {
           status: "Under Review",
+          expectedReviewVersion: campusAlert.reviewVersion ?? 1,
           reviewNotes: "Checking original semester marksheets and register records.",
         },
       }
@@ -790,6 +795,7 @@ async function main() {
           token: instATok,
           body: {
             status: "Under Review",
+            expectedReviewVersion: underReviewRes.data.alert.reviewVersion,
             reviewNotes: "Checking original semester marksheets and register records.",
           },
         })
@@ -801,7 +807,12 @@ async function main() {
         await httpReq(baseUrl, `/intelligence/alerts/${campusAlert.id}/review`, {
           method: "PATCH",
           token: instATok,
-          body: { status: "Under Review", reviewNotes: "", evidenceSummary: "" },
+          body: {
+            status: "Under Review",
+            expectedReviewVersion: underReviewRes.data.alert.reviewVersion,
+            reviewNotes: "",
+            evidenceSummary: "",
+          },
         })
       ).status,
       409
@@ -818,7 +829,10 @@ async function main() {
         await httpReq(baseUrl, `/intelligence/alerts/${campusAlert.id}/review`, {
           method: "PATCH",
           token: instATok,
-          body: { status: "False Positive" },
+          body: {
+            status: "False Positive",
+            expectedReviewVersion: underReviewRes.data.alert.reviewVersion,
+          },
         })
       ).status,
       400
@@ -832,6 +846,7 @@ async function main() {
         token: instATok,
         body: {
           status: "False Positive",
+          expectedReviewVersion: underReviewRes.data.alert.reviewVersion,
           evidenceSummary: "Verified offline register ref #2026-99",
           reviewNotes: "Resolved false positive after manual register inspection.",
         },

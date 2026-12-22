@@ -343,6 +343,7 @@ async function main() {
         csrf: instACsrf,
         body: {
           status: "Under Review",
+          expectedReviewVersion: campusAlert.reviewVersion ?? 1,
           reasonCode: "data_entry_typo",
           evidenceSummary: "Admission Ledger #P3-102",
           reviewNotes: "Campus clerk verifying student 12-digit APAAR printout.",
@@ -366,6 +367,7 @@ async function main() {
         csrf: instACsrf,
         body: {
           status: "Under Review",
+          expectedReviewVersion: escRes.data.alert.reviewVersion,
           reasonCode: "data_entry_typo",
           evidenceSummary: "Admission Ledger #P3-102",
           reviewNotes: "Campus clerk verifying student 12-digit APAAR printout.",

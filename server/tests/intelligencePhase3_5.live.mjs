@@ -369,6 +369,7 @@ async function main() {
         csrf: offZeroCsrf,
         body: {
           status: "Under Review",
+          expectedReviewVersion: zeroAlert.reviewVersion ?? 1,
           expectedStatus: "Open",
           reviewNotes: "Attempting to attach foreign student reference",
           evidenceRefs: [{ type: "StudentRecord", refId: zeroCampusStudentOwnedByExt }],
@@ -391,6 +392,7 @@ async function main() {
         csrf: adminCsrf,
         body: {
           status: "Under Review",
+          expectedReviewVersion: zeroAlert.reviewVersion ?? 1,
           expectedStatus: "Resolved",
           reviewNotes: "Stale optimistic lock test",
         },
@@ -412,6 +414,7 @@ async function main() {
         csrf: offZeroCsrf,
         body: {
           status: "Under Review",
+          expectedReviewVersion: zeroAlert.reviewVersion ?? 1,
           expectedStatus: zeroAlert.reviewStatus,
           reasonCode: "data_entry_typo",
           reviewNotes: `Phase 3.5 valid campus review (${tag})`,
