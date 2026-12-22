@@ -261,7 +261,7 @@ async function main() {
         id: si2,
         instituteId: instZeroId,
         course: "BCA",
-        branch: "General",
+        branch: "",
         academicYear: 2026,
         approvedSeats: 50,
         verificationStatus: "Unverified",

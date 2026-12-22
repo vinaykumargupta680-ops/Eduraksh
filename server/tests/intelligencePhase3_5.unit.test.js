@@ -156,7 +156,7 @@ describe("EduRaksh Phase 3.5 Comprehensive QA Unit Invariants", () => {
     const unconfRow = summary.rows.find((r) => r.course === "B.Des");
     assert.ok(unconfRow);
     assert.equal(unconfRow.configStatus, "Not Configured");
-    assert.equal(unconfRow.excessAdmissions, 0);
+    assert.equal(unconfRow.excessAdmissions, null);
     assert.equal(unconfRow.approvedSeats, null);
     assert.equal(summary.totals.overlappingPrograms, 2);
     assert.equal(summary.totals.unknownExcessPrograms, 1);
