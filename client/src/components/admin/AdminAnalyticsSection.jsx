@@ -4,6 +4,7 @@ import DataTable from "../common/DataTable";
 import SectionBar from "../common/SectionBar";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
+import { escapeCsvCell } from "../../utils/apaar";
 
 export default function AdminAnalyticsSection({
   institutes = [],
@@ -15,10 +16,10 @@ export default function AdminAnalyticsSection({
   const { user } = useAuth();
 
   const totalCount = stats.totalStudents ?? students.length;
-  const completionPct =
-    totalCount > 0
-      ? Math.round(((stats.verifiedStudents || 0) / totalCount) * 100)
-      : 0;
+  const hasStudents = totalCount > 0;
+  const completionPct = hasStudents
+    ? Math.round(((stats.verifiedStudents || 0) / totalCount) * 100)
+    : 0;
   const monthlyTrend = Array.isArray(stats.monthlyVerificationTrend)
     ? stats.monthlyVerificationTrend
     : [];
@@ -47,31 +48,36 @@ export default function AdminAnalyticsSection({
       "Scans",
     ];
     const rows = institutes.map((i) => [
-      `"${i.name}"`,
-      i.code,
-      `"${i.state}"`,
-      i.status,
-      i.studentsCount,
-      i.verifiedStudentsCount || 0,
-      i.docsCount || 0,
-      i.verificationsCount || 0,
+      escapeCsvCell(i.name),
+      escapeCsvCell(i.code),
+      escapeCsvCell(i.state),
+      escapeCsvCell(i.status),
+      escapeCsvCell(i.studentsCount),
+      escapeCsvCell(i.verifiedStudentsCount || 0),
+      escapeCsvCell(i.docsCount || 0),
+      escapeCsvCell(i.verificationsCount || 0),
     ]);
-    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csv = [headers.map(escapeCsvCell).join(","), ...rows.map((r) => r.join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "eduraksh-admin-summary-report.csv";
+    a.download = `eduraksh-admin-summary-report-${dataScope}.csv`;
     a.click();
     URL.revokeObjectURL(url);
 
-    await apaarApi.logAdminExport("CSV", "Institution Comparison Summary", user);
+    await apaarApi.logAdminExport(
+      "CSV",
+      `Institution Comparison Summary (${dataScope})`,
+      user,
+      dataScope
+    );
     toast.success("Exported CSV summary (logged to Audit Trail)");
     onExported?.();
   };
 
   const handleExportPdf = async () => {
-    await apaarApi.logAdminExport("PDF Print", "Platform Analytics Report", user);
+    await apaarApi.logAdminExport("PDF Print", `Platform Analytics Report (${dataScope})`, user, dataScope);
     toast.success("Preparing printable PDF summary (logged to Audit Trail)");
     window.print();
     onExported?.();
@@ -95,10 +101,10 @@ export default function AdminAnalyticsSection({
       header: "Verified %",
       key: "verifiedPct",
       render: (row) => {
-        const pct =
-          row.studentsCount > 0
-            ? Math.round(((row.verifiedStudentsCount || 0) / row.studentsCount) * 100)
-            : 0;
+        if (!row.studentsCount) {
+          return <span className="text-xs font-medium text-slate-400">N/A (No Students)</span>;
+        }
+        const pct = Math.round(((row.verifiedStudentsCount || 0) / row.studentsCount) * 100);
         return <span className="font-bold text-[#0F254A]">{pct}%</span>;
       },
     },
@@ -166,9 +172,13 @@ export default function AdminAnalyticsSection({
               APAAR Verification Completion
             </h3>
           </div>
-          <p className="mt-3 text-4xl font-black tracking-tight text-[#0B1D3A]">{completionPct}%</p>
+          <p className="mt-3 text-4xl font-black tracking-tight text-[#0B1D3A]">
+            {hasStudents ? `${completionPct}%` : "N/A"}
+          </p>
           <p className="mt-1 text-xs text-slate-500">
-            {stats.verifiedStudents || 0} of {stats.totalStudents || 0} students verified
+            {hasStudents
+              ? `${stats.verifiedStudents || 0} of ${totalCount} students verified`
+              : "No enrolled students in this scope"}
             {dataScope === "demo" ? " (Demo / Simulated)" : ""}
           </p>
 

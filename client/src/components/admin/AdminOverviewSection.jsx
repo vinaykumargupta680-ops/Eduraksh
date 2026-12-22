@@ -290,8 +290,8 @@ export default function AdminOverviewSection({ data, dataScope = "all", onNaviga
             </div>
 
             <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-slate-500 tabular-nums">
-              <span>• Inst {activeInstPct}%</span>
-              <span>• Verified {verifiedPct}%</span>
+              <span>• Inst {totalInst > 0 ? `${activeInstPct}%` : "N/A"}</span>
+              <span>• Verified {totalStu > 0 ? `${verifiedPct}%` : "N/A"}</span>
             </div>
           </div>
 

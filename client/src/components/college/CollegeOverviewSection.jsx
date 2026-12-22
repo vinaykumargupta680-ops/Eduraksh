@@ -311,8 +311,8 @@ export default function CollegeOverviewSection({
             </div>
 
             <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-slate-500 tabular-nums">
-              <span>• Verified {verifiedPct}%</span>
-              <span>• Docs {docsPct}%</span>
+              <span>• Verified {totalStudents > 0 ? `${verifiedPct}%` : "N/A"}</span>
+              <span>• Docs {documents.length > 0 ? `${docsPct}%` : "N/A"}</span>
             </div>
           </div>
 

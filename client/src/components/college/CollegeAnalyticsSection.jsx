@@ -2,7 +2,7 @@ import { Download, FileSpreadsheet, TrendingUp, BarChart3 } from "lucide-react";
 import toast from "react-hot-toast";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
-import { maskApaarId } from "../../utils/apaar";
+import { escapeCsvCell, maskApaarId } from "../../utils/apaar";
 
 export default function CollegeAnalyticsSection({
   institute,
@@ -12,10 +12,10 @@ export default function CollegeAnalyticsSection({
 }) {
   const { user } = useAuth();
   const totalCount = stats.totalStudents ?? students.length;
-  const completionPct =
-    totalCount > 0
-      ? Math.round(((stats.verifiedStudents || 0) / totalCount) * 100)
-      : 0;
+  const hasStudents = totalCount > 0;
+  const completionPct = hasStudents
+    ? Math.round(((stats.verifiedStudents || 0) / totalCount) * 100)
+    : 0;
   const scanTrend = Array.isArray(stats.monthlyScanTrend)
     ? stats.monthlyScanTrend
     : [];
@@ -39,14 +39,14 @@ export default function CollegeAnalyticsSection({
       "VerificationStatus",
     ];
     const rows = students.map((s) => [
-      `"${s.name}"`,
-      maskApaarId(s.apaarId),
-      `"${s.course}"`,
-      `"${s.branch}"`,
-      s.records?.length || 0,
-      s.apaarVerification?.status || "Pending",
+      escapeCsvCell(s.name),
+      escapeCsvCell(maskApaarId(s.apaarId)),
+      escapeCsvCell(s.course),
+      escapeCsvCell(s.branch),
+      escapeCsvCell(s.records?.length || 0),
+      escapeCsvCell(s.apaarVerification?.status || "Pending"),
     ]);
-    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csv = [headers.map(escapeCsvCell).join(","), ...rows.map((r) => r.join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -115,9 +115,13 @@ export default function CollegeAnalyticsSection({
               Campus APAAR Completion
             </h3>
           </div>
-          <p className="mt-3 text-4xl font-black text-[#0B1D3A]">{completionPct}%</p>
+          <p className="mt-3 text-4xl font-black text-[#0B1D3A]">
+            {hasStudents ? `${completionPct}%` : "N/A"}
+          </p>
           <p className="mt-1 text-xs font-medium text-slate-600">
-            {stats.verifiedStudents || 0} of {stats.totalStudents || 0} students verified
+            {hasStudents
+              ? `${stats.verifiedStudents || 0} of ${totalCount} students verified`
+              : "No campus students enrolled yet"}
             {institute?.isDemo ? " (Demo / Simulated)" : ""}
           </p>
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   BrainCircuit,
@@ -7,8 +7,10 @@ import {
   ChevronRight,
   Database,
   Eye,
+  Info,
   Lock,
   Play,
+  RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -18,6 +20,7 @@ import StatCard from "../common/StatCard";
 import DataTable from "../common/DataTable";
 import SectionBar from "../common/SectionBar";
 import IntelligenceAlertModal from "../intelligence/IntelligenceAlertModal";
+import ReadinessBreakdownModal from "../intelligence/ReadinessBreakdownModal";
 import SeatIntakeModal from "../intelligence/SeatIntakeModal";
 import {
   HistoricalRiskTrendsPanel,
@@ -30,6 +33,7 @@ import { apaarApi } from "../../api/client";
 export default function CollegeIntelligenceSection({ instituteId }) {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [scanning, setScanning] = useState(false);
 
   const [academicYear, setAcademicYear] = useState("");
@@ -39,10 +43,15 @@ export default function CollegeIntelligenceSection({ instituteId }) {
   const [page, setPage] = useState(1);
 
   const [selectedAlertId, setSelectedAlertId] = useState(null);
+  const [showReadinessModal, setShowReadinessModal] = useState(false);
   const [showIntakeModal, setShowIntakeModal] = useState(false);
+  const reqIdRef = useRef(0);
 
   const fetchOverview = useCallback(() => {
     if (!instituteId) return;
+    const reqId = ++reqIdRef.current;
+    setLoading(true);
+    setError("");
     apaarApi
       .getInstituteIntelligenceOverview({
         ...(instituteId !== "default" ? { instituteId } : {}),
@@ -54,12 +63,20 @@ export default function CollegeIntelligenceSection({ instituteId }) {
         limit: 8,
       })
       .then((res) => {
+        if (reqId !== reqIdRef.current) return;
         setOverview(res);
       })
       .catch((err) => {
-        toast.error(err?.message || "Failed to load campus risk & anomaly report");
+        if (reqId !== reqIdRef.current) return;
+        const msg =
+          err?.response?.data?.message ||
+          err?.message ||
+          "Failed to load campus risk & anomaly report";
+        setError(msg);
+        toast.error(msg);
       })
       .finally(() => {
+        if (reqId !== reqIdRef.current) return;
         setLoading(false);
       });
   }, [instituteId, academicYear, riskCategory, reviewStatus, q, page]);
@@ -144,6 +161,46 @@ export default function CollegeIntelligenceSection({ instituteId }) {
     },
   ];
 
+  if (loading && !overview) {
+    return (
+      <div className="space-y-4" data-testid="college-intelligence-skeleton">
+        <div className="v22-card animate-pulse rounded-3xl p-6">
+          <div className="h-5 w-56 rounded-full bg-slate-200" />
+          <div className="mt-2.5 h-3.5 w-80 max-w-full rounded-full bg-slate-100" />
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div key={idx} className="v22-card animate-pulse rounded-3xl p-5">
+              <div className="h-3.5 w-24 rounded-full bg-slate-200" />
+              <div className="mt-3 h-7 w-16 rounded-xl bg-slate-200" />
+              <div className="mt-2 h-3 w-36 rounded-full bg-slate-100" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !overview) {
+    return (
+      <div className="v22-card rounded-3xl border border-rose-200 bg-rose-50/70 p-6 text-center">
+        <AlertTriangle className="mx-auto h-8 w-8 text-rose-600" />
+        <h3 className="mt-2 text-sm font-extrabold text-rose-900">
+          Unable to Load Campus Risk &amp; Anomaly Report
+        </h3>
+        <p className="mt-1 text-xs text-rose-700">{error}</p>
+        <button
+          type="button"
+          onClick={fetchOverview}
+          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-4 py-2 text-xs font-bold text-[#93C5FD]"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Retry Load
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
@@ -152,11 +209,11 @@ export default function CollegeIntelligenceSection({ instituteId }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-3 py-0.5 text-[10.5px] font-extrabold text-[#93C5FD]">
               <BrainCircuit className="h-3.5 w-3.5" />
-              CAMPUS RISK &amp; ANOMALY REPORTS
+              CAMPUS RISK &amp; ANOMALY REPORTS ({overview?.providerStatus?.ruleVersion || "Loading Engine..."})
             </span>
             <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-600">
               <Lock className="h-3 w-3 text-[#1D4ED8]" />
-              Institution-Scoped Only
+              Institution-Scoped Only · Official APIs Disconnected
             </span>
           </div>
           <p className="text-xs leading-relaxed text-slate-600">
@@ -255,38 +312,59 @@ export default function CollegeIntelligenceSection({ instituteId }) {
                   Campus Governance &amp; Compliance Readiness
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  5-pillar readiness index (0–100) evaluated purely from approved status, academic schema, seat intake, and open alerts
+                  {overview.campusCompliance.formulaVersion || "compliance-v2.0"} ·{" "}
+                  {overview.campusCompliance.earnedPoints ?? 0}/
+                  {overview.campusCompliance.applicableMaxPoints ?? 0} applicable pts · Not an
+                  official AICTE/APAAR government certification
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`rounded-full border px-3 py-1 text-xs font-extrabold ${
-                  overview.campusCompliance.complianceScore >= 80
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : overview.campusCompliance.complianceScore >= 55
-                      ? "border-amber-200 bg-amber-50 text-amber-800"
-                      : "border-rose-200 bg-rose-50 text-rose-700"
+                  overview.campusCompliance.complianceScore === null ||
+                  overview.campusCompliance.complianceScore === undefined
+                    ? "border-slate-200 bg-slate-100 text-slate-700"
+                    : overview.campusCompliance.complianceScore >= 80
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : overview.campusCompliance.complianceScore >= 55
+                        ? "border-amber-200 bg-amber-50 text-amber-800"
+                        : "border-rose-200 bg-rose-50 text-rose-700"
                 }`}
               >
-                {overview.campusCompliance.complianceScore}/100 · {overview.campusCompliance.complianceBand}
+                {overview.campusCompliance.complianceScore !== null &&
+                overview.campusCompliance.complianceScore !== undefined
+                  ? `${overview.campusCompliance.complianceScore}/100`
+                  : "N/A"}{" "}
+                · {overview.campusCompliance.complianceBand}
               </span>
+              <button
+                type="button"
+                onClick={() => setShowReadinessModal(true)}
+                className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-[#EFF6FF] px-3 py-1 text-[11px] font-bold text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
+              >
+                <Info className="h-3 w-3" />
+                Formula Breakdown
+              </button>
             </div>
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-            {[
-              { label: "Portal Approval", val: overview.campusCompliance.pillars?.portalApproval?.score },
-              { label: "Academic Schema", val: overview.campusCompliance.pillars?.academicConfig?.score },
-              { label: "Seat Intake Config", val: overview.campusCompliance.pillars?.seatIntakeGovernance?.score },
-              { label: "Student Verification", val: overview.campusCompliance.pillars?.studentIdentityReadiness?.score },
-              { label: "Alert Standing", val: overview.campusCompliance.pillars?.riskAndExcessStanding?.score },
-            ].map((p) => (
-              <div key={p.label} className="v22-subcard rounded-2xl px-3 py-2">
+            {(overview.campusCompliance.pillarDetails || []).map((p) => (
+              <div key={p.key} className="v22-subcard rounded-2xl px-3 py-2">
                 <p className="text-[10.5px] font-semibold text-slate-500">{p.label}</p>
-                <p className="mt-0.5 text-base font-black text-[#0F254A]">
-                  {p.val ?? 0} <span className="text-[10.5px] font-semibold text-slate-400">/ 20</span>
-                </p>
+                {p.applicable ? (
+                  <>
+                    <p className="mt-0.5 text-base font-black text-[#0F254A]">
+                      {p.earned} <span className="text-[10.5px] font-semibold text-slate-400">/ {p.max}</span>
+                    </p>
+                    <p className="text-[9.5px] text-slate-500">
+                      Ratio {p.numerator ?? 0}/{p.denominator ?? 0}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-1 text-xs font-bold text-slate-500">N/A (Excluded)</p>
+                )}
               </div>
             ))}
           </div>
@@ -311,6 +389,7 @@ export default function CollegeIntelligenceSection({ instituteId }) {
       <IntelligenceChartsRow
         riskDistribution={overview?.riskDistribution}
         admissionAnomalyTrends={overview?.admissionAnomalyTrends}
+        thresholds={overview?.thresholds}
       />
 
       {/* Historical Campus Risk Trends */}
@@ -433,6 +512,13 @@ export default function CollegeIntelligenceSection({ instituteId }) {
         onSaved={fetchOverview}
         isAdmin={false}
         defaultInstituteId={overview?.institute?.id || instituteId}
+      />
+
+      <ReadinessBreakdownModal
+        isOpen={showReadinessModal}
+        onClose={() => setShowReadinessModal(false)}
+        instituteRow={overview?.campusCompliance}
+        formulaVersion={overview?.campusCompliance?.formulaVersion || "compliance-v2.0"}
       />
     </div>
   );
