@@ -115,5 +115,6 @@ export const errorHandler = (err, _req, res, _next) => {
     message: safe.message,
     status: safe.status,
     ...(safe.code ? { code: safe.code } : {}),
+    ...(err?.details && typeof err.details === "object" ? { details: err.details } : {}),
   });
 };

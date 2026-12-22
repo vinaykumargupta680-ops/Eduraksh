@@ -100,6 +100,7 @@ const intelligenceAlertSchema = new mongoose.Schema(
     occurrenceCount: { type: Number, default: 1, min: 1 },
     lastReviewedBy: { type: String, default: null },
     lastReviewedAt: { type: String, default: null },
+    reviewVersion: { type: Number, default: 1, min: 1 },
     retentionExpiresAt: {
       type: Date,
       default: () => new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),

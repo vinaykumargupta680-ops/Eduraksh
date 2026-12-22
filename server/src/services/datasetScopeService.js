@@ -43,6 +43,24 @@ export function classifyRecordDatasetPartition(record) {
   return "real";
 }
 
+export function resolveStudentEffectivePartition(student, inst = null, user = null) {
+  const { bucket } = classifyStudentProvenance(student, inst, user);
+  if (bucket === "demo") return "demo";
+  if (bucket === "confirmed_synthetic_test") return "synthetic_test";
+  return "real";
+}
+
+export function resolveEffectiveDatasetScopeMatch(
+  student,
+  scope = "all",
+  inst = null,
+  user = null
+) {
+  const normalized = normalizeDatasetScope(scope);
+  if (normalized === "all") return true;
+  return resolveStudentEffectivePartition(student, inst, user) === normalized;
+}
+
 export function matchesRecordDatasetScope(record, scope = "all") {
   const normalized = normalizeDatasetScope(scope);
   if (normalized === "all") return true;

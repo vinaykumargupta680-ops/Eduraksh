@@ -11,7 +11,7 @@ export function isPlaceholderMongoUri(uri) {
   );
 }
 
-export async function connectDatabase(uri = env.mongodbUri) {
+export async function connectDatabase(uri = env.mongodbUri, { autoIndex = false } = {}) {
   if (isPlaceholderMongoUri(uri)) {
     throw new Error(
       "MONGODB_URI is not configured yet. Open server/.env and paste your real MongoDB Atlas connection string."
@@ -19,11 +19,13 @@ export async function connectDatabase(uri = env.mongodbUri) {
   }
 
   mongoose.set("strictQuery", true);
+  mongoose.set("autoIndex", Boolean(autoIndex));
 
   try {
     await mongoose.connect(uri, {
       serverSelectionTimeoutMS: 4500,
       family: 4,
+      autoIndex: Boolean(autoIndex),
     });
   } catch (ipv4Err) {
     await mongoose.disconnect().catch(() => {});
@@ -31,6 +33,7 @@ export async function connectDatabase(uri = env.mongodbUri) {
       await mongoose.connect(uri, {
         serverSelectionTimeoutMS: 8000,
         family: 6,
+        autoIndex: Boolean(autoIndex),
       });
     } catch {
       throw ipv4Err;

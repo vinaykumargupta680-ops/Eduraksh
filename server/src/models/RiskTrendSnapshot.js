@@ -50,7 +50,7 @@ const riskTrendSnapshotSchema = new mongoose.Schema(
       index: { expires: 0 },
     },
   },
-  { timestamps: true }
+  { timestamps: true, autoIndex: false }
 );
 
 riskTrendSnapshotSchema.index({ scope: 1, instituteId: 1, scannedAt: -1 });
