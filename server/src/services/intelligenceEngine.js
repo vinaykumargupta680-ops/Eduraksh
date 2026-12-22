@@ -36,7 +36,12 @@ import {
   tokenOverlapSimilarity,
   toPhoneticToken,
 } from "../utils/identityMatcher.js";
-import { evaluateInstitutionCompliance } from "./complianceService.js";
+import {
+  classifySeatIntakeStatus,
+  COMPLIANCE_FORMULA_VERSION,
+  detectOverlappingSeatIntakes,
+  evaluateInstitutionCompliance,
+} from "./complianceService.js";
 import {
   buildMongoScopeFilter,
   classifyRecordDatasetPartition,
@@ -723,12 +728,16 @@ export function computeSeatIntakeAnalysis({
 
   const matchedKeys = new Set();
   const rows = [];
-
-  for (const intake of seatIntakes) {
-    if (instituteFilter && intake.instituteId !== instituteFilter) continue;
+  const filteredIntakes = seatIntakes.filter((intake) => {
+    if (instituteFilter && intake.instituteId !== instituteFilter) return false;
     const year = Number(intake.academicYear || 0);
-    if (academicYearFilter && year !== Number(academicYearFilter)) continue;
+    if (academicYearFilter && year !== Number(academicYearFilter)) return false;
+    return true;
+  });
+  const conflictIds = detectOverlappingSeatIntakes(filteredIntakes);
 
+  for (const intake of filteredIntakes) {
+    const year = Number(intake.academicYear || 0);
     const inst = institutionsMap.get(intake.instituteId);
     const normCourse = normalizeCourseKey(intake.course);
     const normBranch = normalizeCourseKey(intake.branch);
@@ -750,18 +759,11 @@ export function computeSeatIntakeAnalysis({
     const occupancyPct =
       approvedSeats > 0
         ? Math.round((actualAdmissions / approvedSeats) * 1000) / 10
-        : 0;
+        : null;
 
     const effectiveFrom = String(intake.effectiveFrom || "").trim();
     const effectiveTo = String(intake.effectiveTo || "").trim();
-    let effectiveWindowStatus = "Not Specified";
-    if (effectiveTo && effectiveTo < referenceDate) {
-      effectiveWindowStatus = "Expired";
-    } else if (effectiveFrom && effectiveFrom > referenceDate) {
-      effectiveWindowStatus = "Scheduled";
-    } else if (effectiveFrom || effectiveTo) {
-      effectiveWindowStatus = "Active";
-    }
+    const statusInfo = classifySeatIntakeStatus(intake, referenceDate, conflictIds);
 
     rows.push({
       id: intake.id,
@@ -780,13 +782,15 @@ export function computeSeatIntakeAnalysis({
       verificationStatus: intake.verificationStatus || "Unverified",
       effectiveFrom,
       effectiveTo,
-      effectiveWindowStatus,
+      effectiveWindowStatus: statusInfo.effectiveWindowStatus,
+      configStatus: statusInfo.configStatus,
+      hasOverlapConflict: Boolean(statusInfo.hasOverlapConflict),
       notes: intake.notes || "",
       isDemo: Boolean(intake.isDemo ?? inst?.isDemo),
     });
   }
 
-  // Include active programs without configured approved intake (NEVER invent seat numbers!)
+  // Include active programs without configured approved intake (NEVER invent seat numbers or occupancy %!)
   for (const [key, actualAdmissions] of actualCounts.entries()) {
     if (matchedKeys.has(key)) continue;
     const meta = actualMeta.get(key);
@@ -809,7 +813,9 @@ export function computeSeatIntakeAnalysis({
       effectiveFrom: "",
       effectiveTo: "",
       effectiveWindowStatus: "Not Configured",
-      notes: "Official approved seat intake data unavailable.",
+      configStatus: "Not Configured",
+      hasOverlapConflict: false,
+      notes: "Official approved seat intake capacity unknown; missing setup is not a violation by itself.",
       isDemo: meta.isDemo,
     });
   }
@@ -821,7 +827,10 @@ export function computeSeatIntakeAnalysis({
     totals: {
       configuredPrograms: rows.filter((r) => r.approvedSeats !== null).length,
       unconfiguredPrograms: rows.filter((r) => r.approvedSeats === null).length,
+      unknownExcessPrograms: rows.filter((r) => r.approvedSeats === null).length,
       expiredPrograms: rows.filter((r) => r.effectiveWindowStatus === "Expired").length,
+      futurePrograms: rows.filter((r) => r.effectiveWindowStatus === "Future Effective Date").length,
+      overlappingPrograms: rows.filter((r) => r.hasOverlapConflict).length,
       totalApprovedSeats: rows.reduce((acc, r) => acc + (r.approvedSeats || 0), 0),
       totalActualAdmissions: rows.reduce((acc, r) => acc + (r.actualAdmissions || 0), 0),
       totalExcessAdmissions: rows.reduce((acc, r) => acc + (r.excessAdmissions || 0), 0),
@@ -840,24 +849,55 @@ function computeMedian(sortedNums = []) {
 
 export const MIN_ANOMALY_COHORTS = 4;
 export const MIN_ANOMALY_ADMISSIONS = 15;
+export const ANOMALY_THRESHOLDS = Object.freeze({
+  minCohorts: MIN_ANOMALY_COHORTS,
+  minAdmissions: MIN_ANOMALY_ADMISSIONS,
+  minBaselineCohorts: 3,
+  zScoreThreshold: 2.5,
+  modifiedZThreshold: 3.0,
+  minAbsoluteSpikeDelta: 5,
+  commonNameMinCount: 3,
+  commonNameRatioThreshold: 0.08,
+});
+
+const PEAK_ADMISSION_CALENDAR_MONTHS = new Set(["07", "08", "09"]);
 
 /**
  * Explainable cohort Z-score + robust Median/MAD admission spike analyzer per institution.
- * Requires minimum 4 monthly cohorts and 15 linked admissions before flagging statistical spikes.
+ * - Requires minimum 4 monthly cohorts and 15 linked admissions as an eligibility guard.
+ * - Uses leave-one-out historical baseline so the evaluated cohort never skews its own baseline.
+ * - Handles zero standard deviation / zero MAD cleanly without division by zero.
+ * - Tracks admissionDate vs onboarding fallback provenance and guards recurring seasonal intake waves.
  */
 export function detectHistoricalAdmissionAnomalies(students = [], institutionsMap = new Map()) {
   const instCohortMap = new Map();
   const instTotalMap = new Map();
+  let explicitAdmissionDateCount = 0;
+  let onboardingFallbackCount = 0;
+  let missingDateCount = 0;
 
   for (const st of students) {
     if (!st?.instituteId || st.institutionLinkStatus !== "linked") continue;
-    const rawTs =
-      st.admissionDate ||
-      (st.apaarVerification && st.apaarVerification.submittedAt) ||
-      st.createdAt ||
-      (st.admissionYear ? `${st.admissionYear}-07-01T00:00:00.000Z` : "");
+    let rawTs = "";
+    if (st.admissionDate) {
+      rawTs = st.admissionDate;
+      explicitAdmissionDateCount++;
+    } else if (st.apaarVerification?.submittedAt || st.createdAt) {
+      rawTs = st.apaarVerification?.submittedAt || st.createdAt;
+      onboardingFallbackCount++;
+    } else if (st.admissionYear) {
+      rawTs = `${st.admissionYear}-07-01T00:00:00.000Z`;
+      missingDateCount++;
+    } else {
+      missingDateCount++;
+      continue;
+    }
+
     const parsed = rawTs ? new Date(rawTs) : null;
-    if (!parsed || Number.isNaN(parsed.getTime())) continue;
+    if (!parsed || Number.isNaN(parsed.getTime())) {
+      missingDateCount++;
+      continue;
+    }
     const monthKey = parsed.toISOString().slice(0, 7); // YYYY-MM
 
     instTotalMap.set(st.instituteId, (instTotalMap.get(st.instituteId) || 0) + 1);
@@ -891,7 +931,7 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
         totalAdmissions: total,
         minCohortsRequired: MIN_ANOMALY_COHORTS,
         minAdmissionsRequired: MIN_ANOMALY_ADMISSIONS,
-        reason: `Insufficient historical baseline (minimum ${MIN_ANOMALY_COHORTS} monthly cohorts and ${MIN_ANOMALY_ADMISSIONS} admissions required; observed ${entries.length} cohort(s) / ${total} admission(s)).`,
+        reason: `Eligibility guard active: minimum ${MIN_ANOMALY_COHORTS} monthly cohorts and ${MIN_ANOMALY_ADMISSIONS} linked admissions required before spike screening (observed ${entries.length} cohort(s) / ${total} admission(s); minimum threshold is not a guarantee of statistical reliability).`,
         cohorts: entries.map(([monthKey, count]) => ({
           monthKey,
           count,
@@ -903,29 +943,48 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
     }
 
     const counts = entries.map(([, c]) => c);
-    const sortedCounts = [...counts].sort((a, b) => a - b);
-    const median = computeMedian(sortedCounts);
-    const absDevs = sortedCounts.map((c) => Math.abs(c - median)).sort((a, b) => a - b);
-    const mad = computeMedian(absDevs);
+    const overallMean = counts.reduce((a, b) => a + b, 0) / counts.length;
+    const overallSorted = [...counts].sort((a, b) => a - b);
+    const overallMedian = computeMedian(overallSorted);
+    const overallMad = computeMedian(overallSorted.map((c) => Math.abs(c - overallMedian)).sort((a, b) => a - b));
+    const overallStdDev = Math.sqrt(counts.reduce((acc, c) => acc + (c - overallMean) ** 2, 0) / counts.length);
 
-    const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
-    const variance =
-      counts.reduce((acc, c) => acc + (c - mean) ** 2, 0) / counts.length;
-    const stdDev = Math.sqrt(variance);
+    const cohorts = entries.map(([monthKey, count], idx) => {
+      // Leave-one-out historical baseline excludes evaluated cohort cleanly
+      const baseline = counts.filter((_, j) => j !== idx);
+      const bMean = baseline.reduce((a, b) => a + b, 0) / baseline.length;
+      const bSorted = [...baseline].sort((a, b) => a - b);
+      const bMedian = computeMedian(bSorted);
+      const bMad = computeMedian(bSorted.map((c) => Math.abs(c - bMedian)).sort((a, b) => a - b));
+      const bStdDev = Math.sqrt(baseline.reduce((acc, c) => acc + (c - bMean) ** 2, 0) / baseline.length);
 
-    const cohorts = entries.map(([monthKey, count]) => {
-      const zScore = stdDev > 0 ? Number(((count - mean) / stdDev).toFixed(2)) : 0;
+      const effectiveStd = bStdDev > 0 ? bStdDev : Math.max(1, Math.sqrt(Math.max(1, bMean)));
+      const zScore = Number(((count - bMean) / effectiveStd).toFixed(2));
       const modifiedZScore =
-        mad > 0
-          ? Number(((0.6745 * (count - median)) / mad).toFixed(2))
-          : count - median >= 6
+        bMad > 0
+          ? Number(((0.6745 * (count - bMedian)) / bMad).toFixed(2))
+          : count - bMedian >= Math.max(6, Math.ceil(bMedian * 2))
             ? 3.5
             : 0;
+
+      const calMonth = monthKey.slice(5, 7);
+      const priorSameMonthCounts = entries
+        .filter(([mk], j) => j !== idx && mk.slice(5, 7) === calMonth)
+        .map(([, c]) => c);
+      const isSeasonalRepeat =
+        PEAK_ADMISSION_CALENDAR_MONTHS.has(calMonth) &&
+        priorSameMonthCounts.some((prevC) => prevC >= count * 0.7);
+      const seasonalContext = PEAK_ADMISSION_CALENDAR_MONTHS.has(calMonth)
+        ? "standard_intake_window"
+        : "off_season";
+
       const isSpike =
-        zScore >= 2.5 &&
-        modifiedZScore >= 3.0 &&
-        count - mean >= 5 &&
-        count - median >= 5;
+        !isSeasonalRepeat &&
+        zScore >= ANOMALY_THRESHOLDS.zScoreThreshold &&
+        modifiedZScore >= ANOMALY_THRESHOLDS.modifiedZThreshold &&
+        count - bMean >= ANOMALY_THRESHOLDS.minAbsoluteSpikeDelta &&
+        count - bMedian >= ANOMALY_THRESHOLDS.minAbsoluteSpikeDelta;
+
       if (isSpike) {
         spikeAnomalies.push({
           instituteId: instId,
@@ -933,15 +992,27 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
           isDemo: Boolean(inst?.isDemo),
           monthKey,
           observedCount: count,
-          historicalMean: Number(mean.toFixed(2)),
-          historicalMedian: Number(median.toFixed(2)),
-          mad: Number(mad.toFixed(2)),
-          stdDev: Number(stdDev.toFixed(2)),
+          historicalMean: Number(bMean.toFixed(2)),
+          historicalMedian: Number(bMedian.toFixed(2)),
+          mad: Number(bMad.toFixed(2)),
+          stdDev: Number(bStdDev.toFixed(2)),
           zScore,
           modifiedZScore,
+          seasonalContext,
+          isSeasonalRepeat,
         });
       }
-      return { monthKey, count, zScore, modifiedZScore, isSpike };
+      return {
+        monthKey,
+        count,
+        baselineMean: Number(bMean.toFixed(2)),
+        baselineMedian: Number(bMedian.toFixed(2)),
+        zScore,
+        modifiedZScore,
+        seasonalContext,
+        isSeasonalRepeat,
+        isSpike,
+      };
     });
 
     instituteAnalyses.push({
@@ -955,10 +1026,10 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
       totalAdmissions: total,
       minCohortsRequired: MIN_ANOMALY_COHORTS,
       minAdmissionsRequired: MIN_ANOMALY_ADMISSIONS,
-      historicalMean: Number(mean.toFixed(2)),
-      historicalMedian: Number(median.toFixed(2)),
-      mad: Number(mad.toFixed(2)),
-      stdDev: Number(stdDev.toFixed(2)),
+      historicalMean: Number(overallMean.toFixed(2)),
+      historicalMedian: Number(overallMedian.toFixed(2)),
+      mad: Number(overallMad.toFixed(2)),
+      stdDev: Number(overallStdDev.toFixed(2)),
       cohorts,
     });
   }
@@ -978,6 +1049,13 @@ export function detectHistoricalAdmissionAnomalies(students = [], institutionsMa
       instituteAnalyses.every((item) => item.insufficientData),
     minCohortsRequired: MIN_ANOMALY_COHORTS,
     minAdmissionsRequired: MIN_ANOMALY_ADMISSIONS,
+    thresholds: ANOMALY_THRESHOLDS,
+    dateProvenance: {
+      explicitAdmissionDateCount,
+      onboardingFallbackCount,
+      missingDateCount,
+      usesOnboardingFallback: explicitAdmissionDateCount === 0 && onboardingFallbackCount > 0,
+    },
     instituteAnalyses,
     spikeAnomalies,
     trendSeries,
@@ -1791,7 +1869,11 @@ export async function runIntelligenceScan({
         instituteFilter: scope === "institution" ? targetId : null,
       });
       for (const row of seatAnalysis.rows) {
-        if (row.approvedSeats !== null && row.excessAdmissions > 0) {
+        if (
+          row.approvedSeats !== null &&
+          row.excessAdmissions > 0 &&
+          !["Expired", "Future Effective Date"].includes(row.effectiveWindowStatus)
+        ) {
           const scored = calculateRiskScore([
             {
               code: "EXCESS_APPROVED_SEAT_INTAKE",
@@ -2037,39 +2119,44 @@ export async function runIntelligenceScan({
           ? scopedActiveAlerts.filter((a) => a.instituteId === targetId && !a.crossInstitution)
           : scopedActiveAlerts;
 
-      await RiskTrendSnapshot.create({
-        id: createId("rtr"),
-        scanId,
-        triggerType,
-        scope: normalizedScanScope,
-        instituteId: normalizedScanScope === "institution" ? targetId : null,
-        ruleVersion: INTELLIGENCE_RULE_VERSION,
-        scannedAt: completedAt,
-        recordsScanned: activeStudents.length,
-        activeAlertsCount: trendAlerts.length,
-        criticalCount: trendAlerts.filter((a) => a.riskCategory === "Critical").length,
-        highCount: trendAlerts.filter((a) => a.riskCategory === "High").length,
-        mediumCount: trendAlerts.filter((a) => a.riskCategory === "Medium").length,
-        lowCount: trendAlerts.filter((a) => a.riskCategory === "Low").length,
-        duplicateAlertsCount: trendAlerts.filter((a) => a.category === "Duplicate Identity").length,
-        suspiciousApaarCount: trendAlerts.filter((a) => a.category === "Suspicious APAAR").length,
-        admissionAnomalyCount: trendAlerts.filter((a) => a.category === "Admission Anomaly").length,
-        seatExcessCount: trendAlerts.filter((a) => a.category === "Seat Intake Excess").length,
-        academicInconsistencyCount: trendAlerts.filter(
-          (a) => a.category === "Academic Inconsistency"
-        ).length,
-        avgInstitutionComplianceScore: avgComplianceScore,
-        avgInstitutionRiskScore,
-        configuredSeatPrograms: seatAnalysis?.totals?.configuredPrograms || 0,
-        unconfiguredSeatPrograms: seatAnalysis?.totals?.unconfiguredPrograms || 0,
-        isDemo: scope === "demo",
-        dataOrigin:
-          scope === "demo"
-            ? "demo"
-            : scope === "synthetic_test"
-              ? "synthetic_test"
-              : "registered",
-      });
+      const existingSnap = await RiskTrendSnapshot.exists({ scanId });
+      if (!existingSnap) {
+        await RiskTrendSnapshot.create({
+          id: createId("rtr"),
+          scanId,
+          triggerType,
+          scope: normalizedScanScope,
+          instituteId: normalizedScanScope === "institution" ? targetId : null,
+          ruleVersion: INTELLIGENCE_RULE_VERSION,
+          scannedAt: completedAt,
+          recordsScanned: activeStudents.length,
+          activeAlertsCount: trendAlerts.length,
+          criticalCount: trendAlerts.filter((a) => a.riskCategory === "Critical").length,
+          highCount: trendAlerts.filter((a) => a.riskCategory === "High").length,
+          mediumCount: trendAlerts.filter((a) => a.riskCategory === "Medium").length,
+          lowCount: trendAlerts.filter((a) => a.riskCategory === "Low").length,
+          duplicateAlertsCount: trendAlerts.filter((a) => a.category === "Duplicate Identity").length,
+          suspiciousApaarCount: trendAlerts.filter((a) => a.category === "Suspicious APAAR").length,
+          admissionAnomalyCount: trendAlerts.filter((a) => a.category === "Admission Anomaly").length,
+          seatExcessCount: trendAlerts.filter((a) => a.category === "Seat Intake Excess").length,
+          academicInconsistencyCount: trendAlerts.filter(
+            (a) => a.category === "Academic Inconsistency"
+          ).length,
+          avgInstitutionComplianceScore: avgComplianceScore,
+          avgInstitutionRiskScore,
+          configuredSeatPrograms: seatAnalysis?.totals?.configuredPrograms || 0,
+          unconfiguredSeatPrograms: seatAnalysis?.totals?.unconfiguredPrograms || 0,
+          isDemo: scope === "demo",
+          dataOrigin:
+            scope === "demo"
+              ? "demo"
+              : scope === "synthetic_test"
+                ? "synthetic_test"
+                : scope === "all"
+                  ? "mixed"
+                  : "registered",
+        });
+      }
     }
 
     const durationMs = Date.now() - scanStartMs;
@@ -2105,6 +2192,15 @@ export async function runIntelligenceScan({
       details: `Scanned ${activeStudents.length} student records and ${records.length} academic records in ${durationMs}ms (${alertsGenerated} new, ${alertsUpdated} updated)`,
       instituteId: scope === "institution" ? targetId : null,
       isDemo: scope === "demo",
+      auditScope: normalizedScanScope,
+      dataOrigin:
+        normalizedScanScope === "demo"
+          ? "demo"
+          : normalizedScanScope === "synthetic_test"
+            ? "synthetic_test"
+            : normalizedScanScope === "all"
+              ? "mixed"
+              : "registered",
     }).catch(() => {});
 
     return finishedScan;
@@ -2177,6 +2273,7 @@ const ALLOWED_REVIEW_REASON_CODES = new Set([
 export async function reviewIntelligenceAlert({
   alertId,
   newStatus,
+  expectedStatus = null,
   evidenceSummary = "",
   reviewNotes = "",
   reasonCode = "",
@@ -2241,6 +2338,41 @@ export async function reviewIntelligenceAlert({
         "Forbidden: cross-institution and external-campus alerts are restricted to authorized Platform Admins."
       );
     }
+
+    // Validate any referenced database entities belong exclusively to the reviewer's institution
+    if (cleanStructuredRefs.length > 0) {
+      const refIds = [...new Set(cleanStructuredRefs.map((r) => r.refId).filter(Boolean))];
+      if (refIds.length > 0) {
+        const [refDocs, refStudents, refIntakes] = await Promise.all([
+          Document.find({ id: { $in: refIds } }).select("id studentId").lean(),
+          Student.find({ id: { $in: refIds } }).select("id instituteId").lean(),
+          SeatIntake.find({ id: { $in: refIds } }).select("id instituteId").lean(),
+        ]);
+
+        for (const intake of refIntakes) {
+          if (intake.instituteId !== reviewer.instituteId) {
+            throw new HttpError(403, "Forbidden: evidence seat intake belongs to another institution.");
+          }
+        }
+        const docStudentIds = refDocs.map((d) => d.studentId).filter(Boolean);
+        const docStudents =
+          docStudentIds.length > 0
+            ? await Student.find({ id: { $in: docStudentIds } }).select("id instituteId").lean()
+            : [];
+        for (const st of [...refStudents, ...docStudents]) {
+          if (st.instituteId !== reviewer.instituteId) {
+            throw new HttpError(403, "Forbidden: evidence record or document belongs to an external institution.");
+          }
+        }
+      }
+    }
+  }
+
+  if (expectedStatus && alert.reviewStatus !== String(expectedStatus).trim()) {
+    throw new HttpError(
+      409,
+      `Concurrent review update detected: alert status changed from "${expectedStatus}" to "${alert.reviewStatus}". Refresh and retry.`
+    );
   }
 
   const normalizeReviewText = (v) =>
@@ -2502,16 +2634,19 @@ export async function buildAdminIntelligenceOverview({
     });
   });
   const complianceMap = new Map(complianceRows.map((c) => [c.instituteId, c]));
+  const scoredRows = complianceRows.filter((r) => r.complianceScore !== null);
   const complianceSummary = {
+    formulaVersion: COMPLIANCE_FORMULA_VERSION,
+    officialApisConnected: false,
     totals: {
       institutionsCount: complianceRows.length,
       avgComplianceScore:
-        complianceRows.length > 0
+        scoredRows.length > 0
           ? Math.round(
-              complianceRows.reduce((acc, r) => acc + r.complianceScore, 0) /
-                complianceRows.length
+              scoredRows.reduce((acc, r) => acc + r.complianceScore, 0) /
+                scoredRows.length
             )
-          : 0,
+          : null,
       avgRiskScore:
         complianceRows.length > 0
           ? Math.round(
@@ -2535,7 +2670,7 @@ export async function buildAdminIntelligenceOverview({
       ).length,
     },
     rows: [...complianceRows].sort(
-      (a, b) => a.complianceScore - b.complianceScore || b.institutionRiskScore - a.institutionRiskScore
+      (a, b) => (a.complianceScore ?? -1) - (b.complianceScore ?? -1) || b.institutionRiskScore - a.institutionRiskScore
     ),
   };
 
@@ -2595,6 +2730,8 @@ export async function buildAdminIntelligenceOverview({
 
   return {
     providerStatus: getIntelligenceProviderStatus(),
+    thresholds: ANOMALY_THRESHOLDS,
+    complianceFormulaVersion: COMPLIANCE_FORMULA_VERSION,
     disclaimer: MODEL_DISCLAIMER,
     lastScan: lastFullScan,
     lastFullScan,
@@ -2774,6 +2911,8 @@ export async function buildInstituteIntelligenceOverview({
 
   return {
     providerStatus: getIntelligenceProviderStatus(),
+    thresholds: ANOMALY_THRESHOLDS,
+    complianceFormulaVersion: COMPLIANCE_FORMULA_VERSION,
     disclaimer: MODEL_DISCLAIMER,
     institute: instDoc ? { id: instDoc.id, name: instDoc.name, code: instDoc.code, isDemo: Boolean(instDoc.isDemo) } : null,
     lastScan: lastCampusScan,
