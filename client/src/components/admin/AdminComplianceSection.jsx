@@ -94,41 +94,49 @@ export default function AdminComplianceSection({
   onUpdated,
 }) {
   const { user } = useAuth();
-  const [liveCompliance, setLiveCompliance] = useState(null);
-  const [complianceLoading, setComplianceLoading] = useState(true);
-  const [complianceError, setComplianceError] = useState("");
+  const [complianceRefreshKey, setComplianceRefreshKey] = useState(0);
+  const [complianceState, setComplianceState] = useState({
+    key: "",
+    data: null,
+    error: "",
+  });
   const [auditTab, setAuditTab] = useState("scoped"); // "scoped" | "global"
   const [selectedBreakdownRow, setSelectedBreakdownRow] = useState(null);
   const complianceReqRef = useRef(0);
 
+  const complianceKey = `${dataScope}:${complianceRefreshKey}`;
+  const liveCompliance = complianceState.data;
+  const complianceLoading = complianceState.key !== complianceKey;
+  const complianceError = complianceState.key === complianceKey ? complianceState.error : "";
+
   const loadComplianceSummary = () => {
-    const reqId = ++complianceReqRef.current;
-    setComplianceLoading(true);
-    setComplianceError("");
-    apaarApi
-      .getComplianceSummary({ scope: dataScope })
-      .then((res) => {
-        if (reqId !== complianceReqRef.current) return;
-        setLiveCompliance(res);
-      })
-      .catch((err) => {
-        if (reqId !== complianceReqRef.current) return;
-        setComplianceError(
-          err?.response?.data?.message ||
-            err?.message ||
-            "Could not load backend readiness index"
-        );
-      })
-      .finally(() => {
-        if (reqId !== complianceReqRef.current) return;
-        setComplianceLoading(false);
-      });
+    setComplianceRefreshKey((k) => k + 1);
   };
 
   useEffect(() => {
-    loadComplianceSummary();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataScope]);
+    const reqId = ++complianceReqRef.current;
+    let cancelled = false;
+    apaarApi
+      .getComplianceSummary({ scope: dataScope })
+      .then((res) => {
+        if (cancelled || reqId !== complianceReqRef.current) return;
+        setComplianceState({ key: complianceKey, data: res, error: "" });
+      })
+      .catch((err) => {
+        if (cancelled || reqId !== complianceReqRef.current) return;
+        setComplianceState((prev) => ({
+          key: complianceKey,
+          data: prev.data,
+          error:
+            err?.response?.data?.message ||
+            err?.message ||
+            "Could not load backend readiness index",
+        }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dataScope, complianceKey]);
 
   const complianceRows = useMemo(() => {
     const serverMap = new Map(

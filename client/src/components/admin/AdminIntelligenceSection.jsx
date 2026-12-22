@@ -31,9 +31,12 @@ import {
 import { apaarApi } from "../../api/client";
 
 export default function AdminIntelligenceSection({ dataScope = "all" }) {
-  const [overview, setOverview] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [fetchState, setFetchState] = useState({
+    key: "",
+    overview: null,
+    error: "",
+  });
   const [scanning, setScanning] = useState(false);
 
   const [academicYear, setAcademicYear] = useState("");
@@ -49,10 +52,30 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
   const [showIntakeModal, setShowIntakeModal] = useState(false);
   const requestIdRef = useRef(0);
 
+  const queryKey = JSON.stringify({
+    dataScope,
+    academicYear,
+    riskCategory,
+    reviewStatus,
+    category,
+    instituteId,
+    q,
+    page,
+    refreshKey,
+  });
+
+  const overview = fetchState.overview;
+  const scopeMismatch = Boolean(overview && overview.scope && overview.scope !== dataScope);
+  const loading = fetchState.key !== queryKey || scopeMismatch;
+  const error = fetchState.error;
+
   const fetchOverview = useCallback(() => {
+    setRefreshKey((k) => k + 1);
+  }, []);
+
+  useEffect(() => {
     const reqId = ++requestIdRef.current;
-    setLoading(true);
-    setError("");
+    let cancelled = false;
     apaarApi
       .getAdminIntelligenceOverview({
         scope: dataScope,
@@ -66,22 +89,25 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
         limit: 8,
       })
       .then((res) => {
-        if (reqId !== requestIdRef.current) return;
-        setOverview(res);
+        if (cancelled || reqId !== requestIdRef.current) return;
+        setFetchState({ key: queryKey, overview: res, error: "" });
       })
       .catch((err) => {
-        if (reqId !== requestIdRef.current) return;
+        if (cancelled || reqId !== requestIdRef.current) return;
         const msg =
           err?.response?.data?.message ||
           err?.message ||
           "Failed to load AI Intelligence metrics";
-        setError(msg);
+        setFetchState((prev) => ({
+          key: queryKey,
+          overview: prev.overview,
+          error: msg,
+        }));
         toast.error(msg);
-      })
-      .finally(() => {
-        if (reqId !== requestIdRef.current) return;
-        setLoading(false);
       });
+    return () => {
+      cancelled = true;
+    };
   }, [
     dataScope,
     academicYear,
@@ -91,11 +117,8 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
     instituteId,
     q,
     page,
+    queryKey,
   ]);
-
-  useEffect(() => {
-    fetchOverview();
-  }, [fetchOverview]);
 
   const handleRunScan = async () => {
     setScanning(true);
@@ -265,7 +288,7 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
     },
   ];
 
-  if (loading && !overview) {
+  if (loading && (!overview || scopeMismatch)) {
     return (
       <div className="space-y-4" data-testid="intelligence-loading-skeleton">
         <div className="v22-card animate-pulse rounded-3xl p-6">

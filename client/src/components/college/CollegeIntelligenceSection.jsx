@@ -31,9 +31,12 @@ import {
 import { apaarApi } from "../../api/client";
 
 export default function CollegeIntelligenceSection({ instituteId }) {
-  const [overview, setOverview] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [fetchState, setFetchState] = useState({
+    key: "",
+    overview: null,
+    error: "",
+  });
   const [scanning, setScanning] = useState(false);
 
   const [academicYear, setAcademicYear] = useState("");
@@ -47,11 +50,28 @@ export default function CollegeIntelligenceSection({ instituteId }) {
   const [showIntakeModal, setShowIntakeModal] = useState(false);
   const reqIdRef = useRef(0);
 
+  const queryKey = JSON.stringify({
+    instituteId,
+    academicYear,
+    riskCategory,
+    reviewStatus,
+    q,
+    page,
+    refreshKey,
+  });
+
+  const overview = fetchState.overview;
+  const loading = fetchState.key !== queryKey;
+  const error = fetchState.error;
+
   const fetchOverview = useCallback(() => {
-    if (!instituteId) return;
+    setRefreshKey((k) => k + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!instituteId) return undefined;
     const reqId = ++reqIdRef.current;
-    setLoading(true);
-    setError("");
+    let cancelled = false;
     apaarApi
       .getInstituteIntelligenceOverview({
         ...(instituteId !== "default" ? { instituteId } : {}),
@@ -63,27 +83,26 @@ export default function CollegeIntelligenceSection({ instituteId }) {
         limit: 8,
       })
       .then((res) => {
-        if (reqId !== reqIdRef.current) return;
-        setOverview(res);
+        if (cancelled || reqId !== reqIdRef.current) return;
+        setFetchState({ key: queryKey, overview: res, error: "" });
       })
       .catch((err) => {
-        if (reqId !== reqIdRef.current) return;
+        if (cancelled || reqId !== reqIdRef.current) return;
         const msg =
           err?.response?.data?.message ||
           err?.message ||
           "Failed to load campus risk & anomaly report";
-        setError(msg);
+        setFetchState((prev) => ({
+          key: queryKey,
+          overview: prev.overview,
+          error: msg,
+        }));
         toast.error(msg);
-      })
-      .finally(() => {
-        if (reqId !== reqIdRef.current) return;
-        setLoading(false);
       });
-  }, [instituteId, academicYear, riskCategory, reviewStatus, q, page]);
-
-  useEffect(() => {
-    fetchOverview();
-  }, [fetchOverview]);
+    return () => {
+      cancelled = true;
+    };
+  }, [instituteId, academicYear, riskCategory, reviewStatus, q, page, queryKey]);
 
   const handleRunCampusScan = async () => {
     setScanning(true);
