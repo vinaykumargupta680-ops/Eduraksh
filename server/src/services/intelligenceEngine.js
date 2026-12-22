@@ -2388,28 +2388,6 @@ export async function reviewIntelligenceAlert({
         .slice(0, 10)
     : [];
 
-  if (newStatus === "Under Review" && cleanNotes.length < 5) {
-    throw new HttpError(
-      400,
-      'Meaningful reviewer notes (minimum 5 characters) are required when transitioning an alert to "Under Review".'
-    );
-  }
-
-  if (sensitiveStatuses.includes(newStatus)) {
-    if (cleanNotes.length < 5) {
-      throw new HttpError(
-        400,
-        `Review notes (minimum 5 characters) are required when marking an alert as "${newStatus}".`
-      );
-    }
-    if (cleanEvidence.length < 3 && cleanStructuredRefs.length === 0) {
-      throw new HttpError(
-        400,
-        `Supporting evidence reference (minimum 3 characters or structured reference) is required when marking an alert as "${newStatus}".`
-      );
-    }
-  }
-
   const isAdmin = reviewer.role === "admin" || reviewer.role === "aicte";
   const normalizeReviewText = (v) =>
     String(v || "")
@@ -2516,6 +2494,28 @@ export async function reviewIntelligenceAlert({
           throw new HttpError(
             409,
             "Duplicate review submission blocked: status, rationale, evidence reference, and notes match the most recent review entry."
+          );
+        }
+      }
+
+      if (newStatus === "Under Review" && cleanNotes.length < 5) {
+        throw new HttpError(
+          400,
+          'Meaningful reviewer notes (minimum 5 characters) are required when transitioning an alert to "Under Review".'
+        );
+      }
+
+      if (sensitiveStatuses.includes(newStatus)) {
+        if (cleanNotes.length < 5) {
+          throw new HttpError(
+            400,
+            `Review notes (minimum 5 characters) are required when marking an alert as "${newStatus}".`
+          );
+        }
+        if (cleanEvidence.length < 3 && cleanStructuredRefs.length === 0) {
+          throw new HttpError(
+            400,
+            `Supporting evidence reference (minimum 3 characters or structured reference) is required when marking an alert as "${newStatus}".`
           );
         }
       }
