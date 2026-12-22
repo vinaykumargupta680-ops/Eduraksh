@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ShieldCheck,
   AlertTriangle,
@@ -6,12 +6,15 @@ import {
   FileDown,
   Lock,
   CheckCircle2,
+  Info,
+  RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import DataTable from "../common/DataTable";
+import ReadinessBreakdownModal from "../intelligence/ReadinessBreakdownModal";
 import { apaarApi } from "../../api/client";
 import { useAuth } from "../../context/useAuth";
-import { formatDateTime } from "../../utils/apaar";
+import { escapeCsvCell, formatDateTime } from "../../utils/apaar";
 
 const SENSITIVE_ACTIONS = new Set([
   "STUDENT_RECORD_ACCESSED",
@@ -39,7 +42,7 @@ const SENSITIVE_ACTIONS = new Set([
   "QR_REVOKED",
 ]);
 
-function getComplianceBadge(inst) {
+function getReadinessBadge(inst) {
   if (inst.complianceScore !== null && inst.complianceScore !== undefined) {
     if (inst.complianceScore < 55 || inst.status === "rejected") {
       return {
@@ -60,19 +63,19 @@ function getComplianceBadge(inst) {
   }
   if (inst.status === "rejected" || inst.pendingActionsCount > 1) {
     return {
-      label: "Action Required",
+      label: "Needs Remediation",
       cls: "bg-rose-50 text-rose-700 border-rose-200",
     };
   }
   if (inst.status === "pending" || inst.pendingActionsCount > 0) {
     return {
-      label: "Pending Review",
+      label: "Moderate Gaps",
       cls: "bg-amber-50 text-amber-700 border-amber-200",
     };
   }
   return {
-    label: "Compliant",
-    cls: "bg-blue-50 text-blue-700 border-blue-200",
+    label: "Not Assessed",
+    cls: "bg-slate-100 text-slate-700 border-slate-200",
   };
 }
 
@@ -85,26 +88,46 @@ export default function AdminComplianceSection({
   students = [],
   documents = [],
   auditLogs = [],
+  globalAuditLogs = [],
   consentEvents = [],
   dataScope = "all",
   onUpdated,
 }) {
   const { user } = useAuth();
   const [liveCompliance, setLiveCompliance] = useState(null);
+  const [complianceLoading, setComplianceLoading] = useState(true);
+  const [complianceError, setComplianceError] = useState("");
+  const [auditTab, setAuditTab] = useState("scoped"); // "scoped" | "global"
+  const [selectedBreakdownRow, setSelectedBreakdownRow] = useState(null);
+  const complianceReqRef = useRef(0);
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadComplianceSummary = () => {
+    const reqId = ++complianceReqRef.current;
+    setComplianceLoading(true);
+    setComplianceError("");
     apaarApi
       .getComplianceSummary({ scope: dataScope })
       .then((res) => {
-        if (!cancelled) setLiveCompliance(res);
+        if (reqId !== complianceReqRef.current) return;
+        setLiveCompliance(res);
       })
-      .catch(() => {
-        // Fallback smoothly to dashboard props if compliance call is unavailable
+      .catch((err) => {
+        if (reqId !== complianceReqRef.current) return;
+        setComplianceError(
+          err?.response?.data?.message ||
+            err?.message ||
+            "Could not load backend readiness index"
+        );
+      })
+      .finally(() => {
+        if (reqId !== complianceReqRef.current) return;
+        setComplianceLoading(false);
       });
-    return () => {
-      cancelled = true;
-    };
+  };
+
+  useEffect(() => {
+    loadComplianceSummary();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataScope]);
 
   const complianceRows = useMemo(() => {
@@ -126,7 +149,7 @@ export default function AdminComplianceSection({
           ? Math.round(
               ((instStudents.length - unverified) / instStudents.length) * 100
             )
-          : 0;
+          : null;
       const missingDocsStudents = instStudents.filter(
         (s) => !s.documents || s.documents.length < 3
       ).length;
@@ -140,8 +163,20 @@ export default function AdminComplianceSection({
         missingDocsStudents,
         complianceScore: serverRow?.complianceScore ?? null,
         complianceBand: serverRow?.complianceBand ?? "",
+        earnedPoints: serverRow?.earnedPoints ?? 0,
+        applicableMaxPoints: serverRow?.applicableMaxPoints ?? 0,
+        formulaVersion: serverRow?.formulaVersion || liveCompliance?.formulaVersion || "compliance-v2.0",
+        pillarDetails: serverRow?.pillarDetails || [],
+        remediationChecklist: serverRow?.remediationChecklist || [],
+        institutionRiskScore: serverRow?.institutionRiskScore ?? 0,
+        institutionRiskCategory: serverRow?.institutionRiskCategory || "Low",
+        disclaimers: serverRow?.disclaimers || liveCompliance?.disclaimers || null,
         hasGradingScale: serverRow?.pillars?.academicConfig?.hasGradingScale ?? null,
         hasDefaultCredits: serverRow?.pillars?.academicConfig?.hasDefaultCredits ?? null,
+        seatConfigStatus:
+          serverRow?.seatConfigStatus ||
+          serverRow?.pillars?.seatIntakeGovernance?.seatConfigStatus ||
+          "Not Configured",
         configuredIntakePrograms:
           serverRow?.pillars?.seatIntakeGovernance?.configuredPrograms ?? null,
         openCritHighAlerts: openAlerts,
@@ -169,73 +204,92 @@ export default function AdminComplianceSection({
       {
         label: "Unverified / Pending APAAR IDs",
         count: unverifiedStudents,
-        tone: "text-amber-800 bg-amber-50 border-amber-200",
+        zeroLabel: "Clear (0)",
+        activeTone: "text-amber-800 bg-amber-50 border-amber-200",
       },
       {
         label: "Potential Duplicate Identifiers",
         count: duplicateFlagged,
-        tone: "text-rose-700 bg-rose-50 border-rose-200",
+        zeroLabel: "Clear (0)",
+        activeTone: "text-rose-700 bg-rose-50 border-rose-200",
       },
       {
         label: "Documents Needing Correction",
         count: docsCorrection,
-        tone: "text-rose-700 bg-rose-50 border-rose-200",
+        zeroLabel: "Clear (0)",
+        activeTone: "text-rose-700 bg-rose-50 border-rose-200",
       },
       {
         label: "Documents Awaiting Review",
         count: docsPending,
-        tone: "text-[#0F254A] bg-[#E8F0FC] border-[#C7D8F4]",
+        zeroLabel: "Clear (0)",
+        activeTone: "text-[#0F254A] bg-[#E8F0FC] border-[#C7D8F4]",
       },
     ];
   }, [students, documents]);
 
-  const sensitiveEvents = useMemo(
+  const scopedSensitiveEvents = useMemo(
     () => auditLogs.filter((l) => SENSITIVE_ACTIONS.has(l.action)).slice(0, 8),
     [auditLogs]
   );
+  const globalSensitiveEvents = useMemo(
+    () => globalAuditLogs.filter((l) => SENSITIVE_ACTIONS.has(l.action)).slice(0, 8),
+    [globalAuditLogs]
+  );
+  const sensitiveEvents =
+    auditTab === "global" ? globalSensitiveEvents : scopedSensitiveEvents;
 
   const handleExportCompliance = async () => {
     const headers = [
       "Institution",
       "Code",
       "PortalStatus",
-      "ReadinessScore",
+      "ReadinessIndex",
+      "ReadinessPoints",
       "Students",
       "VerificationCompletionPct",
       "GradingConfigured",
       "DefaultCreditsConfigured",
-      "SeatIntakePrograms",
+      "SeatConfigStatus",
       "OpenCritHighAlerts",
       "DocumentsSubmitted",
       "PendingActions",
-      "ComplianceStatus",
+      "GovernanceReadinessBand",
+      "OfficialApisConnected",
     ];
     const rows = complianceRows.map((r) => [
-      `"${r.name}"`,
-      r.code,
-      r.status,
-      r.complianceScore ?? "N/A",
-      r.studentsCount,
-      `${r.verifiedPct}%`,
-      r.hasGradingScale === null ? "N/A" : r.hasGradingScale ? "Yes" : "No",
-      r.hasDefaultCredits === null ? "N/A" : r.hasDefaultCredits ? "Yes" : "No",
-      r.configuredIntakePrograms ?? "N/A",
-      r.openCritHighAlerts ?? 0,
-      r.docsSubmitted,
-      r.pendingActionsCount,
-      `"${getComplianceBadge(r).label}"`,
+      escapeCsvCell(r.name),
+      escapeCsvCell(r.code),
+      escapeCsvCell(r.status),
+      escapeCsvCell(r.complianceScore !== null ? r.complianceScore : "N/A"),
+      escapeCsvCell(r.applicableMaxPoints > 0 ? `${r.earnedPoints}/${r.applicableMaxPoints}` : "N/A"),
+      escapeCsvCell(r.studentsCount),
+      escapeCsvCell(r.verifiedPct !== null ? `${r.verifiedPct}%` : "N/A (No Students)"),
+      escapeCsvCell(r.hasGradingScale === null ? "N/A" : r.hasGradingScale ? "Yes" : "No"),
+      escapeCsvCell(r.hasDefaultCredits === null ? "N/A" : r.hasDefaultCredits ? "Yes" : "No"),
+      escapeCsvCell(r.seatConfigStatus),
+      escapeCsvCell(r.openCritHighAlerts ?? 0),
+      escapeCsvCell(r.docsSubmitted),
+      escapeCsvCell(r.pendingActionsCount),
+      escapeCsvCell(getReadinessBadge(r).label),
+      escapeCsvCell("No (Official APAAR/AICTE APIs Disconnected)"),
     ]);
-    const csv = [headers.join(","), ...rows.map((row) => row.join(","))].join("\n");
+    const csv = [headers.map(escapeCsvCell).join(","), ...rows.map((row) => row.join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `eduraksh-compliance-summary-${dataScope}.csv`;
+    link.download = `eduraksh-governance-readiness-${dataScope}.csv`;
     link.click();
     URL.revokeObjectURL(url);
 
-    await apaarApi.logAdminExport("CSV", `Institutional Compliance Summary (${dataScope})`, user);
-    toast.success("Compliance summary exported (logged to Audit Trail)");
+    await apaarApi.logAdminExport(
+      "CSV",
+      `Institutional Governance Readiness Summary (${dataScope})`,
+      user,
+      dataScope
+    );
+    toast.success("Governance readiness summary exported (logged to Audit Trail)");
     onUpdated?.();
   };
 
@@ -253,40 +307,58 @@ export default function AdminComplianceSection({
       ),
     },
     {
-      header: "Readiness Index",
+      header: "Governance Readiness Index",
       key: "complianceScore",
-      render: (row) =>
-        row.complianceScore !== null ? (
+      render: (row) => {
+        if (complianceLoading && row.complianceScore === null) {
+          return <span className="text-xs text-slate-400">Loading...</span>;
+        }
+        return row.complianceScore !== null ? (
           <div className="text-xs">
-            <p className="font-extrabold text-[#0F254A]">{row.complianceScore}/100</p>
-            <p className="text-[10.5px] text-slate-500">
-              {row.hasGradingScale ? "Grading OK" : "No Scale"} ·{" "}
-              {row.configuredIntakePrograms > 0
-                ? `${row.configuredIntakePrograms} Intake(s)`
-                : "0 Intakes"}
+            <div className="flex items-center gap-1.5">
+              <p className="font-extrabold text-[#0F254A]">
+                {row.complianceScore}/100
+              </p>
+              <button
+                type="button"
+                onClick={() => setSelectedBreakdownRow(row)}
+                className="inline-flex items-center gap-0.5 rounded-full border border-blue-200 bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
+              >
+                <Info className="h-2.5 w-2.5" />
+                Breakdown
+              </button>
+            </div>
+            <p className="mt-0.5 text-[10.5px] text-slate-500">
+              {row.earnedPoints}/{row.applicableMaxPoints} pts · {row.seatConfigStatus}
             </p>
           </div>
         ) : (
-          <span className="text-xs text-slate-400">—</span>
-        ),
+          <span className="text-xs text-slate-400">Not Assessed</span>
+        );
+      },
     },
     {
       header: "Verification Rate",
       key: "verifiedPct",
-      render: (row) => (
-        <div className="min-w-[110px]">
-          <div className="mb-1 flex justify-between text-xs">
-            <span className="font-bold text-[#0B1D3A]">{row.verifiedPct}%</span>
-            <span className="text-slate-500">{row.studentsCount} students</span>
+      render: (row) => {
+        const hasStudents = row.verifiedPct !== null && row.studentsCount > 0;
+        return (
+          <div className="min-w-[120px]">
+            <div className="mb-1 flex justify-between gap-2 text-xs">
+              <span className="font-bold text-[#0B1D3A]">
+                {hasStudents ? `${row.verifiedPct}%` : "N/A (No Students)"}
+              </span>
+              <span className="text-slate-500">{row.studentsCount} students</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e6efe9]">
+              <div
+                className="h-full rounded-full bg-[#1D4ED8]"
+                style={{ width: `${hasStudents ? row.verifiedPct : 0}%` }}
+              />
+            </div>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e6efe9]">
-            <div
-              className="h-full rounded-full bg-[#1D4ED8]"
-              style={{ width: `${row.verifiedPct}%` }}
-            />
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       header: "Docs & Gaps",
@@ -308,16 +380,19 @@ export default function AdminComplianceSection({
       ),
     },
     {
-      header: "Compliance",
+      header: "Readiness Band",
       key: "compliance",
       render: (row) => {
-        const badge = getComplianceBadge(row);
+        const badge = getReadinessBadge(row);
         return (
-          <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}
-          >
-            {badge.label}
-          </span>
+          <div className="space-y-0.5">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}
+            >
+              {badge.label}
+            </span>
+            <p className="text-[9.5px] text-slate-400">Official API: Not Connected</p>
+          </div>
         );
       },
     },
@@ -336,7 +411,7 @@ export default function AdminComplianceSection({
             </h2>
           </div>
           <p className="mt-1 text-xs font-medium text-slate-600">
-            Track institution submission completeness, sensitive data access, and student consent history.
+            Portal operational readiness &amp; consent monitoring ({liveCompliance?.formulaVersion || "compliance-v2.0"}). Official APAAR, DigiLocker, NAD, and AICTE APIs are not connected.
           </p>
         </div>
         <button
@@ -345,32 +420,65 @@ export default function AdminComplianceSection({
           className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0F254A] px-5 py-2.5 text-xs font-extrabold text-[#93C5FD] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1E40AF]"
         >
           <FileDown className="h-3.5 w-3.5" />
-          Export Compliance Summary
+          Export Readiness Summary
         </button>
       </div>
 
+      {complianceError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          <span>Readiness telemetry error: {complianceError}</span>
+          <button
+            type="button"
+            onClick={loadComplianceSummary}
+            className="inline-flex items-center gap-1 rounded-full bg-rose-700 px-3 py-1 text-[11px] font-bold text-white"
+          >
+            <RefreshCw className="h-3 w-3" />
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Incomplete records & pending actions summary */}
       <div className="animate-bento-in stagger-1 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {incompleteSummary.map((item) => (
-          <div
-            key={item.label}
-            className="v22-card rounded-3xl p-4 hover:-translate-y-0.5"
-          >
-            <div className="flex items-center justify-between">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${item.tone}`}
-              >
-                <AlertTriangle className="h-3 w-3" /> Attention
-              </span>
-              <span className="text-3xl font-black text-[#0B1D3A]">
-                {item.count}
-              </span>
+        {incompleteSummary.map((item) => {
+          const isUnavailable = item.count === null || item.count === undefined;
+          const isClear = !isUnavailable && item.count === 0;
+          const badgeTone = isUnavailable
+            ? "text-slate-600 bg-slate-100 border-slate-200"
+            : isClear
+              ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+              : item.activeTone;
+          return (
+            <div
+              key={item.label}
+              className="v22-card rounded-3xl p-4 hover:-translate-y-0.5"
+            >
+              <div className="flex items-center justify-between">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badgeTone}`}
+                >
+                  {isUnavailable ? (
+                    <>Unavailable</>
+                  ) : isClear ? (
+                    <>
+                      <CheckCircle2 className="h-3 w-3" /> {item.zeroLabel}
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle className="h-3 w-3" /> Attention
+                    </>
+                  )}
+                </span>
+                <span className="text-3xl font-black text-[#0B1D3A]">
+                  {isUnavailable ? "—" : item.count}
+                </span>
+              </div>
+              <p className="mt-2.5 text-xs font-bold text-[#0B1D3A]">
+                {item.label}
+              </p>
             </div>
-            <p className="mt-2.5 text-xs font-bold text-[#0B1D3A]">
-              {item.label}
-            </p>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Institutional Submission Status Table */}
@@ -395,18 +503,46 @@ export default function AdminComplianceSection({
       {/* Sensitive Access & Student Consent Events */}
       <div className="animate-bento-in stagger-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="v22-card rounded-3xl p-5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E2ECFB] text-[#0F254A]">
-              <Eye className="h-4 w-4" />
-            </span>
-            <h3 className="text-base font-extrabold text-[#0B1D3A]">
-              Sensitive Record Access &amp; Governance Log
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E2ECFB] text-[#0F254A]">
+                <Eye className="h-4 w-4" />
+              </span>
+              <h3 className="text-base font-extrabold text-[#0B1D3A]">
+                Sensitive Record Access &amp; Governance Log
+              </h3>
+            </div>
+            {globalAuditLogs.length > 0 && (
+              <div className="inline-flex rounded-full bg-[#EDF2FA] p-0.5 text-[10.5px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setAuditTab("scoped")}
+                  className={`rounded-full px-2.5 py-0.5 transition ${
+                    auditTab === "scoped"
+                      ? "bg-[#0F254A] text-[#93C5FD]"
+                      : "text-slate-600"
+                  }`}
+                >
+                  {dataScope === "real" ? "Registered Scope" : "Dataset Scoped"} ({scopedSensitiveEvents.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuditTab("global")}
+                  className={`rounded-full px-2.5 py-0.5 transition ${
+                    auditTab === "global"
+                      ? "bg-[#0F254A] text-[#93C5FD]"
+                      : "text-slate-600"
+                  }`}
+                >
+                  Platform-Global ({globalSensitiveEvents.length})
+                </button>
+              </div>
+            )}
           </div>
           <div className="mt-3 space-y-2.5">
             {sensitiveEvents.length === 0 ? (
               <p className="text-xs text-slate-500">
-                No sensitive profile accesses or report exports recorded yet.
+                No {auditTab === "global" ? "platform-global" : `${dataScope}-scoped`} sensitive accesses or report exports recorded yet.
               </p>
             ) : (
               sensitiveEvents.map((ev) => (
@@ -473,6 +609,14 @@ export default function AdminComplianceSection({
           </div>
         </div>
       </div>
+
+      <ReadinessBreakdownModal
+        isOpen={Boolean(selectedBreakdownRow)}
+        onClose={() => setSelectedBreakdownRow(null)}
+        instituteRow={selectedBreakdownRow}
+        formulaVersion={liveCompliance?.formulaVersion || "compliance-v2.0"}
+        disclaimers={liveCompliance?.disclaimers || null}
+      />
     </div>
   );
 }

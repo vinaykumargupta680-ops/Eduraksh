@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   BrainCircuit,
@@ -10,6 +10,7 @@ import {
   FileDown,
   FileWarning,
   Play,
+  RefreshCw,
   Search,
   ShieldAlert,
   Users,
@@ -19,6 +20,7 @@ import StatCard from "../common/StatCard";
 import DataTable from "../common/DataTable";
 import SectionBar from "../common/SectionBar";
 import IntelligenceAlertModal from "../intelligence/IntelligenceAlertModal";
+import ReadinessBreakdownModal from "../intelligence/ReadinessBreakdownModal";
 import SeatIntakeModal from "../intelligence/SeatIntakeModal";
 import {
   HistoricalRiskTrendsPanel,
@@ -31,6 +33,7 @@ import { apaarApi } from "../../api/client";
 export default function AdminIntelligenceSection({ dataScope = "all" }) {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [scanning, setScanning] = useState(false);
 
   const [academicYear, setAcademicYear] = useState("");
@@ -42,9 +45,14 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
   const [page, setPage] = useState(1);
 
   const [selectedAlertId, setSelectedAlertId] = useState(null);
+  const [selectedComplianceInst, setSelectedComplianceInst] = useState(null);
   const [showIntakeModal, setShowIntakeModal] = useState(false);
+  const requestIdRef = useRef(0);
 
   const fetchOverview = useCallback(() => {
+    const reqId = ++requestIdRef.current;
+    setLoading(true);
+    setError("");
     apaarApi
       .getAdminIntelligenceOverview({
         scope: dataScope,
@@ -58,12 +66,20 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
         limit: 8,
       })
       .then((res) => {
+        if (reqId !== requestIdRef.current) return;
         setOverview(res);
       })
       .catch((err) => {
-        toast.error(err?.message || "Failed to load AI Intelligence metrics");
+        if (reqId !== requestIdRef.current) return;
+        const msg =
+          err?.response?.data?.message ||
+          err?.message ||
+          "Failed to load AI Intelligence metrics";
+        setError(msg);
+        toast.error(msg);
       })
       .finally(() => {
+        if (reqId !== requestIdRef.current) return;
         setLoading(false);
       });
   }, [
@@ -212,12 +228,29 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
     },
     { header: "Avg Score", key: "avgRiskScore", accessor: "avgRiskScore" },
     {
-      header: "Compliance Readiness",
+      header: "Governance Readiness",
       key: "complianceScore",
-      render: (row) =>
-        row.complianceScore !== null && row.complianceScore !== undefined ? (
-          <span
-            className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${
+      render: (row) => {
+        const complianceRow = (overview?.complianceSummary?.rows || []).find(
+          (r) => r.instituteId === row.instituteId
+        );
+        if (row.complianceScore === null || row.complianceScore === undefined) {
+          return <span className="text-xs text-slate-400">Not Assessed</span>;
+        }
+        return (
+          <button
+            type="button"
+            onClick={() =>
+              setSelectedComplianceInst(
+                complianceRow || {
+                  ...row,
+                  name: row.instituteName,
+                  code: row.instituteCode,
+                }
+              )
+            }
+            title="Inspect backend readiness formula breakdown"
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition hover:brightness-95 ${
               row.complianceScore >= 80
                 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                 : row.complianceScore >= 55
@@ -226,22 +259,87 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
             }`}
           >
             {row.complianceScore}/100 · {row.complianceBand}
-          </span>
-        ) : (
-          <span className="text-xs text-slate-400">—</span>
-        ),
+          </button>
+        );
+      },
     },
   ];
 
+  if (loading && !overview) {
+    return (
+      <div className="space-y-4" data-testid="intelligence-loading-skeleton">
+        <div className="v22-card animate-pulse rounded-3xl p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-2.5">
+              <div className="h-5 w-64 rounded-full bg-slate-200" />
+              <div className="h-3.5 w-96 max-w-full rounded-full bg-slate-100" />
+            </div>
+            <div className="h-9 w-44 rounded-full bg-slate-200" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div key={idx} className="v22-card animate-pulse rounded-3xl p-5">
+              <div className="h-3.5 w-28 rounded-full bg-slate-200" />
+              <div className="mt-3 h-7 w-20 rounded-xl bg-slate-200" />
+              <div className="mt-2 h-3 w-40 rounded-full bg-slate-100" />
+            </div>
+          ))}
+        </div>
+        <p className="text-center text-xs font-semibold text-slate-500">
+          Loading AI Intelligence Engine telemetry from MongoDB...
+        </p>
+      </div>
+    );
+  }
+
+  if (error && !overview) {
+    return (
+      <div
+        className="v22-card rounded-3xl border border-rose-200 bg-rose-50/70 p-6 text-center"
+        data-testid="intelligence-error-state"
+      >
+        <AlertTriangle className="mx-auto h-8 w-8 text-rose-600" />
+        <h3 className="mt-2 text-sm font-extrabold text-rose-900">
+          Unable to Load AI Intelligence Engine Telemetry
+        </h3>
+        <p className="mt-1 text-xs text-rose-700">{error}</p>
+        <button
+          type="button"
+          onClick={fetchOverview}
+          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-4 py-2 text-xs font-bold text-[#93C5FD] transition hover:bg-[#1D4ED8]"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Retry Telemetry Load
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {error && overview && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          <span>Refresh failed ({error}). Showing previous verified snapshot.</span>
+          <button
+            type="button"
+            onClick={fetchOverview}
+            className="inline-flex items-center gap-1 rounded-full bg-rose-700 px-3 py-1 text-[11px] font-bold text-white"
+          >
+            <RefreshCw className="h-3 w-3" />
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Governance Header & Scan Controls */}
       <div className="v22-card flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5">
         <div className="max-w-2xl space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0F254A] px-3 py-0.5 text-[10.5px] font-extrabold text-[#93C5FD]">
               <BrainCircuit className="h-3.5 w-3.5" />
-              RULE-BASED &amp; STATISTICAL ENGINE ({overview?.providerStatus?.ruleVersion || "1.0.0-rules"})
+              RULE-BASED &amp; STATISTICAL ENGINE (
+              {overview?.providerStatus?.ruleVersion || "Loading Engine..."})
             </span>
             <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-600">
               Official APAAR / AICTE APIs: Disconnected
@@ -385,6 +483,7 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
       <IntelligenceChartsRow
         riskDistribution={overview?.riskDistribution}
         admissionAnomalyTrends={overview?.admissionAnomalyTrends}
+        thresholds={overview?.thresholds}
       />
 
       {/* Historical Risk Trends */}
@@ -562,6 +661,13 @@ export default function AdminIntelligenceSection({ dataScope = "all" }) {
         onSaved={fetchOverview}
         isAdmin
         institutes={overview?.institutes || []}
+      />
+
+      <ReadinessBreakdownModal
+        isOpen={Boolean(selectedComplianceInst)}
+        onClose={() => setSelectedComplianceInst(null)}
+        instituteRow={selectedComplianceInst}
+        formulaVersion={overview?.complianceFormulaVersion || "compliance-v2.0"}
       />
     </div>
   );
