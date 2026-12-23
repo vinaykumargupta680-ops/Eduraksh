@@ -359,6 +359,7 @@ async function main() {
     assert.deepEqual([otpA.status, otpB.status].sort(), [200, 429], `Expected [200, 429], got [${otpA.status}, ${otpB.status}]`);
 
     // 9. OAuth ID Token Replay Protection (Single-use jti consumption)
+    const runJti = `jti-single-use-${Date.now()}`;
     setGoogleTestOverrides({
       tokenVerifier: async () => ({
         iss: "https://accounts.google.com",
@@ -368,7 +369,7 @@ async function main() {
         name: "Replay Guard Student",
         email_verified: true,
         nonce: "nonce-replay-1",
-        jti: "jti-single-use-999",
+        jti: runJti,
         exp: Math.floor(Date.now() / 1000) + 3600,
       }),
     });
@@ -385,23 +386,25 @@ async function main() {
     setGoogleTestOverrides({});
 
     // 10. APAAR Backfill + Snapshot Preservation + Cross-Key Duplicate Rejection
+    const winnerId = r1.status === 200 ? s1.id : s2.id;
+    const loserId = r1.status === 200 ? s2.id : s1.id;
     await Student.updateOne(
-      { id: s1.id },
+      { id: winnerId },
       { $set: { apaarHash: "old-key-hash-mismatch", apaarHashKeyId: "v0" } }
     );
-    const bfRes = await backfillStudentApaarHashes(conn.db, { apply: true });
-    assert.equal(bfRes.applied, true);
-    assert.ok(bfRes.updatedCount >= 1);
-    const verCheck = await req(baseUrl, `/verify/${generatedToken}`);
-    assert.equal(verCheck.status, 200, "Existing verified student QR must stay valid after apaarHash backfill");
-
-    // Cross-key duplicate APAAR must still be rejected by apaarId_1 even if stored apaarHash came from a different key
-    const crossKeyDup = await req(baseUrl, `/students/${s2.id}/apaar-verify`, {
+    // Cross-key duplicate APAAR must still be rejected by apaarId_1 even when stored apaarHash came from a different key
+    const crossKeyDup = await req(baseUrl, `/students/${loserId}/apaar-verify`, {
       method: "POST",
       token: adminToken,
       body: { apaarId: raceApaar },
     });
     assert.equal(crossKeyDup.status, 409);
+
+    const bfRes = await backfillStudentApaarHashes(conn.db, { apply: true });
+    assert.equal(bfRes.applied, true);
+    assert.ok(bfRes.updatedCount >= 1);
+    const verCheck = await req(baseUrl, `/verify/${generatedToken}`);
+    assert.equal(verCheck.status, 200, "Existing verified student QR must stay valid after apaarHash backfill");
 
     console.log("MVP_SECURITY_LIVE_ALL_PASSED");
   } finally {
