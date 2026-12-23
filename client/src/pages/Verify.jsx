@@ -19,6 +19,8 @@ import { formatDateTime, maskApaarId } from "../utils/apaar";
  * Public mobile-first APAAR verification result page (/verify/:token).
  * Intentionally rendered without Navbar or authentication wrapper, featuring 3D credential cards.
  */
+const inFlightVerifyByToken = new Map();
+
 export default function Verify() {
   const { token } = useParams();
   const verifyRef = useRef(null);
@@ -28,17 +30,20 @@ export default function Verify() {
     data: null,
     errorDetail: "",
   });
-  const loggedTokenRef = useRef(null);
 
   useDynamic3D(verifyRef);
 
   useEffect(() => {
     let cancelled = false;
-    const shouldRecord = loggedTokenRef.current !== token;
-    loggedTokenRef.current = token;
+    let reqPromise = inFlightVerifyByToken.get(token);
+    if (!reqPromise) {
+      reqPromise = apaarApi.verifyToken(token).finally(() => {
+        setTimeout(() => inFlightVerifyByToken.delete(token), 500);
+      });
+      inFlightVerifyByToken.set(token, reqPromise);
+    }
 
-    apaarApi
-      .verifyToken(token, { recordHistory: shouldRecord })
+    reqPromise
       .then((res) => {
         if (cancelled) return;
         setResult({ token, status: "valid", data: res, errorDetail: "" });

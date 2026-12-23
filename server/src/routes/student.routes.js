@@ -7,9 +7,11 @@ import {
   requireRole,
   requireStudentAccess,
 } from "../middleware/auth.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 import {
   handleDocumentUpload,
   handleSpreadsheetUpload,
+  validateAndDecodeDataUrl,
 } from "../middleware/upload.js";
 import { apaarGateway } from "../integrations/index.js";
 import {
@@ -25,6 +27,7 @@ import { Student } from "../models/Student.js";
 import {
   ACADEMIC_CORRECTION_ALLOWED_FIELDS,
   buildVerifiedSnapshot,
+  hashApaarWithVersion,
   INSTITUTION_CONTROLLED_FIELDS,
   normalizeFieldValue,
   revokeActiveStudentTokens,
@@ -61,16 +64,68 @@ import {
   normalizeGradingConfig,
   normalizeSemesterKey,
   parseSubjectsInput,
+  sanitizeDownloadFilename,
 } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
 const router = Router();
 
+const apaarSubmitLimiter = createRateLimiter({
+  keyPrefix: "student-apaar-verify",
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  message: "Too many APAAR submission attempts. Please wait and try again.",
+});
+
+async function handleConcurrentApaarConflict(
+  err,
+  {
+    apaarId,
+    attemptedName = "",
+    attemptedDob = "",
+    attemptedInstituteId = null,
+    attemptedStudentId = null,
+    sourceRoute = "API",
+    actorRole = "user",
+    isDemo = false,
+  }
+) {
+  if (err?.code !== 11000) throw err;
+  const kp = err?.keyPattern || {};
+  const isApaarConflict =
+    Boolean(kp.apaarId || kp.apaarHash) ||
+    /apaar(Id|Hash)/i.test(String(err?.message || ""));
+  if (!isApaarConflict || !apaarId) throw err;
+
+  const { apaarHash } = hashApaarWithVersion(apaarId);
+  const existing = await Student.findOne({
+    $or: [{ apaarId }, ...(apaarHash ? [{ apaarHash }] : [])],
+    ...(attemptedStudentId ? { id: { $ne: attemptedStudentId } } : {}),
+  })
+    .select("id")
+    .lean();
+
+  if (existing) {
+    await captureDuplicateApaarAttempt({
+      apaarId,
+      attemptedName,
+      attemptedDob,
+      attemptedInstituteId,
+      existingStudentId: existing.id,
+      attemptedStudentId,
+      sourceRoute,
+      actorRole,
+      isDemo,
+    }).catch(() => {});
+  }
+  throw new HttpError(409, "This 12-digit APAAR ID is already registered");
+}
+
 function safeRemoveDiskFile(storagePath) {
   if (!storagePath) return;
   const resolved = path.resolve(storagePath);
   const uploadRoot = path.resolve(env.uploadDir);
-  if (!resolved.startsWith(uploadRoot)) return;
+  if (!resolved.startsWith(uploadRoot + path.sep)) return;
   try {
     if (fs.existsSync(resolved)) {
       fs.unlinkSync(resolved);
@@ -181,52 +236,70 @@ router.post(
         `${institute.code || "ER"}/${admissionYear}/${studentId.slice(-6).toUpperCase()}`;
       const nowIso = new Date().toISOString();
 
-      const createdDoc = await Student.create({
-        id: studentId,
-        instituteId: targetInstituteId,
-        pendingInstituteId: null,
-        institutionLinkStatus: "linked",
-        isDemo: Boolean(institute.isDemo),
-        name,
-        apaarId: apaar,
-        dob,
-        gender: "",
-        mobile: "",
-        email,
-        university: institute.university || "",
-        enrollmentNo,
-        course,
-        branch,
-        admissionYear,
-        requiredCredits,
-        photoUrl: "",
-        status: "Active",
-        recordStatus: "Active",
-        duplicateFlag: false,
-        consentGiven: Boolean(institute.isDemo),
-        apaarVerification: {
-          status: "Pending",
-          submittedAt: nowIso,
-          reviewedAt: null,
-          correctionNote: "",
-          history: [],
-        },
-        institutionVerification: {
-          status: "Pending",
-          verifiedBy: null,
-          verifiedAt: null,
-          note: "Enrolled by approved institution; awaiting nodal APAAR verification.",
-        },
-        officialVerification: {
-          status: gatewayCheck.officialStatus,
-          mode: gatewayCheck.simulated ? "SIMULATED" : "CONFIGURED_SANDBOX",
-          provider: "APAAR / NAD Official API (Not Connected)",
-          gatewayConfigured: Boolean(gatewayCheck.gatewayConfigured),
-          checkedAt: gatewayCheck.checkedAt,
-          note: gatewayCheck.note,
-        },
-        sortOrder: Date.now(),
-      });
+      const { apaarHash, apaarHashKeyId } = hashApaarWithVersion(apaar);
+
+      let createdDoc;
+      try {
+        createdDoc = await Student.create({
+          id: studentId,
+          instituteId: targetInstituteId,
+          pendingInstituteId: null,
+          institutionLinkStatus: "linked",
+          isDemo: Boolean(institute.isDemo),
+          name,
+          apaarId: apaar,
+          apaarHash,
+          apaarHashKeyId,
+          dob,
+          gender: "",
+          mobile: "",
+          email,
+          university: institute.university || "",
+          enrollmentNo,
+          course,
+          branch,
+          admissionYear,
+          requiredCredits,
+          photoUrl: "",
+          status: "Active",
+          recordStatus: "Active",
+          duplicateFlag: false,
+          consentGiven: Boolean(institute.isDemo),
+          apaarVerification: {
+            status: "Pending",
+            submittedAt: nowIso,
+            reviewedAt: null,
+            correctionNote: "",
+            history: [],
+          },
+          institutionVerification: {
+            status: "Pending",
+            verifiedBy: null,
+            verifiedAt: null,
+            note: "Enrolled by approved institution; awaiting nodal APAAR verification.",
+          },
+          officialVerification: {
+            status: gatewayCheck.officialStatus,
+            mode: gatewayCheck.simulated ? "SIMULATED" : "CONFIGURED_SANDBOX",
+            provider: "APAAR / NAD Official API (Not Connected)",
+            gatewayConfigured: Boolean(gatewayCheck.gatewayConfigured),
+            checkedAt: gatewayCheck.checkedAt,
+            note: gatewayCheck.note,
+          },
+          sortOrder: Date.now(),
+        });
+      } catch (createErr) {
+        await handleConcurrentApaarConflict(createErr, {
+          apaarId: apaar,
+          attemptedName: name,
+          attemptedDob: dob,
+          attemptedInstituteId: targetInstituteId,
+          attemptedStudentId: studentId,
+          sourceRoute: "POST /students",
+          actorRole: req.user.role,
+          isDemo: Boolean(institute.isDemo),
+        });
+      }
 
       await appendAuditLog({
         actorName: req.user.name,
@@ -349,6 +422,9 @@ async function importBulkStudentRows({
       rowEnrollment ||
       `${institute.code || "ER"}/${admissionYear}/${studentId.slice(-6).toUpperCase()}`;
 
+    const { apaarHash: rowApaarHash, apaarHashKeyId: rowApaarHashKeyId } =
+      hashApaarWithVersion(apaar);
+
     toInsert.push({
       id: studentId,
       instituteId: targetInstituteId,
@@ -357,6 +433,8 @@ async function importBulkStudentRows({
       isDemo: Boolean(institute.isDemo),
       name,
       apaarId: apaar,
+      apaarHash: rowApaarHash,
+      apaarHashKeyId: rowApaarHashKeyId,
       dob,
       gender: "",
       mobile: "",
@@ -399,7 +477,49 @@ async function importBulkStudentRows({
 
   let added = [];
   if (toInsert.length > 0) {
-    const insertedDocs = await Student.insertMany(toInsert);
+    let insertedDocs = [];
+    try {
+      insertedDocs = await Student.insertMany(toInsert, { ordered: false });
+    } catch (bulkErr) {
+      if (bulkErr?.writeErrors && Array.isArray(bulkErr.insertedDocs)) {
+        insertedDocs = bulkErr.insertedDocs;
+        for (const we of bulkErr.writeErrors) {
+          const failedDoc = toInsert[we.index];
+          if (failedDoc && we.code === 11000) {
+            skipped.push({
+              name: failedDoc.name,
+              apaarId: failedDoc.apaarId,
+              reason: "Concurrent duplicate 12-digit APAAR ID conflict",
+            });
+            const existingHolder = await Student.findOne({
+              apaarId: failedDoc.apaarId,
+            })
+              .select("id")
+              .lean();
+            if (existingHolder) {
+              captureDuplicateApaarAttempt({
+                apaarId: failedDoc.apaarId,
+                attemptedName: failedDoc.name,
+                attemptedDob: failedDoc.dob,
+                attemptedInstituteId: targetInstituteId,
+                existingStudentId: existingHolder.id,
+                sourceRoute: "BULK_UPLOAD_RACE",
+                actorRole: user.role,
+                isDemo: Boolean(institute.isDemo),
+              }).catch(() => {});
+            }
+          } else if (failedDoc) {
+            skipped.push({
+              name: failedDoc.name,
+              apaarId: failedDoc.apaarId,
+              reason: we.errmsg || "Insert failed",
+            });
+          }
+        }
+      } else {
+        throw bulkErr;
+      }
+    }
     const instMap = new Map([[institute.id, institute]]);
     added = await hydrateStudents(
       insertedDocs.map((d) => d.toObject()),
@@ -665,11 +785,18 @@ router.post(
       const apaarChanged =
         Boolean(apaarId) &&
         normalizeFieldValue(apaarId) !== normalizeFieldValue(student.apaarId);
+      const linkApaarHash = apaarId ? hashApaarWithVersion(apaarId) : null;
       const linkUpdate = {
         pendingInstituteId: instDoc.id,
         institutionLinkStatus: "pending_approval",
         ...(enrollmentNo && !student.enrollmentNo ? { enrollmentNo } : {}),
-        ...(apaarId ? { apaarId } : {}),
+        ...(apaarId
+          ? {
+              apaarId,
+              apaarHash: linkApaarHash.apaarHash,
+              apaarHashKeyId: linkApaarHash.apaarHashKeyId,
+            }
+          : {}),
       };
 
       if (apaarChanged) {
@@ -700,12 +827,25 @@ router.post(
         };
       }
 
-      await Student.updateOne(
-        { id: student.id },
-        {
-          $set: linkUpdate,
-        }
-      );
+      try {
+        await Student.updateOne(
+          { id: student.id },
+          {
+            $set: linkUpdate,
+          }
+        );
+      } catch (linkErr) {
+        await handleConcurrentApaarConflict(linkErr, {
+          apaarId,
+          attemptedName: student.name,
+          attemptedDob: student.dob,
+          attemptedInstituteId: instDoc.id,
+          attemptedStudentId: student.id,
+          sourceRoute: "POST /students/:id/link-institution",
+          actorRole: req.user.role,
+          isDemo: Boolean(student.isDemo),
+        });
+      }
 
       if (apaarChanged) {
         const rev = await revokeActiveStudentTokens({
@@ -1276,6 +1416,9 @@ router.patch(
       const updates = {};
       if (patch.apaarId !== undefined) {
         updates.apaarId = nextApaar;
+        const { apaarHash, apaarHashKeyId } = hashApaarWithVersion(nextApaar);
+        updates.apaarHash = apaarHash;
+        updates.apaarHashKeyId = apaarHashKeyId;
       }
 
       for (const key of allowedKeys) {
@@ -1853,6 +1996,13 @@ router.patch(
         }
 
         const studentUpdates = { ...appliedValues };
+        if (appliedValues.apaarId !== undefined) {
+          const { apaarHash, apaarHashKeyId } = hashApaarWithVersion(
+            appliedValues.apaarId
+          );
+          studentUpdates.apaarHash = apaarHash;
+          studentUpdates.apaarHashKeyId = apaarHashKeyId;
+        }
         if (
           student.institutionVerification?.status === "Verified" &&
           student.apaarVerification?.status === "Verified"
@@ -1865,7 +2015,31 @@ router.patch(
           );
         }
 
-        await Student.updateOne({ id: student.id }, { $set: studentUpdates });
+        try {
+          await Student.updateOne({ id: student.id }, { $set: studentUpdates });
+        } catch (corrErr) {
+          await handleConcurrentApaarConflict(corrErr, {
+            apaarId: appliedValues.apaarId,
+            attemptedName: appliedValues.name || student.name,
+            attemptedDob: appliedValues.dob || student.dob,
+            attemptedInstituteId: student.instituteId,
+            attemptedStudentId: student.id,
+            sourceRoute: "PATCH /students/:id/correction-requests/:requestId",
+            actorRole: req.user.role,
+            isDemo: Boolean(student.isDemo),
+          });
+        }
+        const identityEditedInCorrection = ["name", "dob", "apaarId"].some(
+          (f) => appliedValues[f] !== undefined
+        );
+        if (identityEditedInCorrection) {
+          await revokeActiveStudentTokens({
+            studentId: student.id,
+            actorName: req.user.name,
+            actorRole: req.user.role === "admin" ? "Admin" : "Institute",
+            reason: "Revoked active QR token after approved identity correction; re-generate QR for updated snapshot",
+          });
+        }
         if (appliedValues.name) {
           await User.updateOne(
             { studentId: student.id },
@@ -1940,6 +2114,7 @@ router.patch(
 router.post(
   "/:id/apaar-verify",
   requireAuth,
+  apaarSubmitLimiter,
   requireStudentAccess({ allowInstitute: false, allowAdmin: true }),
   async (req, res, next) => {
     try {
@@ -2010,20 +2185,38 @@ router.post(
         note: gatewayCheck.note,
       };
 
-      await Student.updateOne(
-        { id: student.id },
-        {
-          $set: {
-            apaarId: cleaned,
-            apaarVerification: nextVerification,
-            institutionVerification: nextInstitutionVerification,
-            officialVerification: nextOfficialVerification,
-            verifiedSnapshot: null,
-            consentGiven: false,
-            status: "Active",
-          },
-        }
-      );
+      const { apaarHash: nextApaarHash, apaarHashKeyId: nextApaarHashKeyId } =
+        hashApaarWithVersion(cleaned);
+
+      try {
+        await Student.updateOne(
+          { id: student.id },
+          {
+            $set: {
+              apaarId: cleaned,
+              apaarHash: nextApaarHash,
+              apaarHashKeyId: nextApaarHashKeyId,
+              apaarVerification: nextVerification,
+              institutionVerification: nextInstitutionVerification,
+              officialVerification: nextOfficialVerification,
+              verifiedSnapshot: null,
+              consentGiven: false,
+              status: "Active",
+            },
+          }
+        );
+      } catch (apaarErr) {
+        await handleConcurrentApaarConflict(apaarErr, {
+          apaarId: cleaned,
+          attemptedName: student.name,
+          attemptedDob: student.dob,
+          attemptedInstituteId: student.instituteId,
+          attemptedStudentId: student.id,
+          sourceRoute: "POST /students/:id/apaar-verify",
+          actorRole: req.user.role,
+          isDemo: Boolean(student.isDemo),
+        });
+      }
 
       const rev = await revokeActiveStudentTokens({
         studentId: student.id,
@@ -2256,13 +2449,14 @@ router.post(
       const body = req.body || {};
       const file = req.file;
 
-      const fileName = String(
+      const fileName = sanitizeDownloadFilename(
         file ? file.originalname : body.fileName || ""
-      ).trim();
+      );
       const mimeType = String(
         file ? file.mimetype : body.mimeType || ""
       ).trim();
-      const sizeLabel = String(
+      let validatedDataUrl = "";
+      let sizeLabel = String(
         file ? formatBytesLabel(file.size) : body.sizeLabel || "—"
       ).trim();
       const title = String(body.title || fileName).trim();
@@ -2279,6 +2473,12 @@ router.post(
       if (!ALLOWED_DOC_MIME_TYPES.has(mimeType)) {
         safeRemoveDiskFile(file?.path);
         throw new HttpError(400, "Only PDF, JPG, or PNG files are allowed");
+      }
+
+      if (!file && body.dataUrl) {
+        const checked = validateAndDecodeDataUrl(body.dataUrl, mimeType);
+        validatedDataUrl = String(body.dataUrl).trim();
+        sizeLabel = formatBytesLabel(checked.sizeBytes);
       }
 
       const now = new Date().toISOString();
@@ -2299,7 +2499,7 @@ router.post(
           (student.isDemo
             ? `${type} — ${fileName} (Fictional Demo Upload)`
             : `${type} — ${fileName}`),
-        dataUrl: body.dataUrl || "",
+        dataUrl: validatedDataUrl,
         storagePath: file ? file.path : "",
         sortOrder: Date.now(),
       });
@@ -2361,13 +2561,14 @@ router.put(
       const body = req.body || {};
       const file = req.file;
 
-      const fileName = String(
+      const fileName = sanitizeDownloadFilename(
         file ? file.originalname : body.fileName || ""
-      ).trim();
+      );
       const mimeType = String(
         file ? file.mimetype : body.mimeType || ""
       ).trim();
-      const sizeLabel = String(
+      let validatedDataUrl = "";
+      let sizeLabel = String(
         file
           ? formatBytesLabel(file.size)
           : body.sizeLabel || existing.sizeLabel
@@ -2378,6 +2579,12 @@ router.put(
         throw new HttpError(400, "Only PDF, JPG, or PNG files are allowed");
       }
 
+      if (!file && body.dataUrl) {
+        const checked = validateAndDecodeDataUrl(body.dataUrl, mimeType);
+        validatedDataUrl = String(body.dataUrl).trim();
+        sizeLabel = formatBytesLabel(checked.sizeBytes);
+      }
+
       const oldStoragePath = existing.storagePath;
       const updatedDoc = await Document.findOneAndUpdate(
         { id: existing.id, studentId: student.id },
@@ -2386,7 +2593,7 @@ router.put(
             fileName,
             mimeType,
             sizeLabel,
-            dataUrl: body.dataUrl || "",
+            dataUrl: validatedDataUrl,
             storagePath: file ? file.path : "",
             uploadedAt: new Date().toISOString(),
             status: "Pending Review",
@@ -2441,15 +2648,24 @@ router.get(
         throw new HttpError(404, "Document not found");
       }
 
+      const safeName = sanitizeDownloadFilename(doc.fileName);
+      const isPdf = String(doc.mimeType || "").toLowerCase() === "application/pdf";
+      const disposition = isPdf ? "attachment" : "inline";
+      const setSafeFileHeaders = () => {
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader(
+          "Content-Security-Policy",
+          "sandbox; default-src 'none'; img-src 'self' data:; style-src 'none'; script-src 'none'"
+        );
+        res.setHeader("Content-Type", doc.mimeType);
+        res.setHeader("Content-Disposition", `${disposition}; filename="${safeName}"`);
+      };
+
       if (doc.storagePath) {
         const resolved = path.resolve(doc.storagePath);
         const uploadRoot = path.resolve(env.uploadDir);
-        if (resolved.startsWith(uploadRoot) && fs.existsSync(resolved)) {
-          res.setHeader("Content-Type", doc.mimeType);
-          res.setHeader(
-            "Content-Disposition",
-            `inline; filename="${path.basename(doc.fileName)}"`
-          );
+        if (resolved.startsWith(uploadRoot + path.sep) && fs.existsSync(resolved)) {
+          setSafeFileHeaders();
           return res.sendFile(resolved);
         }
       }
@@ -2457,11 +2673,7 @@ router.get(
       if (doc.dataUrl && doc.dataUrl.includes(";base64,")) {
         const base64Part = doc.dataUrl.split(";base64,")[1];
         const buffer = Buffer.from(base64Part, "base64");
-        res.setHeader("Content-Type", doc.mimeType);
-        res.setHeader(
-          "Content-Disposition",
-          `inline; filename="${path.basename(doc.fileName)}"`
-        );
+        setSafeFileHeaders();
         return res.send(buffer);
       }
 

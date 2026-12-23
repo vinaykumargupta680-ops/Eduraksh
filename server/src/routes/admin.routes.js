@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { Router } from "express";
 import {
   requireAuth,
+  requireExactRole,
   requireRole,
   requireStudentAccess,
 } from "../middleware/auth.js";
@@ -131,8 +132,15 @@ router.get(
 
       const allStudents = allHydratedStudents.map((s) => {
         const inst = instMap.get(s.instituteId);
-        return {
+        const sanitizedDocs = (s.documents || []).map((doc) => {
+          const d = { ...doc };
+          delete d.dataUrl;
+          delete d.storagePath;
+          return d;
+        });
+        const cleanStudent = {
           ...s,
+          documents: sanitizedDocs,
           sourceType: buildSourceType(s),
           apaarId: s.apaarId ? maskApaarId(s.apaarId) : "",
           instituteName:
@@ -145,6 +153,11 @@ router.get(
             Boolean(s.duplicateFlag) ||
             (s.apaarId ? (apaarCounts.get(s.apaarId) || 0) > 1 : false),
         };
+        delete cleanStudent.dob;
+        delete cleanStudent.mobile;
+        delete cleanStudent.photoUrl;
+        delete cleanStudent.security;
+        return cleanStudent;
       });
 
       const users = allUsers.filter(matchesUserScope);
@@ -1047,7 +1060,7 @@ router.post(
 router.post(
   "/roles/assign",
   requireAuth,
-  requireRole("admin"),
+  requireExactRole("admin"),
   async (req, res, next) => {
     try {
       const payload = req.body || {};
@@ -1058,7 +1071,7 @@ router.post(
       const role = ["institute", "admin", "aicte"].includes(payload.role)
         ? payload.role
         : "institute";
-      const password = String(payload.password || "demo123");
+      const password = String(payload.password || "");
 
       if (!name || !isValidEmail(email)) {
         throw new HttpError(
@@ -1066,10 +1079,10 @@ router.post(
           "Administrator name and valid email are required"
         );
       }
-      if (password.length < 4) {
+      if (password.length < 8) {
         throw new HttpError(
           400,
-          "Temporary passcode must be at least 4 characters"
+          "Temporary passcode must be at least 8 characters"
         );
       }
 

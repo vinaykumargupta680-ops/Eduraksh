@@ -291,12 +291,7 @@ export const apaarApi = {
   async verifyToken(token, options) {
     if (USE_REAL_API) {
       const res = await api.get(`/verify/${token}`, {
-        params: {
-          ...(options?.recordHistory === false
-            ? { recordHistory: "false" }
-            : {}),
-          _ts: Date.now(),
-        },
+        params: { _ts: Date.now() },
       });
       return res.data;
     }

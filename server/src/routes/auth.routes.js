@@ -1,6 +1,5 @@
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
-import jwt from "jsonwebtoken";
 import { Router } from "express";
 import { env } from "../config/env.js";
 import {
@@ -9,9 +8,11 @@ import {
 import { getSmsProviderStatus, sendSmsOtp } from "../integrations/smsProvider.js";
 import {
   buildSafeSessionUser,
+  checkAllowedOrigin,
   requireAuth,
   requireAuthAllowIncomplete,
   requireRole,
+  verifySessionJwt,
 } from "../middleware/auth.js";
 import { sanitizePublicError } from "../middleware/errorHandler.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
@@ -57,12 +58,15 @@ import {
 } from "../services/studentService.js";
 import { createId, isValidEmail } from "../utils/apaar.js";
 import {
+  clearGoogleLinkCookie,
   clearPendingRegistrationCookies,
   clearSessionCookies,
   CSRF_COOKIE_NAME,
   parseCookies,
+  readGoogleLinkCookie,
   readPendingRegistrationCookie,
   SESSION_COOKIE_NAME,
+  setGoogleLinkCookie,
   setOAuthStateCookie,
   setPendingRegistrationCookies,
   timingSafeStringEqual,
@@ -71,6 +75,13 @@ import {
 import { HttpError } from "../utils/httpError.js";
 
 const router = Router();
+
+const changePasswordLimiter = createRateLimiter({
+  keyPrefix: "auth-change-password",
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: "Too many password change attempts. Wait a few minutes and try again.",
+});
 
 const loginLimiter = createRateLimiter({
   keyPrefix: "auth-login",
@@ -153,11 +164,8 @@ function redirectToClientLogin(res, params = {}) {
 
 function assertPendingRegistrationCsrf(req, expectedCsrfToken) {
   const origin = String(req.headers.origin || "").replace(/\/+$/, "");
-  if (
-    origin &&
-    !env.clientOrigins.includes("*") &&
-    !env.clientOrigins.includes(origin)
-  ) {
+  const allowedOrigins = env.clientOrigins.filter((o) => o && o !== "*");
+  if (origin && !allowedOrigins.includes(origin)) {
     throw new HttpError(403, "Blocked cross-origin registration request.");
   }
   const cookies = parseCookies(req.headers.cookie);
@@ -194,7 +202,7 @@ async function resolveActiveOnboardingContext(req) {
 
   let payload;
   try {
-    payload = jwt.verify(rawToken, env.sessionSecret);
+    payload = verifySessionJwt(rawToken);
   } catch {
     return null;
   }
@@ -378,7 +386,7 @@ router.get("/csrf", async (req, res) => {
   const rawSidToken = cookies[SESSION_COOKIE_NAME] || "";
   if (rawSidToken) {
     try {
-      const payload = jwt.verify(rawSidToken, env.sessionSecret);
+      const payload = verifySessionJwt(rawSidToken);
       if (payload?.sid) {
         const session = await AuthSession.findOne({
           id: payload.sid,
@@ -420,7 +428,7 @@ router.get("/institutions", async (_req, res, next) => {
   }
 });
 
-router.post("/login", loginLimiter, loginEmailLimiter, async (req, res, next) => {
+router.post("/login", checkAllowedOrigin, loginLimiter, loginEmailLimiter, async (req, res, next) => {
   try {
     const normalized = String(req.body?.email || "")
       .trim()
@@ -654,6 +662,7 @@ router.post(
 // Verify 6-digit Email OTP and complete action atomically
 router.post(
   "/otp/verify",
+  checkAllowedOrigin,
   otpVerifyIpLimiter,
   otpVerifyEmailLimiter,
   async (req, res, next) => {
@@ -859,7 +868,7 @@ router.post(
 );
 
 // Registration endpoint strictly requires verified Email OTP challenge
-router.post("/register", registerLimiter, async (req, res, next) => {
+router.post("/register", checkAllowedOrigin, registerLimiter, async (req, res, next) => {
   try {
     const challengeId = String(req.body?.otpChallengeId || "").trim();
     const otp = String(req.body?.otp || "").trim();
@@ -1196,10 +1205,12 @@ router.get("/google/callback", loginLimiter, async (req, res) => {
     });
 
     if (outcome.outcome === "link_required") {
-      return redirectToClientLogin(res, {
-        google: "link_required",
+      setGoogleLinkCookie(res, {
         linkToken: outcome.linkToken,
         email: outcome.email,
+      });
+      return redirectToClientLogin(res, {
+        google: "link_required",
       });
     }
 
@@ -1225,7 +1236,7 @@ router.get("/google/callback", loginLimiter, async (req, res) => {
 });
 
 // Direct Google OIDC ID Token verification (used cleanly by Google One Tap / verified SDK clients)
-router.post("/google/verify-token", loginLimiter, async (req, res, next) => {
+router.post("/google/verify-token", checkAllowedOrigin, loginLimiter, async (req, res, next) => {
   try {
     const requestedRole = String(req.body?.role || "")
       .trim()
@@ -1472,8 +1483,16 @@ router.post(
   }
 );
 
+router.get("/google/link-context", loginLimiter, (req, res) => {
+  const ctx = readGoogleLinkCookie(req);
+  if (!ctx?.linkToken) {
+    return res.status(401).json({ message: "Google link session expired." });
+  }
+  return res.json({ email: ctx.email || "" });
+});
+
 // Cancel pending registration safely without leaving or deleting permanent accounts
-router.post("/google/cancel-registration", async (req, res, next) => {
+router.post("/google/cancel-registration", checkAllowedOrigin, loginLimiter, async (req, res, next) => {
   try {
     const context = await resolveActiveOnboardingContext(req);
     if (!context) {
@@ -1526,12 +1545,16 @@ router.post("/google/cancel-registration", async (req, res, next) => {
 });
 
 // Secure Google Account Linking (requires authenticating the existing account first)
-router.post("/google/link", loginLimiter, async (req, res, next) => {
+router.post("/google/link", checkAllowedOrigin, loginLimiter, async (req, res, next) => {
   try {
-    const linkToken = String(req.body?.linkToken || "").trim();
+    const cookieCtx = readGoogleLinkCookie(req);
+    const linkToken = String(
+      req.body?.linkToken || cookieCtx?.linkToken || ""
+    ).trim();
     const password = String(req.body?.password || "");
 
     const challenge = await consumeGoogleLinkChallenge(linkToken);
+    clearGoogleLinkCookie(res);
     const user = await User.findOne({ id: challenge.userId }).lean();
     if (!user) {
       throw new HttpError(404, "Target account no longer exists");
@@ -1753,11 +1776,8 @@ router.delete("/sessions/:sessionId", requireAuthAllowIncomplete, async (req, re
 router.post("/logout", async (req, res, next) => {
   try {
     const origin = String(req.headers.origin || "").replace(/\/+$/, "");
-    if (
-      origin &&
-      !env.clientOrigins.includes("*") &&
-      !env.clientOrigins.includes(origin)
-    ) {
+    const allowedOrigins = env.clientOrigins.filter((o) => o && o !== "*");
+    if (origin && !allowedOrigins.includes(origin)) {
       throw new HttpError(403, "Blocked cross-origin logout request");
     }
 
@@ -1771,7 +1791,7 @@ router.post("/logout", async (req, res, next) => {
     if (rawToken) {
       let payload = null;
       try {
-        payload = jwt.verify(rawToken, env.sessionSecret);
+        payload = verifySessionJwt(rawToken);
       } catch {
         payload = null;
       }
@@ -1839,7 +1859,7 @@ router.post("/logout-all", requireAuthAllowIncomplete, async (req, res, next) =>
   }
 });
 
-router.post("/change-password", requireAuth, async (req, res, next) => {
+router.post("/change-password", requireAuth, changePasswordLimiter, async (req, res, next) => {
   try {
     const currentPassword = String(req.body?.currentPassword || "");
     const newPassword = String(req.body?.newPassword || "");
