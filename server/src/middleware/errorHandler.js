@@ -108,7 +108,15 @@ export const errorHandler = (err, _req, res, _next) => {
   const safe = sanitizePublicError(err);
 
   if (rawStatus >= 500 || safe.status >= 500) {
-    console.error("[Eduraksh API Error]", err);
+    const safeMsg = String(err?.message || "Unexpected error")
+      .replace(/mongodb(\+srv)?:\/\/[^@\s]+@/gi, "mongodb$1://***@")
+      .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer ***");
+    console.error("[Eduraksh API Error]", {
+      status: safe.status,
+      name: err?.name || "Error",
+      code: err?.code || null,
+      message: safeMsg,
+    });
   }
 
   return res.status(safe.status).json({

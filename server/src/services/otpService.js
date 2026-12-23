@@ -17,11 +17,36 @@ export function generateSixDigitOtp() {
   return String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
 }
 
-export function hashOtpValue({ challengeId, email, purpose, otp }) {
+export function hashOtpValue({
+  challengeId,
+  email,
+  purpose,
+  otp,
+  secret = env.otpHmacSecret,
+}) {
   return crypto
-    .createHmac("sha256", env.otpHmacSecret)
+    .createHmac("sha256", secret)
     .update(`${challengeId}:${String(email).trim().toLowerCase()}:${purpose}:${String(otp).trim()}`)
     .digest("hex");
+}
+
+function verifyOtpHmacMatches({ challengeId, email, purpose, otp, storedHash }) {
+  const ring =
+    Array.isArray(env.otpHmacSecrets) && env.otpHmacSecrets.length > 0
+      ? env.otpHmacSecrets
+      : [env.otpHmacSecret];
+  for (const secret of ring) {
+    if (!secret) continue;
+    const candidateHash = hashOtpValue({
+      challengeId,
+      email,
+      purpose,
+      otp,
+      secret,
+    });
+    if (timingSafeStringEqual(candidateHash, storedHash)) return true;
+  }
+  return false;
 }
 
 export function buildClientBindHash(req, sessionId = null) {
@@ -236,17 +261,17 @@ export async function consumeOtpChallenge({
     );
   }
 
-  const candidateHash = hashOtpValue({
-    challengeId: challenge.id,
-    email: cleanEmail,
-    purpose,
-    otp: cleanOtp,
-  });
+  const otpMatched =
+    !challenge.isSynthetic &&
+    verifyOtpHmacMatches({
+      challengeId: challenge.id,
+      email: cleanEmail,
+      purpose,
+      otp: cleanOtp,
+      storedHash: challenge.otpHash,
+    });
 
-  if (
-    challenge.isSynthetic ||
-    !timingSafeStringEqual(candidateHash, challenge.otpHash)
-  ) {
+  if (!otpMatched) {
     const bumped = await OtpChallenge.findOneAndUpdate(
       {
         id: challenge.id,

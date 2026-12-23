@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 import { AcademicRecord } from "../models/AcademicRecord.js";
 import { Institution } from "../models/Institution.js";
 import { Student } from "../models/Student.js";
@@ -18,10 +19,22 @@ import {
   pushStudentActivity,
   stripMongoMeta,
 } from "../services/studentService.js";
-import { calculateCgpa, createId, maskApaarId } from "../utils/apaar.js";
+import {
+  calculateCgpa,
+  createId,
+  maskApaarId,
+  maskVerificationToken,
+} from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
 const router = Router();
+
+const verifyPublicLimiter = createRateLimiter({
+  keyPrefix: "verify-public-qr",
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  message: "Too many QR verification attempts. Please wait and try again.",
+});
 
 function setNoCacheHeaders(res) {
   res.set({
@@ -40,11 +53,12 @@ async function recordBlockedVerificationAttempt({
   auditDetails,
 }) {
   const now = new Date().toISOString();
+  const maskedToken = maskVerificationToken(token);
   if (student?.id) {
     await VerificationHistory.create({
       id: createId("vh"),
       studentId: student.id,
-      token,
+      token: maskedToken,
       verifiedAt: now,
       verifierLabel: "Public QR Verification",
       outcome,
@@ -57,7 +71,7 @@ async function recordBlockedVerificationAttempt({
     action: "VERIFY_BLOCKED",
     target: student
       ? `${student.name} (${maskApaarId(student.apaarId)})`
-      : `Token ${token.slice(0, 18)}`,
+      : `Token ${maskedToken}`,
     details: auditDetails,
     instituteId: student?.instituteId || null,
     studentId: student?.id || null,
@@ -156,7 +170,7 @@ router.post(
         actorRole: actorRoleLabel,
         action: "QR_GENERATED",
         target: `${student.name} (${maskApaarId(student.apaarId)})`,
-        details: `Generated high-entropy verification token ${token}`,
+        details: `Generated high-entropy verification token (${maskVerificationToken(token)})`,
         instituteId: student.instituteId,
         studentId: student.id,
         isDemo: Boolean(student.isDemo),
@@ -176,36 +190,32 @@ router.post(
   }
 );
 
-// Public verification endpoint (consent-first, anti-cache, server-validated)
-router.get("/:token", async (req, res, next) => {
+// Public verification endpoint (consent-first, anti-cache, rate-limited, always audited)
+router.get("/:token", verifyPublicLimiter, async (req, res, next) => {
   try {
     setNoCacheHeaders(res);
 
     const token = String(req.params.token || "").trim();
-    const recordHistory = req.query.recordHistory !== "false";
+    const maskedToken = maskVerificationToken(token);
 
     if (!isValidVerificationTokenFormat(token)) {
-      if (recordHistory) {
-        await recordBlockedVerificationAttempt({
-          student: null,
-          token: token || "malformed",
-          outcome: "Blocked (Invalid Token Format)",
-          auditDetails: "Verification rejected due to malformed or tampered token format",
-        });
-      }
+      await recordBlockedVerificationAttempt({
+        student: null,
+        token: token ? maskedToken : "malformed",
+        outcome: "Blocked (Invalid Token Format)",
+        auditDetails: "Verification rejected due to malformed or tampered token format",
+      });
       throw new HttpError(404, "Verification Failed: Invalid or tampered link");
     }
 
     const tokenRecord = await VerificationToken.findOne({ token }).lean();
     if (!tokenRecord) {
-      if (recordHistory) {
-        await recordBlockedVerificationAttempt({
-          student: null,
-          token,
-          outcome: "Blocked (Unknown Token)",
-          auditDetails: `Verification rejected: unrecognized token ${token.slice(0, 18)}`,
-        });
-      }
+      await recordBlockedVerificationAttempt({
+        student: null,
+        token: maskedToken,
+        outcome: "Blocked (Unknown Token)",
+        auditDetails: `Verification rejected: unrecognized token (${maskedToken})`,
+      });
       throw new HttpError(404, "Verification Failed: Invalid or expired link");
     }
 
@@ -216,14 +226,12 @@ router.get("/:token", async (req, res, next) => {
     const institute = stripMongoMeta(instDoc);
 
     if (tokenRecord.revoked) {
-      if (recordHistory) {
-        await recordBlockedVerificationAttempt({
-          student,
-          token,
-          outcome: "Blocked (Revoked Token)",
-          auditDetails: `Verification blocked: QR token ${token} is revoked (${tokenRecord.revokeReason || "superseded or reset"})`,
-        });
-      }
+      await recordBlockedVerificationAttempt({
+        student,
+        token: maskedToken,
+        outcome: "Blocked (Revoked Token)",
+        auditDetails: `Verification blocked: QR token (${maskedToken}) is revoked (${tokenRecord.revokeReason || "superseded or reset"})`,
+      });
       throw new HttpError(
         410,
         "Verification Failed: This QR token has been revoked"
@@ -231,14 +239,12 @@ router.get("/:token", async (req, res, next) => {
     }
 
     if (new Date(tokenRecord.expiresAt) < new Date()) {
-      if (recordHistory) {
-        await recordBlockedVerificationAttempt({
-          student,
-          token,
-          outcome: "Blocked (Expired Token)",
-          auditDetails: `Verification blocked: QR token ${token} expired at ${tokenRecord.expiresAt}`,
-        });
-      }
+      await recordBlockedVerificationAttempt({
+        student,
+        token: maskedToken,
+        outcome: "Blocked (Expired Token)",
+        auditDetails: `Verification blocked: QR token (${maskedToken}) expired at ${tokenRecord.expiresAt}`,
+      });
       throw new HttpError(410, "Verification Failed: QR token has expired");
     }
 
@@ -247,14 +253,12 @@ router.get("/:token", async (req, res, next) => {
     }
 
     if (institute && institute.status !== "approved") {
-      if (recordHistory) {
-        await recordBlockedVerificationAttempt({
-          student,
-          token,
-          outcome: "Blocked (Institute Unapproved)",
-          auditDetails: `Verification blocked: institution status is ${institute.status}`,
-        });
-      }
+      await recordBlockedVerificationAttempt({
+        student,
+        token: maskedToken,
+        outcome: "Blocked (Institute Unapproved)",
+        auditDetails: `Verification blocked: institution status is ${institute.status}`,
+      });
       throw new HttpError(
         403,
         "Verification Failed: Institute accreditation is not active"
@@ -263,32 +267,28 @@ router.get("/:token", async (req, res, next) => {
 
     const eligibility = isStudentQrEligible(student, institute);
     if (!eligibility.eligible) {
-      if (recordHistory) {
-        const isIdentityMismatch =
-          eligibility.reason.toLowerCase().includes("changed") ||
-          eligibility.reason.toLowerCase().includes("snapshot") ||
-          eligibility.reason.toLowerCase().includes("re-verification");
-        await recordBlockedVerificationAttempt({
-          student,
-          token,
-          outcome: isIdentityMismatch
-            ? "Blocked (Re-verification Required)"
-            : "Blocked (Verification Required)",
-          auditDetails: `Verification blocked: ${eligibility.reason}`,
-        });
-      }
+      const isIdentityMismatch =
+        eligibility.reason.toLowerCase().includes("changed") ||
+        eligibility.reason.toLowerCase().includes("snapshot") ||
+        eligibility.reason.toLowerCase().includes("re-verification");
+      await recordBlockedVerificationAttempt({
+        student,
+        token: maskedToken,
+        outcome: isIdentityMismatch
+          ? "Blocked (Re-verification Required)"
+          : "Blocked (Verification Required)",
+        auditDetails: `Verification blocked: ${eligibility.reason}`,
+      });
       throw new HttpError(403, `Verification Failed: ${eligibility.reason}`);
     }
 
     if (!student.consentGiven) {
-      if (recordHistory) {
-        await recordBlockedVerificationAttempt({
-          student,
-          token,
-          outcome: "Blocked (Consent Off)",
-          auditDetails: "Verification blocked because student consent is turned OFF",
-        });
-      }
+      await recordBlockedVerificationAttempt({
+        student,
+        token: maskedToken,
+        outcome: "Blocked (Consent Off)",
+        auditDetails: "Verification blocked because student consent is turned OFF",
+      });
       throw new HttpError(
         403,
         "Verification Failed: Student consent has been withdrawn"
@@ -300,37 +300,35 @@ router.get("/:token", async (req, res, next) => {
       .sort({ sortOrder: 1 })
       .lean();
 
-    if (recordHistory) {
-      await VerificationHistory.create({
-        id: createId("vh"),
-        studentId: student.id,
-        token,
-        verifiedAt,
-        verifierLabel: "Public QR Verification",
-        outcome: "Verified",
-        sortOrder: Date.now(),
-      });
-      await appendAuditLog({
-        actorName: "Public Verifier",
-        actorRole: "Verifier",
-        action: "VERIFY_SUCCESS",
-        target: `${student.name} (${maskApaarId(student.apaarId)})`,
-        details: `Verified via token ${token}`,
-        instituteId: student.instituteId,
-        studentId: student.id,
-        isDemo: Boolean(student.isDemo),
-      });
-      await pushStudentActivity(student.id, {
-        title: "Public QR verification completed",
-        detail: `Credential verified via ${token}`,
-        type: "verify",
-      });
-      await pushStudentAccessActivity(student.id, {
-        device: "Public QR Verify Scan",
-        location: "External Verifier",
-        status: "Consent Verified",
-      });
-    }
+    await VerificationHistory.create({
+      id: createId("vh"),
+      studentId: student.id,
+      token: maskedToken,
+      verifiedAt,
+      verifierLabel: "Public QR Verification",
+      outcome: "Verified",
+      sortOrder: Date.now(),
+    });
+    await appendAuditLog({
+      actorName: "Public Verifier",
+      actorRole: "Verifier",
+      action: "VERIFY_SUCCESS",
+      target: `${student.name} (${maskApaarId(student.apaarId)})`,
+      details: `Verified via token (${maskedToken})`,
+      instituteId: student.instituteId,
+      studentId: student.id,
+      isDemo: Boolean(student.isDemo),
+    });
+    await pushStudentActivity(student.id, {
+      title: "Public QR verification completed",
+      detail: `Credential verified via (${maskedToken})`,
+      type: "verify",
+    });
+    await pushStudentAccessActivity(student.id, {
+      device: "Public QR Verify Scan",
+      location: "External Verifier",
+      status: "Consent Verified",
+    });
 
     const totalCredits = records.reduce(
       (acc, r) => acc + Number(r.credits || 0),

@@ -193,7 +193,10 @@ export async function reconcileRiskTrendSnapshotIndexes(
   }
 
   try {
-    if (_testForceCreateFailure) {
+    if (
+      _testForceCreateFailure &&
+      ["development", "test"].includes((process.env.NODE_ENV || "development").trim().toLowerCase())
+    ) {
       throw new Error("Simulated createIndex failure for rollback recovery verification");
     }
     await col.createIndex(

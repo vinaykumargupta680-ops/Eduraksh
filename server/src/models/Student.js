@@ -25,6 +25,8 @@ const studentSchema = new mongoose.Schema(
     },
     name: { type: String, required: true, trim: true },
     apaarId: { type: String, default: "" },
+    apaarHash: { type: String, default: "" },
+    apaarHashKeyId: { type: String, default: "" },
     dob: { type: String, default: "" },
     gender: { type: String, default: "" },
     mobile: { type: String, default: "" },
@@ -109,6 +111,14 @@ studentSchema.index(
   {
     unique: true,
     partialFilterExpression: { apaarId: { $type: "string", $gt: "" } },
+  }
+);
+
+studentSchema.index(
+  { apaarHash: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { apaarHash: { $type: "string", $gt: "" } },
   }
 );
 

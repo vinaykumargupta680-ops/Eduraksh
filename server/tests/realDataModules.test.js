@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import ExcelJS from "exceljs";
+import writeXlsxFile from "write-excel-file/node";
 import {
   aicteRegistry,
   apaarGateway,
@@ -78,11 +78,25 @@ describe("Eduraksh Official API Integrations, Excel/CSV Import & Dynamic Analyti
     assert.equal(parsedTemplate[0].name, "Nandini Kulkarni");
     assert.equal(parsedTemplate[0].apaarId, "901234560101");
 
-    const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet("Batch");
-    ws.addRow(["Student Name", "APAAR ID", "Student Email", "Course", "Branch"]);
-    ws.addRow(["Devendra Joshi", "901234567222", "dev@col.edu", "M.Tech", "Cybersecurity"]);
-    const customBuf = await wb.xlsx.writeBuffer();
+    const customBuf = await writeXlsxFile(
+      [
+        [
+          { value: "Student Name", type: String },
+          { value: "APAAR ID", type: String },
+          { value: "Student Email", type: String },
+          { value: "Course", type: String },
+          { value: "Branch", type: String },
+        ],
+        [
+          { value: "Devendra Joshi", type: String },
+          { value: "901234567222", type: String },
+          { value: "dev@col.edu", type: String },
+          { value: "M.Tech", type: String },
+          { value: "Cybersecurity", type: String },
+        ],
+      ],
+      { sheet: "Batch" }
+    ).toBuffer();
     const parsedCustom = await parseSpreadsheetBuffer(customBuf, "batch.xlsx");
     assert.equal(parsedCustom.length, 1);
     assert.equal(parsedCustom[0].name, "Devendra Joshi");

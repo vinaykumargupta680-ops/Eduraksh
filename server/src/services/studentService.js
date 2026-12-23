@@ -29,6 +29,12 @@ export const stripMongoMeta = (doc) => {
   delete copy.updatedAt;
   delete copy.passwordHash;
   delete copy.storagePath;
+  delete copy.googleSub;
+  delete copy.emailRecoveryRequest;
+  delete copy.apaarHash;
+  delete copy.apaarHashKeyId;
+  delete copy.emailVerificationToken;
+  delete copy.passwordResetToken;
   return copy;
 };
 

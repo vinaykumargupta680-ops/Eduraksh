@@ -1,4 +1,12 @@
-import ExcelJS from "exceljs";
+import readXlsxFile from "read-excel-file/node";
+import writeXlsxFile from "write-excel-file/node";
+
+const MAX_IMPORT_ROWS = 5000;
+
+function hasZipSignature(buf) {
+  const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf || []);
+  return b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 0x03 || b[2] === 0x05);
+}
 
 const HEADER_ALIASES = {
   name: ["name", "fullname", "studentname"],
@@ -90,30 +98,34 @@ export function parseCsvBuffer(buffer) {
 export async function parseSpreadsheetBuffer(buffer, originalName = "") {
   const ext = String(originalName).toLowerCase().split(".").pop();
   if (ext === "csv") {
-    return parseCsvBuffer(buffer);
+    const csvRows = parseCsvBuffer(buffer);
+    if (csvRows.length > MAX_IMPORT_ROWS) {
+      throw new Error(`CSV import exceeds maximum ${MAX_IMPORT_ROWS} rows per upload.`);
+    }
+    return csvRows;
   }
 
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer);
-  const sheet = workbook.worksheets[0];
-  if (!sheet || sheet.rowCount < 2) return [];
+  const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer || []);
+  if (!hasZipSignature(buf)) {
+    throw new Error("Invalid .xlsx workbook signature.");
+  }
 
-  const headerRow = sheet.getRow(1);
-  const headers = [];
-  headerRow.eachCell({ includeEmpty: true }, (cell, colIdx) => {
-    headers[colIdx] = resolveFieldName(formatCellValue(cell.value));
-  });
+  const rawRows = await readXlsxFile(buf);
+  if (!Array.isArray(rawRows) || rawRows.length < 2) return [];
+  if (rawRows.length - 1 > MAX_IMPORT_ROWS) {
+    throw new Error(`Workbook import exceeds maximum ${MAX_IMPORT_ROWS} rows per upload.`);
+  }
 
+  const headers = rawRows[0].map((cell) => resolveFieldName(formatCellValue(cell)));
   const rows = [];
-  for (let r = 2; r <= sheet.rowCount; r += 1) {
-    const row = sheet.getRow(r);
+  for (let r = 1; r < rawRows.length; r += 1) {
+    const row = rawRows[r] || [];
     const obj = {};
     let hasData = false;
-
-    for (let c = 1; c < headers.length; c += 1) {
+    for (let c = 0; c < headers.length; c += 1) {
       const field = headers[c];
       if (!field) continue;
-      const value = formatCellValue(row.getCell(c).value);
+      const value = formatCellValue(row[c]);
       if (value) hasData = true;
       obj[field] = value;
     }
@@ -123,37 +135,37 @@ export async function parseSpreadsheetBuffer(buffer, originalName = "") {
 }
 
 export async function buildBulkTemplateXlsxBuffer() {
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet("Students");
-  sheet.columns = [
-    { header: "name", key: "name", width: 24 },
-    { header: "apaarId", key: "apaarId", width: 16 },
-    { header: "email", key: "email", width: 28 },
-    { header: "enrollmentNo", key: "enrollmentNo", width: 20 },
-    { header: "dob", key: "dob", width: 14 },
-    { header: "course", key: "course", width: 14 },
-    { header: "branch", key: "branch", width: 30 },
-    { header: "admissionYear", key: "admissionYear", width: 15 },
+  const sheetRows = [
+    [
+      { value: "name", type: String },
+      { value: "apaarId", type: String },
+      { value: "email", type: String },
+      { value: "enrollmentNo", type: String },
+      { value: "dob", type: String },
+      { value: "course", type: String },
+      { value: "branch", type: String },
+      { value: "admissionYear", type: String },
+    ],
+    [
+      { value: "Nandini Kulkarni", type: String },
+      { value: "901234560101", type: String },
+      { value: "nandini.k@college.edu.in", type: String },
+      { value: "INST/2025/001", type: String },
+      { value: "2004-06-14", type: String },
+      { value: "B.Tech", type: String },
+      { value: "Computer Science & Engineering", type: String },
+      { value: 2025, type: Number },
+    ],
+    [
+      { value: "Karthik Nair", type: String },
+      { value: "901234560102", type: String },
+      { value: "karthik.n@college.edu.in", type: String },
+      { value: "INST/2025/002", type: String },
+      { value: "2004-11-03", type: String },
+      { value: "B.Tech", type: String },
+      { value: "Electronics & Communication", type: String },
+      { value: 2025, type: Number },
+    ],
   ];
-  sheet.addRow({
-    name: "Nandini Kulkarni",
-    apaarId: "901234560101",
-    email: "nandini.k@college.edu.in",
-    enrollmentNo: "INST/2025/001",
-    dob: "2004-06-14",
-    course: "B.Tech",
-    branch: "Computer Science & Engineering",
-    admissionYear: 2025,
-  });
-  sheet.addRow({
-    name: "Karthik Nair",
-    apaarId: "901234560102",
-    email: "karthik.n@college.edu.in",
-    enrollmentNo: "INST/2025/002",
-    dob: "2004-11-03",
-    course: "B.Tech",
-    branch: "Electronics & Communication",
-    admissionYear: 2025,
-  });
-  return workbook.xlsx.writeBuffer();
+  return writeXlsxFile(sheetRows, { sheet: "Students" }).toBuffer();
 }

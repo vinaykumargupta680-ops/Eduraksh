@@ -13,13 +13,14 @@ const rawOrigins =
   process.env.CLIENT_ORIGIN || "http://localhost:5173,http://127.0.0.1:5173";
 
 const nodeEnv = (process.env.NODE_ENV || "development").trim().toLowerCase();
+const isDevOrTestEnv = ["development", "test"].includes(nodeEnv);
 
 const parsedOrigins = rawOrigins
   .split(",")
   .map((o) => o.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
-if (nodeEnv !== "production") {
+if (isDevOrTestEnv) {
   for (const origin of [...parsedOrigins]) {
     if (origin.includes("localhost")) {
       parsedOrigins.push(origin.replace("localhost", "127.0.0.1"));
@@ -27,6 +28,25 @@ if (nodeEnv !== "production") {
       parsedOrigins.push(origin.replace("127.0.0.1", "localhost"));
     }
   }
+}
+
+function parseSecretRing(activeSecret, rawPrevious = "") {
+  const list = [];
+  const cleanActive = String(activeSecret || "").trim();
+  if (cleanActive) list.push(cleanActive);
+  for (const item of String(rawPrevious || "").split(",")) {
+    const clean = item.trim();
+    if (clean && !list.includes(clean)) list.push(clean);
+  }
+  return list;
+}
+
+function resolveTrustProxy(rawValue) {
+  const raw = String(rawValue ?? "").trim().toLowerCase();
+  if (!raw || raw === "false" || raw === "0") return false;
+  if (raw === "true") return 1;
+  const num = Number(raw);
+  return Number.isInteger(num) && num >= 0 ? num : false;
 }
 
 const DEFAULT_DEV_JWT_SECRET =
@@ -38,22 +58,48 @@ const jwtSecret = rawJwtSecret || DEFAULT_DEV_JWT_SECRET;
 
 const rawSessionSecret = (process.env.SESSION_SECRET || "").trim();
 const sessionSecret = rawSessionSecret || jwtSecret;
+const sessionSecrets = parseSecretRing(
+  sessionSecret,
+  process.env.SESSION_SECRET_PREVIOUS
+);
 
 const rawOtpHmacSecret = (process.env.OTP_HMAC_SECRET || "").trim();
 const otpHmacSecret = (
   rawOtpHmacSecret ||
   crypto.createHash("sha256").update(`eduraksh-otp:${jwtSecret}`).digest("hex")
 ).trim();
+const otpHmacSecrets = parseSecretRing(
+  otpHmacSecret,
+  process.env.OTP_HMAC_SECRET_PREVIOUS
+);
 
 const rawApaarHmacSecret = (process.env.APAAR_HMAC_SECRET || "").trim();
 const apaarHmacSecret = rawApaarHmacSecret || "";
+const apaarHmacSecrets = parseSecretRing(
+  apaarHmacSecret,
+  process.env.APAAR_HMAC_SECRET_PREVIOUS
+);
+const apaarHashKeyId = (process.env.APAAR_HMAC_KEY_ID || "v2").trim();
 
 const rawCookieSecret = (process.env.COOKIE_SECRET || "").trim();
 const cookieSecret = rawCookieSecret || rawSessionSecret || otpHmacSecret;
+const cookieSecrets = parseSecretRing(
+  cookieSecret,
+  process.env.COOKIE_SECRET_PREVIOUS
+);
 
 const demoMode =
-  nodeEnv !== "production" &&
+  isDevOrTestEnv &&
   String(process.env.DEMO_MODE || "true").trim().toLowerCase() !== "false";
+
+const allowLegacyApaarV1Hash =
+  (isDevOrTestEnv &&
+    String(process.env.ALLOW_LEGACY_APAAR_V1 || "true")
+      .trim()
+      .toLowerCase() !== "false") ||
+  String(process.env.ALLOW_LEGACY_APAAR_V1 || "").trim().toLowerCase() === "true";
+
+const trustProxy = resolveTrustProxy(process.env.TRUST_PROXY);
 
 function hasInsecurePlaceholder(secret) {
   const s = String(secret || "").trim();
@@ -67,15 +113,22 @@ export function assessSecretPolicy({
   jwtSecret: candidateJwt = "",
   sessionSecret: candidateSession = "",
   sessionSecretExplicit = false,
+  cookieSecret: candidateCookie = "",
+  cookieSecretExplicit = undefined,
   otpHmacSecret: candidateOtp = "",
   otpHmacExplicit = false,
   apaarHmacSecret: candidateApaar = "",
   apaarHmacExplicit = false,
+  clientOrigins: candidateOrigins = undefined,
 } = {}) {
+  const cleanTargetEnv = String(targetEnv || "development").trim().toLowerCase();
+  const isStrictEnv = !["development", "test"].includes(cleanTargetEnv);
   const cleanJwt = String(candidateJwt || "").trim();
   const cleanSession = String(candidateSession || "").trim();
+  const cleanCookie = String(candidateCookie || "").trim();
   const cleanOtp = String(candidateOtp || "").trim();
   const cleanApaar = String(candidateApaar || "").trim();
+  const enforceCookieCheck = cookieSecretExplicit !== undefined;
 
   const jwtStrong = Boolean(
     cleanJwt && !hasInsecurePlaceholder(cleanJwt) && cleanJwt.length >= 32
@@ -88,6 +141,22 @@ export function assessSecretPolicy({
   const sessionIndependent = Boolean(
     sessionSecretExplicit && cleanSession !== cleanJwt
   );
+  const cookieStrong = !enforceCookieCheck
+    ? true
+    : Boolean(
+        cleanCookie &&
+          !hasInsecurePlaceholder(cleanCookie) &&
+          cleanCookie.length >= 32
+      );
+  const cookieIndependent = !enforceCookieCheck
+    ? true
+    : Boolean(
+        cookieSecretExplicit &&
+          cleanCookie !== cleanJwt &&
+          (!sessionSecretExplicit || cleanCookie !== cleanSession) &&
+          (!otpHmacExplicit || cleanCookie !== cleanOtp) &&
+          (!apaarHmacExplicit || cleanCookie !== cleanApaar)
+      );
   const otpStrong = Boolean(
     cleanOtp && !hasInsecurePlaceholder(cleanOtp) && cleanOtp.length >= 32
   );
@@ -105,15 +174,20 @@ export function assessSecretPolicy({
       cleanApaar !== cleanOtp &&
       (!sessionSecretExplicit || cleanApaar !== cleanSession)
   );
+  const wildcardCorsDetected =
+    Array.isArray(candidateOrigins) && candidateOrigins.includes("*");
 
   const productionReady =
     jwtStrong &&
     sessionStrong &&
     sessionIndependent &&
+    cookieStrong &&
+    cookieIndependent &&
     otpStrong &&
     otpIndependent &&
     apaarStrong &&
-    apaarIndependent;
+    apaarIndependent &&
+    !wildcardCorsDetected;
 
   const issues = [];
   if (!jwtStrong) {
@@ -127,6 +201,25 @@ export function assessSecretPolicy({
   }
   if (sessionSecretExplicit && cleanSession === cleanJwt) {
     issues.push("SESSION_SECRET must be distinct from JWT_SECRET.");
+  }
+  if (enforceCookieCheck) {
+    if (!cookieSecretExplicit) {
+      issues.push("COOKIE_SECRET must be explicitly configured (not reusing SESSION_SECRET).");
+    }
+    if (!cookieStrong) {
+      issues.push("COOKIE_SECRET must be a non-default secret of at least 32 characters.");
+    }
+    if (
+      cookieSecretExplicit &&
+      (cleanCookie === cleanJwt ||
+        (sessionSecretExplicit && cleanCookie === cleanSession) ||
+        (otpHmacExplicit && cleanCookie === cleanOtp) ||
+        (apaarHmacExplicit && cleanCookie === cleanApaar))
+    ) {
+      issues.push(
+        "COOKIE_SECRET must be independent from JWT_SECRET, SESSION_SECRET, OTP_HMAC_SECRET, and APAAR_HMAC_SECRET."
+      );
+    }
   }
   if (!otpHmacExplicit) {
     issues.push("OTP_HMAC_SECRET must be explicitly configured (not derived from JWT_SECRET).");
@@ -156,15 +249,23 @@ export function assessSecretPolicy({
       "APAAR_HMAC_SECRET must be independent from JWT_SECRET, SESSION_SECRET, and OTP_HMAC_SECRET."
     );
   }
+  if (wildcardCorsDetected) {
+    issues.push("CLIENT_ORIGIN must not contain wildcard '*' when credentialed CORS is active.");
+  }
 
-  if (targetEnv === "production" && !productionReady) {
-    throw new Error(`Security secret policy failure in production: ${issues.join(" ")}`);
+  if (isStrictEnv && !productionReady) {
+    throw new Error(
+      `Security policy failure in ${cleanTargetEnv} environment: ${issues.join(" ")}`
+    );
   }
   return {
     jwtConfigured: jwtStrong,
     sessionSecretExplicit: Boolean(sessionSecretExplicit),
     sessionSecretIndependent: sessionIndependent,
     sessionSecretStrong: sessionStrong,
+    cookieSecretExplicit: Boolean(cookieSecretExplicit),
+    cookieSecretIndependent: cookieIndependent,
+    cookieSecretStrong: cookieStrong,
     otpHmacExplicit: Boolean(otpHmacExplicit),
     otpHmacIndependent: otpIndependent,
     otpHmacStrong: otpStrong,
@@ -182,14 +283,18 @@ const secretAudit = assessSecretPolicy({
   jwtSecret,
   sessionSecret,
   sessionSecretExplicit: Boolean(rawSessionSecret),
+  cookieSecret,
+  cookieSecretExplicit: Boolean(rawCookieSecret),
   otpHmacSecret,
   otpHmacExplicit: Boolean(rawOtpHmacSecret),
   apaarHmacSecret,
   apaarHmacExplicit: Boolean(rawApaarHmacSecret),
+  clientOrigins: parsedOrigins,
 });
 
-if (nodeEnv === "development" && !secretAudit.productionReadySecrets) {
+if (isDevOrTestEnv && !secretAudit.productionReadySecrets) {
   const missingDevHints = [];
+  if (!secretAudit.cookieSecretExplicit) missingDevHints.push("COOKIE_SECRET");
   if (!secretAudit.otpHmacExplicit) missingDevHints.push("OTP_HMAC_SECRET");
   if (!secretAudit.apaarHmacExplicit) missingDevHints.push("APAAR_HMAC_SECRET");
   if (!secretAudit.sessionSecretExplicit) missingDevHints.push("SESSION_SECRET");
@@ -230,12 +335,19 @@ export const env = {
   mongodbUri: (process.env.MONGODB_URI || "").trim(),
   jwtSecret,
   sessionSecret,
+  sessionSecrets,
   sessionSecretExplicit: Boolean(rawSessionSecret),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "12h",
   otpHmacSecret,
+  otpHmacSecrets,
   apaarHmacSecret,
+  apaarHmacSecrets,
+  apaarHashKeyId,
   apaarHmacExplicit: Boolean(rawApaarHmacSecret),
+  allowLegacyApaarV1Hash,
   cookieSecret,
+  cookieSecrets,
+  trustProxy,
   sessionTtlMs: Math.max(
     15 * 60 * 1000,
     Number(process.env.SESSION_TTL_MS || 12 * 60 * 60 * 1000)

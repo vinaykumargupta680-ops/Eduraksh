@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { env } from "../config/env.js";
-import { requireAuth, requireRole } from "../middleware/auth.js";
+import { requireAuth, requireExactRole } from "../middleware/auth.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
 import { resetDatabase } from "../services/seedService.js";
 import { appendAuditLog } from "../services/studentService.js";
@@ -18,7 +18,7 @@ const demoResetLimiter = createRateLimiter({
 router.post(
   "/reset",
   requireAuth,
-  requireRole("admin"),
+  requireExactRole("admin"),
   demoResetLimiter,
   async (req, res, next) => {
     try {

@@ -5,6 +5,9 @@ import { HttpError } from "../utils/httpError.js";
 let customTransportOverride = null;
 
 export function setMailTransportOverride(transport) {
+  if (!["development", "test"].includes(env.nodeEnv)) {
+    throw new Error("Mail transport override is disabled outside development/test.");
+  }
   customTransportOverride = transport || null;
 }
 

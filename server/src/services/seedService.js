@@ -1,4 +1,6 @@
 import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
+import { env } from "../config/env.js";
 import { AcademicRecord } from "../models/AcademicRecord.js";
 import { Announcement } from "../models/Announcement.js";
 import { AuditLog } from "../models/AuditLog.js";
@@ -558,6 +560,13 @@ export async function auditAndMigrateIdentityIntegrity() {
 }
 
 export async function seedIfEmpty() {
+  if (
+    !["development", "test"].includes(env.nodeEnv) ||
+    !env.demoMode ||
+    process.env.DISABLE_AUTO_SEED === "true"
+  ) {
+    return false;
+  }
   const existingUsers = await User.countDocuments();
   if (existingUsers === 0) {
     await insertSeedData();
@@ -567,6 +576,18 @@ export async function seedIfEmpty() {
 }
 
 export async function resetDatabase() {
+  const dbName = mongoose.connection?.db?.databaseName || "";
+  if (!["development", "test"].includes(env.nodeEnv) || !env.enableDemoReset) {
+    throw new Error("Demo database reset is forbidden in this environment.");
+  }
+  if (
+    dbName === "eduraksh" &&
+    process.env.ALLOW_LIVE_DEMO_RESET !== "true"
+  ) {
+    throw new Error(
+      "Refusing destructive demo reset against live eduraksh database without explicit ALLOW_LIVE_DEMO_RESET=true."
+    );
+  }
   await Promise.all([
     Announcement.deleteMany({}),
     AuditLog.deleteMany({}),

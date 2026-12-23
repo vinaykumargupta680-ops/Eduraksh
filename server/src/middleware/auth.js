@@ -47,6 +47,40 @@ export const buildSafeSessionUser = (user, institution = null) => {
   };
 };
 
+export function verifySessionJwt(rawToken) {
+  const keys =
+    Array.isArray(env.sessionSecrets) && env.sessionSecrets.length > 0
+      ? env.sessionSecrets
+      : [env.sessionSecret];
+  let lastErr = null;
+  for (const key of keys) {
+    try {
+      return jwt.verify(rawToken, key);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error("Invalid or expired session token");
+}
+
+export const checkAllowedOrigin = (req, _res, next) => {
+  const originHeader = String(req.headers.origin || "").trim().replace(/\/+$/, "");
+  const refererHeader = String(req.headers.referer || "").trim();
+  let candidateOrigin = originHeader;
+  if (!candidateOrigin && refererHeader) {
+    try {
+      candidateOrigin = new URL(refererHeader).origin.replace(/\/+$/, "");
+    } catch {
+      candidateOrigin = "";
+    }
+  }
+  const allowed = env.clientOrigins.filter((o) => o && o !== "*");
+  if (candidateOrigin && !allowed.includes(candidateOrigin)) {
+    return next(new HttpError(403, "Blocked cross-origin authentication request"));
+  }
+  return next();
+};
+
 export const signAuthToken = (user, sessionMeta = {}) =>
   jwt.sign(
     {
@@ -81,7 +115,7 @@ function createAuthMiddleware({
 
       let payload;
       try {
-        payload = jwt.verify(rawToken, env.sessionSecret);
+        payload = verifySessionJwt(rawToken);
       } catch {
         throw new HttpError(401, "Invalid or expired session token");
       }
@@ -110,11 +144,8 @@ function createAuthMiddleware({
         !["GET", "HEAD", "OPTIONS"].includes(req.method)
       ) {
         const origin = String(req.headers.origin || "").replace(/\/+$/, "");
-        if (
-          origin &&
-          !env.clientOrigins.includes("*") &&
-          !env.clientOrigins.includes(origin)
-        ) {
+        const allowedOrigins = env.clientOrigins.filter((o) => o && o !== "*");
+        if (origin && !allowedOrigins.includes(origin)) {
           throw new HttpError(403, "Blocked cross-origin state-changing request");
         }
 
@@ -213,6 +244,16 @@ export const requireRole = (...allowedRoles) => (req, _res, next) => {
   return next();
 };
 
+export const requireExactRole = (...allowedRoles) => (req, _res, next) => {
+  if (!req.user) {
+    return next(new HttpError(401, "Authentication required"));
+  }
+  if (!allowedRoles.includes(req.user.role)) {
+    return next(new HttpError(403, "Forbidden: strict role permission required"));
+  }
+  return next();
+};
+
 export const requireStudentAccess = ({
   allowInstitute = true,
   allowAdmin = true,
@@ -239,6 +280,18 @@ export const requireStudentAccess = ({
     }
 
     if (user.role === "institute" && allowInstitute) {
+      if (!user.instituteId) {
+        throw new HttpError(403, "No institution assigned to this account");
+      }
+      const inst = await Institution.findOne({ id: user.instituteId })
+        .select("status")
+        .lean();
+      if (!inst || inst.status !== "approved") {
+        throw new HttpError(
+          403,
+          `Institution access restricted while approval status is "${inst?.status || "pending"}".`
+        );
+      }
       const student = await Student.findOne({ id: studentId })
         .select("instituteId")
         .lean();

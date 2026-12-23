@@ -10,6 +10,23 @@ export const maskApaarId = (id) => {
   return `XXXX-XXXX-${clean.slice(-4)}`;
 };
 
+export const maskVerificationToken = (token) => {
+  const clean = String(token || "").trim();
+  if (!clean) return "none";
+  if (clean.length <= 10) return `${clean.slice(0, 3)}***`;
+  return `${clean.slice(0, 7)}...${clean.slice(-4)}`;
+};
+
+export const sanitizeDownloadFilename = (name, fallback = "document") => {
+  const base = String(name || fallback)
+    .split(/[\\/]/)
+    .pop()
+    .replace(/[\r\n";<>\\]/g, "_")
+    .replace(/[^\w.\- ()]/g, "_")
+    .trim();
+  return (base || fallback).slice(0, 120);
+};
+
 export const DEFAULT_GRADE_SCALE = [
   { grade: "O", minMarks: 90, points: 10 },
   { grade: "A+", minMarks: 80, points: 9 },

@@ -88,17 +88,32 @@ export function hashApaarId(apaarId) {
   if (env.apaarHmacSecret) {
     return computeKeyedApaarHmac(clean, env.apaarHmacSecret);
   }
+  if (!env.allowLegacyApaarV1Hash) {
+    throw new Error("APAAR_HMAC_SECRET is required in strict production environments.");
+  }
   return computeLegacyApaarSha256(clean);
 }
 
+export function hashApaarWithVersion(apaarId) {
+  const apaarHash = hashApaarId(apaarId);
+  return {
+    apaarHash,
+    apaarHashKeyId: apaarHash
+      ? apaarHash.startsWith("hmac-v2:")
+        ? env.apaarHashKeyId || "v2"
+        : "v1-legacy"
+      : "",
+  };
+}
+
 /**
- * Dual-supports keyed HMAC-SHA256 (hmac-v2:) and existing legacy v1 SHA-256 digests
- * so existing verified student snapshots keep verifying during non-destructive migration.
+ * Dual-supports keyed HMAC-SHA256 (with optional previous rotation ring) and legacy v1 digests
+ * so existing verified student snapshots keep verifying during non-destructive key rotation.
  */
 export function verifyApaarHashMatch(
   storedHash,
   candidateApaarId,
-  secret = env.apaarHmacSecret
+  secrets = null
 ) {
   const cleanHash = normalizeFieldValue(storedHash);
   const cleanApaar = normalizeFieldValue(candidateApaarId);
@@ -106,11 +121,29 @@ export function verifyApaarHashMatch(
   if (!cleanHash || !cleanApaar) return false;
 
   if (cleanHash.startsWith("hmac-v2:")) {
-    if (!secret) return false;
-    const expected = computeKeyedApaarHmac(cleanApaar, secret);
+    const ring = Array.isArray(secrets)
+      ? secrets
+      : typeof secrets === "string" && secrets.trim()
+        ? [secrets.trim()]
+        : Array.isArray(env.apaarHmacSecrets) && env.apaarHmacSecrets.length > 0
+          ? env.apaarHmacSecrets
+          : env.apaarHmacSecret
+            ? [env.apaarHmacSecret]
+            : [];
     const a = Buffer.from(cleanHash, "utf8");
-    const b = Buffer.from(expected, "utf8");
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
+    for (const secret of ring) {
+      if (!secret) continue;
+      const expected = computeKeyedApaarHmac(cleanApaar, secret);
+      const b = Buffer.from(expected, "utf8");
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  if (!env.allowLegacyApaarV1Hash) {
+    return false;
   }
 
   const legacy = computeLegacyApaarSha256(cleanApaar);

@@ -5,6 +5,7 @@ export const SESSION_COOKIE_NAME = "eduraksh_sid";
 export const CSRF_COOKIE_NAME = "eduraksh_csrf";
 export const OAUTH_COOKIE_NAME = "eduraksh_oauth";
 export const PENDING_REG_COOKIE_NAME = "eduraksh_pending_reg";
+export const GOOGLE_LINK_COOKIE_NAME = "eduraksh_glink";
 
 export function parseCookies(cookieHeader = "") {
   const result = {};
@@ -27,14 +28,14 @@ export function buildCookieOptions({
   httpOnly = true,
   maxAgeMs = env.sessionTtlMs,
 } = {}) {
-  const isProd = env.nodeEnv === "production";
+  const isStrictProd = !["development", "test"].includes(env.nodeEnv);
   const sameSite = ["strict", "lax", "none"].includes(env.cookieSameSite)
     ? env.cookieSameSite
     : "lax";
   return {
     httpOnly,
     sameSite,
-    secure: isProd || sameSite === "none",
+    secure: isStrictProd || sameSite === "none",
     path: "/",
     maxAge: maxAgeMs,
     ...(env.cookieDomain ? { domain: env.cookieDomain } : {}),
@@ -79,14 +80,53 @@ export function verifySignedCookieToken(raw, prefix) {
   if (dotIdx <= 0) return "";
   const val = raw.slice(0, dotIdx);
   const sig = raw.slice(dotIdx + 1);
-  const expectedSig = crypto
-    .createHmac("sha256", env.cookieSecret)
-    .update(`${prefix}:${val}`)
-    .digest("hex");
   const a = Buffer.from(sig, "utf8");
-  const b = Buffer.from(expectedSig, "utf8");
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return "";
-  return val;
+  const keys =
+    Array.isArray(env.cookieSecrets) && env.cookieSecrets.length > 0
+      ? env.cookieSecrets
+      : [env.cookieSecret];
+  for (const key of keys) {
+    const expectedSig = crypto
+      .createHmac("sha256", key)
+      .update(`${prefix}:${val}`)
+      .digest("hex");
+    const b = Buffer.from(expectedSig, "utf8");
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      return val;
+    }
+  }
+  return "";
+}
+
+export function setGoogleLinkCookie(res, { linkToken, email }) {
+  const payload = JSON.stringify({
+    linkToken: String(linkToken || ""),
+    email: String(email || ""),
+  });
+  res.cookie(
+    GOOGLE_LINK_COOKIE_NAME,
+    signCookieToken("google-link", Buffer.from(payload, "utf8").toString("base64url")),
+    buildCookieOptions({ httpOnly: true, maxAgeMs: 10 * 60 * 1000 })
+  );
+}
+
+export function readGoogleLinkCookie(req) {
+  const cookies = parseCookies(req.headers.cookie);
+  const raw = cookies[GOOGLE_LINK_COOKIE_NAME] || "";
+  const val = verifySignedCookieToken(raw, "google-link");
+  if (!val) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(val, "base64url").toString("utf8"));
+    return parsed?.linkToken ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearGoogleLinkCookie(res) {
+  const clearOpts = buildCookieOptions({ httpOnly: true });
+  delete clearOpts.maxAge;
+  res.clearCookie(GOOGLE_LINK_COOKIE_NAME, clearOpts);
 }
 
 export function setPendingRegistrationCookies(

@@ -2593,7 +2593,10 @@ export async function reviewIntelligenceAlert({
         { session }
       );
 
-      if (typeof _testTxFailureHook === "function") {
+      if (
+        typeof _testTxFailureHook === "function" &&
+        ["development", "test"].includes(env.nodeEnv)
+      ) {
         await _testTxFailureHook({ alert: updatedAlert, review: reviewDoc });
       }
 

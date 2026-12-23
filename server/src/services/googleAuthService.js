@@ -15,6 +15,9 @@ let customTokenVerifier = null;
 let customCodeExchanger = null;
 
 export function setGoogleTestOverrides({ tokenVerifier, codeExchanger } = {}) {
+  if (!["development", "test"].includes(env.nodeEnv)) {
+    throw new Error("Google test overrides are disabled outside development/test.");
+  }
   customTokenVerifier = tokenVerifier || null;
   customCodeExchanger = codeExchanger || null;
 }
@@ -158,6 +161,9 @@ export async function verifyGoogleIdToken({
     throw new HttpError(401, "Google identity token has expired");
   }
 
+  if (!["development", "test"].includes(env.nodeEnv) && !expectedNonce) {
+    throw new HttpError(400, "Google identity token nonce is required.");
+  }
   if (expectedNonce && payload.nonce !== expectedNonce) {
     throw new HttpError(401, "Google identity token nonce validation failed");
   }
