@@ -19,7 +19,9 @@ import {
 import {
   maskVerificationToken,
   sanitizeDownloadFilename,
+  sanitizeHistoricalTokenText,
 } from "../src/utils/apaar.js";
+import { inspectZipDecompressionLimits } from "../src/utils/bulkImportParser.js";
 import {
   createPkceChallenge,
   setGoogleTestOverrides,
@@ -542,5 +544,31 @@ describe("Eduraksh Google OAuth, OTP & Cookie Security Units", () => {
     const digest = computeKeyedApaarHmac("901234567890", prevKey);
     assert.equal(verifyApaarHashMatch(digest, "901234567890", [nextKey, prevKey]), true);
     assert.equal(verifyApaarHashMatch(digest, "901234567890", [nextKey]), false);
+
+    // Historical raw QR token text sanitization
+    assert.equal(
+      sanitizeHistoricalTokenText("Verified via token er-abcdefghijklmnop123456"),
+      "Verified via token er-abcd...3456"
+    );
+    assert.equal(
+      sanitizeHistoricalTokenText("Demo scan verify-priya-2026 ok"),
+      "Demo scan verify-...2026 ok"
+    );
+
+    // ZIP decompression limit check rejects oversized uncompressed Central Directory headers before inflate
+    const fakeCdName = Buffer.from("xl/worksheets/sheet1.xml");
+    const cd = Buffer.alloc(46 + fakeCdName.length);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt32LE(1024, 20);
+    cd.writeUInt32LE(50 * 1024 * 1024, 24);
+    cd.writeUInt16LE(fakeCdName.length, 28);
+    fakeCdName.copy(cd, 46);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(1, 10);
+    eocd.writeUInt32LE(cd.length, 12);
+    eocd.writeUInt32LE(4, 16);
+    const fakeZip = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), cd, eocd]);
+    assert.throws(() => inspectZipDecompressionLimits(fakeZip), /exceeds|ratio/i);
   });
 });

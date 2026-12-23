@@ -5,7 +5,11 @@ import { connectTestDatabase } from "../src/config/db.js";
 import { env } from "../src/config/env.js";
 import { clearRateLimitStores } from "../src/middleware/rateLimit.js";
 import { setMailTransportOverride } from "../src/integrations/emailProvider.js";
-import { reconcileStudentApaarIndexes } from "../src/migrations/reconcileApaarIndexes.js";
+import {
+  backfillStudentApaarHashes,
+  reconcileStudentApaarIndexes,
+} from "../src/migrations/reconcileApaarIndexes.js";
+import { setGoogleTestOverrides } from "../src/services/googleAuthService.js";
 import { AuditLog } from "../src/models/AuditLog.js";
 import { DuplicateAttempt } from "../src/models/DuplicateAttempt.js";
 import { Institution } from "../src/models/Institution.js";
@@ -298,6 +302,106 @@ async function main() {
     const legacyDigest = computeKeyedApaarHmac("901234567890", oldKey);
     assert.equal(verifyApaarHashMatch(legacyDigest, "901234567890", [newKey, oldKey]), true);
     assert.equal(verifyApaarHashMatch(legacyDigest, "901234567890", [newKey]), false);
+
+    // 7. Historical QR Token Redaction on Read (AuditLog, VerificationHistory, Student.recentActivity)
+    const historicalRaw = "er-LEGACYTESTTOKEN1234567890ABCDEF";
+    await AuditLog.create({
+      id: "log-mvp-hist-raw",
+      timestamp: new Date().toISOString(),
+      actorName: "Legacy Actor",
+      actorRole: "Admin",
+      action: "VERIFY_SUCCESS",
+      target: "Demo Aarav",
+      details: `Historical raw token ${historicalRaw}`,
+      instituteId: "inst-1",
+      studentId: "stu-1",
+      isDemo: true,
+    });
+    await VerificationHistory.create({
+      id: "vh-mvp-hist-raw",
+      studentId: "stu-1",
+      token: historicalRaw,
+      verifiedAt: new Date().toISOString(),
+      verifierLabel: "Legacy Public Scan",
+      outcome: "Verified",
+    });
+    await Student.updateOne(
+      { id: "stu-1" },
+      { $push: { recentActivity: { title: "Verified", detail: `Via ${historicalRaw}`, type: "verify" } } }
+    );
+    const adminDashHist = await req(baseUrl, "/admin/dashboard", { token: adminToken });
+    const stuDetailHist = await req(baseUrl, "/students/stu-1", { token: adminToken });
+    assert.equal(JSON.stringify(adminDashHist.data.auditLogs).includes(historicalRaw), false);
+    assert.equal(JSON.stringify(stuDetailHist.data.verificationHistory).includes(historicalRaw), false);
+    assert.equal(JSON.stringify(stuDetailHist.data.recentActivity).includes(historicalRaw), false);
+
+    // 8. Concurrent Atomic OTP Cooldown Race ([200, 429])
+    const raceEmail = `otp-race-${Date.now()}@eduraksh.test`;
+    await User.create({
+      id: "usr-otp-race",
+      name: "Race OTP Student",
+      email: raceEmail,
+      role: "student",
+      status: "Active",
+      emailVerified: true,
+      isDemo: false,
+    });
+    const [otpA, otpB] = await Promise.all([
+      req(baseUrl, "/auth/otp/request", {
+        method: "POST",
+        body: { purpose: "login", email: raceEmail },
+      }),
+      req(baseUrl, "/auth/otp/request", {
+        method: "POST",
+        body: { purpose: "login", email: raceEmail },
+      }),
+    ]);
+    assert.deepEqual([otpA.status, otpB.status].sort(), [200, 429], `Expected [200, 429], got [${otpA.status}, ${otpB.status}]`);
+
+    // 9. OAuth ID Token Replay Protection (Single-use jti consumption)
+    setGoogleTestOverrides({
+      tokenVerifier: async () => ({
+        iss: "https://accounts.google.com",
+        aud: env.google.clientId || "test-google-aud",
+        sub: "google-sub-replay-1",
+        email: "replay.test@gmail.com",
+        name: "Replay Guard Student",
+        email_verified: true,
+        nonce: "nonce-replay-1",
+        jti: "jti-single-use-999",
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      }),
+    });
+    const tok1 = await req(baseUrl, "/auth/google/verify-token", {
+      method: "POST",
+      body: { idToken: "mock-id-tok-1", nonce: "nonce-replay-1" },
+    });
+    assert.equal(tok1.status, 200);
+    const tok2Replay = await req(baseUrl, "/auth/google/verify-token", {
+      method: "POST",
+      body: { idToken: "mock-id-tok-1", nonce: "nonce-replay-1" },
+    });
+    assert.equal(tok2Replay.status, 401);
+    setGoogleTestOverrides({});
+
+    // 10. APAAR Backfill + Snapshot Preservation + Cross-Key Duplicate Rejection
+    await Student.updateOne(
+      { id: s1.id },
+      { $set: { apaarHash: "old-key-hash-mismatch", apaarHashKeyId: "v0" } }
+    );
+    const bfRes = await backfillStudentApaarHashes(conn.db, { apply: true });
+    assert.equal(bfRes.applied, true);
+    assert.ok(bfRes.updatedCount >= 1);
+    const verCheck = await req(baseUrl, `/verify/${generatedToken}`);
+    assert.equal(verCheck.status, 200, "Existing verified student QR must stay valid after apaarHash backfill");
+
+    // Cross-key duplicate APAAR must still be rejected by apaarId_1 even if stored apaarHash came from a different key
+    const crossKeyDup = await req(baseUrl, `/students/${s2.id}/apaar-verify`, {
+      method: "POST",
+      token: adminToken,
+      body: { apaarId: raceApaar },
+    });
+    assert.equal(crossKeyDup.status, 409);
 
     console.log("MVP_SECURITY_LIVE_ALL_PASSED");
   } finally {

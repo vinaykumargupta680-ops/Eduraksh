@@ -116,7 +116,8 @@ export async function verifyGoogleIdToken({
   idToken,
   expectedNonce = null,
   expectedAudience = env.google.clientId,
-}) {
+  enforceReplayGuard = false,
+} = {}) {
   if (!idToken || typeof idToken !== "string") {
     throw new HttpError(400, "Missing Google ID token");
   }
