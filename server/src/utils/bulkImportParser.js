@@ -110,7 +110,15 @@ export async function parseSpreadsheetBuffer(buffer, originalName = "") {
     throw new Error("Invalid .xlsx workbook signature.");
   }
 
-  const rawRows = await readXlsxFile(buf);
+  const parsedSheets = await readXlsxFile(buf);
+  const rawRows =
+    Array.isArray(parsedSheets) &&
+    parsedSheets.length > 0 &&
+    parsedSheets[0] &&
+    typeof parsedSheets[0] === "object" &&
+    Array.isArray(parsedSheets[0].data)
+      ? parsedSheets[0].data
+      : parsedSheets;
   if (!Array.isArray(rawRows) || rawRows.length < 2) return [];
   if (rawRows.length - 1 > MAX_IMPORT_ROWS) {
     throw new Error(`Workbook import exceeds maximum ${MAX_IMPORT_ROWS} rows per upload.`);

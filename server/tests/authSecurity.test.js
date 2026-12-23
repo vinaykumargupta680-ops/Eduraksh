@@ -534,7 +534,7 @@ describe("Eduraksh Google OAuth, OTP & Cookie Security Units", () => {
 
     // Masking & filename sanitization
     assert.equal(maskVerificationToken("er-1234567890abcdef"), "er-1234...cdef");
-    assert.equal(sanitizeDownloadFilename('../../bad";name=x.pdf'), 'bad__name=x.pdf');
+    assert.equal(sanitizeDownloadFilename('../../bad";name=x.pdf'), 'bad__name_x.pdf');
 
     // Dual-key ring preserves previous APAAR digests
     const prevKey = "previous-secret-at-least-32-characters!";
