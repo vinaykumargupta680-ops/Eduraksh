@@ -17,6 +17,16 @@ export const maskVerificationToken = (token) => {
   return `${clean.slice(0, 7)}...${clean.slice(-4)}`;
 };
 
+const HISTORICAL_QR_TOKEN_RE =
+  /(?:er-[A-Za-z0-9_-]{12,}|er-[a-z0-9]{4,12}-[a-f0-9]{6,16}|demo-valid-token|verify-priya-2026)/g;
+
+export const sanitizeHistoricalTokenText = (value) => {
+  if (!value) return value === "" ? "" : value;
+  return String(value).replace(HISTORICAL_QR_TOKEN_RE, (matched) =>
+    maskVerificationToken(matched)
+  );
+};
+
 export const sanitizeDownloadFilename = (name, fallback = "document") => {
   const base = String(name || fallback)
     .split(/[\\/]/)

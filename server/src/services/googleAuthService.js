@@ -184,6 +184,33 @@ export async function verifyGoogleIdToken({
     throw new HttpError(401, "Google token missing subject or email claim");
   }
 
+  if (enforceReplayGuard && (!customTokenVerifier || payload.jti)) {
+    const replayKeyRaw = payload.jti ? `jti:${payload.jti}` : `tok:${idToken}`;
+    const replayId = `gid-${crypto
+      .createHash("sha256")
+      .update(replayKeyRaw)
+      .digest("hex")
+      .slice(0, 32)}`;
+    try {
+      await OAuthTransaction.create({
+        id: replayId,
+        kind: "google_id_token_replay",
+        googleSub: sub,
+        email,
+        expiresAt: new Date(Number(payload.exp) * 1000),
+        usedAt: new Date(),
+      });
+    } catch (replayErr) {
+      if (replayErr?.code === 11000) {
+        throw new HttpError(
+          401,
+          "Google identity token has already been used. Please sign in again."
+        );
+      }
+      throw replayErr;
+    }
+  }
+
   return {
     sub,
     email,

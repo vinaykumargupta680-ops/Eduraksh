@@ -9,6 +9,7 @@ const oauthTransactionSchema = new mongoose.Schema(
         "oauth_state",
         "google_link_challenge",
         "google_pending_registration",
+        "google_id_token_replay",
       ],
       required: true,
       index: true,

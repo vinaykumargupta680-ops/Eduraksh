@@ -2,10 +2,94 @@ import readXlsxFile from "read-excel-file/node";
 import writeXlsxFile from "write-excel-file/node";
 
 const MAX_IMPORT_ROWS = 5000;
+const MAX_ZIP_ENTRIES = 200;
+const MAX_ZIP_ENTRY_BYTES = 15 * 1024 * 1024;
+const MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES = 25 * 1024 * 1024;
 
 function hasZipSignature(buf) {
   const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf || []);
   return b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 0x03 || b[2] === 0x05);
+}
+
+/**
+ * Inspects ZIP Central Directory metadata before decompression to block zip bombs
+ * or pathological compression ratios without inflating archive entries.
+ */
+export function inspectZipDecompressionLimits(buffer) {
+  const b = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer || []);
+  if (!hasZipSignature(b)) {
+    throw new Error("Invalid .xlsx workbook signature.");
+  }
+
+  let eocdOffset = -1;
+  const searchStart = Math.max(0, b.length - 65_557);
+  for (let i = b.length - 22; i >= searchStart; i -= 1) {
+    if (
+      b[i] === 0x50 &&
+      b[i + 1] === 0x4b &&
+      b[i + 2] === 0x05 &&
+      b[i + 3] === 0x06
+    ) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) {
+    throw new Error("Malformed .xlsx archive: missing central directory.");
+  }
+
+  const totalEntries = b.readUInt16LE(eocdOffset + 10);
+  const cdSize = b.readUInt32LE(eocdOffset + 12);
+  const cdOffset = b.readUInt32LE(eocdOffset + 16);
+
+  if (totalEntries > MAX_ZIP_ENTRIES) {
+    throw new Error(`Workbook archive exceeds maximum ${MAX_ZIP_ENTRIES} entries.`);
+  }
+  if (cdOffset + cdSize > b.length) {
+    throw new Error("Malformed .xlsx archive central directory bounds.");
+  }
+
+  let cursor = cdOffset;
+  let totalUncompressed = 0;
+  let seen = 0;
+  while (cursor + 46 <= cdOffset + cdSize && seen < totalEntries) {
+    if (
+      b[cursor] !== 0x50 ||
+      b[cursor + 1] !== 0x4b ||
+      b[cursor + 2] !== 0x01 ||
+      b[cursor + 3] !== 0x02
+    ) {
+      break;
+    }
+    const compressedSize = b.readUInt32LE(cursor + 20);
+    const uncompressedSize = b.readUInt32LE(cursor + 24);
+    const nameLen = b.readUInt16LE(cursor + 28);
+    const extraLen = b.readUInt16LE(cursor + 30);
+    const commentLen = b.readUInt16LE(cursor + 32);
+
+    if (uncompressedSize > MAX_ZIP_ENTRY_BYTES) {
+      throw new Error(
+        `Workbook entry uncompressed size exceeds ${Math.round(MAX_ZIP_ENTRY_BYTES / (1024 * 1024))} MB limit.`
+      );
+    }
+    if (
+      uncompressedSize > 1024 * 1024 &&
+      compressedSize > 0 &&
+      uncompressedSize / compressedSize > 100
+    ) {
+      throw new Error("Rejected workbook: extreme ZIP compression ratio detected.");
+    }
+    totalUncompressed += uncompressedSize;
+    if (totalUncompressed > MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES) {
+      throw new Error(
+        `Workbook total uncompressed size exceeds ${Math.round(MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES / (1024 * 1024))} MB limit.`
+      );
+    }
+    cursor += 46 + nameLen + extraLen + commentLen;
+    seen += 1;
+  }
+
+  return { entries: seen || totalEntries, totalUncompressed };
 }
 
 const HEADER_ALIASES = {
@@ -106,9 +190,7 @@ export async function parseSpreadsheetBuffer(buffer, originalName = "") {
   }
 
   const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer || []);
-  if (!hasZipSignature(buf)) {
-    throw new Error("Invalid .xlsx workbook signature.");
-  }
+  inspectZipDecompressionLimits(buf);
 
   const parsedSheets = await readXlsxFile(buf);
   const rawRows =
