@@ -678,7 +678,14 @@ async function main() {
     collections: backupCollections,
   };
 
-  fs.writeFileSync(args.backupPath, EJSON.stringify(backupPayload, null, 2), "utf8");
+  let targetBackupPath = args.backupPath;
+  if (args.apply && fs.existsSync(targetBackupPath)) {
+    const ext = path.extname(targetBackupPath);
+    const stem = ext ? targetBackupPath.slice(0, -ext.length) : targetBackupPath;
+    targetBackupPath = `${stem}.apply-${Date.now()}${ext || ".json"}`;
+  }
+
+  fs.writeFileSync(targetBackupPath, EJSON.stringify(backupPayload, null, 2), "utf8");
   fs.writeFileSync(
     args.manifestPath,
     JSON.stringify({ ...manifest, applied: args.apply }, null, 2),
