@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { createApp } from "./app.js";
 import { connectDatabase } from "./config/db.js";
-import { env } from "./config/env.js";
+import { env, isDemoEnabledNow } from "./config/env.js";
 import { sanitizePublicError } from "./middleware/errorHandler.js";
 import {
   startIntelligenceScheduler,
@@ -20,8 +20,10 @@ let reconnectTimer = null;
 
 async function runDatabaseBootstrap() {
   if (startupInitialized) return;
-  const seeded = await seedIfEmpty();
-  await tagSeededDemoRecords();
+  const seeded = isDemoEnabledNow() ? await seedIfEmpty() : false;
+  if (isDemoEnabledNow()) {
+    await tagSeededDemoRecords();
+  }
   await repairLeakedDemoDefaults();
   const migration = await auditAndMigrateIdentityIntegrity();
   if (

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Router } from "express";
-import { env } from "../config/env.js";
+import { env, isDemoEnabledNow } from "../config/env.js";
 import {
   requireAuth,
   requireRole,
@@ -934,7 +934,7 @@ router.post(
           "Student must be actively linked to this institution before adding academic records."
         );
       }
-      if (student.isDemo && !env.demoMode) {
+      if (student.isDemo && !isDemoEnabledNow()) {
         throw new HttpError(
           403,
           "Demo record actions are disabled in production."
@@ -1061,7 +1061,7 @@ router.patch(
   async (req, res, next) => {
     try {
       const { student, institute } = await findStudentOrThrow(req.params.id);
-      if (student.isDemo && !env.demoMode) {
+      if (student.isDemo && !isDemoEnabledNow()) {
         throw new HttpError(
           403,
           "Demo record actions are disabled in production."
@@ -1323,7 +1323,7 @@ router.patch(
       const { student, institute } = await findStudentOrThrow(req.params.id);
       const patch = req.body || {};
 
-      if (student.isDemo && !env.demoMode) {
+      if (student.isDemo && !isDemoEnabledNow()) {
         throw new HttpError(
           403,
           "Demo record actions are disabled in production."
@@ -1950,7 +1950,7 @@ router.patch(
   async (req, res, next) => {
     try {
       const { student, institute } = await findStudentOrThrow(req.params.id);
-      if (student.isDemo && !env.demoMode) {
+      if (student.isDemo && !isDemoEnabledNow()) {
         throw new HttpError(
           403,
           "Demo record actions are disabled in production."
@@ -2314,7 +2314,7 @@ router.patch(
           "Students cannot directly modify verification status. Institutional verification must be completed by an authorized institution officer or Platform Admin."
         );
       }
-      if (student.isDemo && !env.demoMode) {
+      if (student.isDemo && !isDemoEnabledNow()) {
         throw new HttpError(
           403,
           "Demo record actions are disabled in production."

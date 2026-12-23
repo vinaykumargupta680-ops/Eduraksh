@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import { env } from "../config/env.js";
+import { env, isDemoEnabledNow } from "../config/env.js";
 import { AuthSession } from "../models/AuthSession.js";
 import { Institution } from "../models/Institution.js";
 import { Student } from "../models/Student.js";
@@ -170,7 +170,7 @@ function createAuthMiddleware({
           "This account has been suspended by Platform Admin."
         );
       }
-      if (user.isDemo && !env.demoMode) {
+      if (user.isDemo && !isDemoEnabledNow()) {
         const err = new HttpError(
           403,
           "Demo accounts and demo authentication are disabled in production."

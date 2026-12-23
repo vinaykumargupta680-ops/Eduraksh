@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import dotenv from "dotenv";
+import mongoose from "mongoose";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -427,3 +428,40 @@ export const env = {
     Number(process.env.INTELLIGENCE_SCAN_INTERVAL_MS || 0)
   ),
 };
+
+export function parseDatabaseNameFromUri(uri = "") {
+  const raw = String(uri || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    return parsed.pathname.replace(/^\/+/, "").split("/")[0].toLowerCase();
+  } catch {
+    const match = raw.match(/\/([^/?]+)(?:\?|$)/);
+    return match ? match[1].toLowerCase() : "";
+  }
+}
+
+export function isDemoEnabledNow() {
+  if (!env.demoMode || !["development", "test"].includes(env.nodeEnv)) {
+    return false;
+  }
+  const connectedDb = String(mongoose.connection?.db?.databaseName || "")
+    .trim()
+    .toLowerCase();
+  const targetDb = connectedDb || parseDatabaseNameFromUri(env.mongodbUri);
+  if (
+    targetDb === "eduraksh" &&
+    String(process.env.ALLOW_MAIN_DEMO_MODE || "").trim().toLowerCase() !== "true"
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function isDemoResetEnabledNow() {
+  return (
+    isDemoEnabledNow() &&
+    Boolean(env.enableDemoReset) &&
+    process.env.ALLOW_DEMO_RESET !== "false"
+  );
+}

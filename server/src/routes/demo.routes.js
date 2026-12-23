@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { env } from "../config/env.js";
+import { env, isDemoResetEnabledNow } from "../config/env.js";
 import { requireAuth, requireExactRole } from "../middleware/auth.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
 import { resetDatabase } from "../services/seedService.js";
@@ -22,7 +22,7 @@ router.post(
   demoResetLimiter,
   async (req, res, next) => {
     try {
-      if (!env.enableDemoReset) {
+      if (!isDemoResetEnabledNow()) {
         throw new HttpError(
           403,
           "Demo database reset is disabled in this environment."

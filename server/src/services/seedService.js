@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
-import { env } from "../config/env.js";
+import { env, isDemoEnabledNow, isDemoResetEnabledNow } from "../config/env.js";
 import { AcademicRecord } from "../models/AcademicRecord.js";
 import { Announcement } from "../models/Announcement.js";
 import { AuditLog } from "../models/AuditLog.js";
@@ -173,6 +173,7 @@ export async function insertSeedData() {
  * overwriting any real registered accounts or records.
  */
 export async function tagSeededDemoRecords() {
+  if (!isDemoEnabledNow()) return;
   const seed = createInitialSeedData();
   const userIds = seed.users.map((u) => u.id);
   const instIds = seed.institutes.map((i) => i.id);
@@ -560,10 +561,14 @@ export async function auditAndMigrateIdentityIntegrity() {
 }
 
 export async function seedIfEmpty() {
+  const dbName = String(mongoose.connection?.db?.databaseName || "")
+    .trim()
+    .toLowerCase();
   if (
     !["development", "test"].includes(env.nodeEnv) ||
-    !env.demoMode ||
-    process.env.DISABLE_AUTO_SEED === "true"
+    !isDemoEnabledNow() ||
+    process.env.DISABLE_AUTO_SEED === "true" ||
+    (dbName === "eduraksh" && process.env.ALLOW_MAIN_AUTO_SEED !== "true")
   ) {
     return false;
   }
@@ -577,7 +582,7 @@ export async function seedIfEmpty() {
 
 export async function resetDatabase() {
   const dbName = mongoose.connection?.db?.databaseName || "";
-  if (!["development", "test"].includes(env.nodeEnv) || !env.enableDemoReset) {
+  if (!["development", "test"].includes(env.nodeEnv) || !isDemoResetEnabledNow()) {
     throw new Error("Demo database reset is forbidden in this environment.");
   }
   if (

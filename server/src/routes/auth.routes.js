@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { Router } from "express";
-import { env } from "../config/env.js";
+import { env, isDemoEnabledNow } from "../config/env.js";
 import {
   isEmailOtpConfigured,
 } from "../integrations/emailProvider.js";
@@ -220,7 +220,7 @@ async function resolveActiveOnboardingContext(req) {
   if (!user || user.status === "Suspended" || !user.onboardingRequired) {
     return null;
   }
-  if (user.isDemo && !env.demoMode) {
+  if (user.isDemo && !isDemoEnabledNow()) {
     return null;
   }
 
@@ -236,7 +236,7 @@ async function resolveGoogleIdentity({ googleProfile, req, res }) {
     if (user.status === "Suspended") {
       throw new HttpError(403, "This account has been suspended by Platform Admin.");
     }
-    if (user.isDemo && !env.demoMode) {
+    if (user.isDemo && !isDemoEnabledNow()) {
       const err = new HttpError(403, "Demo accounts are disabled in this environment.");
       err.code = "DEMO_DISABLED";
       throw err;
@@ -299,7 +299,7 @@ async function resolveGoogleIdentity({ googleProfile, req, res }) {
     if (existingByEmail.status === "Suspended") {
       throw new HttpError(403, "This account has been suspended by Platform Admin.");
     }
-    if (existingByEmail.isDemo && !env.demoMode) {
+    if (existingByEmail.isDemo && !isDemoEnabledNow()) {
       const err = new HttpError(403, "Demo accounts are disabled in this environment.");
       err.code = "DEMO_DISABLED";
       throw err;
@@ -375,7 +375,7 @@ router.get("/providers", (_req, res) => {
     emailOtpEnabled: isEmailOtpConfigured(),
     mobileOtpEnabled: getSmsProviderStatus().enabled,
     mobileProviderStatus: getSmsProviderStatus(),
-    demoEnabled: env.demoMode,
+    demoEnabled: isDemoEnabledNow(),
     secretsConfigured: Boolean(env.secretAudit?.productionReadySecrets),
     csrfHeaderName: "X-CSRF-Token",
   });
@@ -408,7 +408,10 @@ router.get("/csrf", async (req, res) => {
 
 router.get("/institutions", async (_req, res, next) => {
   try {
-    const docs = await Institution.find({ status: "approved" })
+    const docs = await Institution.find({
+      status: "approved",
+      ...(isDemoEnabledNow() ? {} : { isDemo: { $ne: true } }),
+    })
       .select("id name code city state university isDemo")
       .sort({ isDemo: 1, sortOrder: -1 })
       .lean();
@@ -457,7 +460,7 @@ router.post("/login", checkAllowedOrigin, loginLimiter, loginEmailLimiter, async
     if (!user) {
       throw new HttpError(401, "Invalid email or password");
     }
-    if (user.isDemo && !env.demoMode) {
+    if (user.isDemo && !isDemoEnabledNow()) {
       const demoErr = new HttpError(
         403,
         "Demo authentication and demo accounts are disabled in production."
@@ -608,7 +611,7 @@ router.post(
           existingUser &&
             existingUser.role === "student" &&
             existingUser.status !== "Suspended" &&
-            (!existingUser.isDemo || env.demoMode)
+            (!existingUser.isDemo || isDemoEnabledNow())
         );
         const challenge = await createOtpChallenge({
           req,
@@ -632,7 +635,7 @@ router.post(
       const resetEligible = Boolean(
         existingUser &&
           existingUser.status !== "Suspended" &&
-          (!existingUser.isDemo || env.demoMode)
+          (!existingUser.isDemo || isDemoEnabledNow())
       );
       const challenge = await createOtpChallenge({
         req,
@@ -727,7 +730,7 @@ router.post(
         if (!user || user.role !== "student" || user.status === "Suspended") {
           throw new HttpError(403, "Account is not eligible for student OTP sign-in");
         }
-        if (user.isDemo && !env.demoMode) {
+        if (user.isDemo && !isDemoEnabledNow()) {
           const demoErr = new HttpError(403, "Demo accounts are disabled in this environment.");
           demoErr.code = "DEMO_DISABLED";
           throw demoErr;
@@ -790,7 +793,7 @@ router.post(
       if (!user || user.status === "Suspended") {
         throw new HttpError(404, "Target account unavailable");
       }
-      if (user.isDemo && !env.demoMode) {
+      if (user.isDemo && !isDemoEnabledNow()) {
         const demoErr = new HttpError(403, "Demo accounts are disabled in this environment.");
         demoErr.code = "DEMO_DISABLED";
         throw demoErr;
@@ -1563,7 +1566,7 @@ router.post("/google/link", checkAllowedOrigin, loginLimiter, async (req, res, n
     if (user.status === "Suspended") {
       throw new HttpError(403, "This account has been suspended");
     }
-    if (user.isDemo && !env.demoMode) {
+    if (user.isDemo && !isDemoEnabledNow()) {
       const demoErr = new HttpError(403, "Demo accounts are disabled in this environment.");
       demoErr.code = "DEMO_DISABLED";
       throw demoErr;

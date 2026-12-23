@@ -112,7 +112,27 @@ async function runLiveServerChecks() {
   });
   assert.equal(blockedReg.status, 400);
 
-  // Login with demo account via HTTP-only cookie + CSRF check + logout revocation on port 5000
+  // Login with demo account via HTTP-only cookie + CSRF check + logout revocation on port 5000 when demo mode is active
+  if (!providers.data?.demoEnabled) {
+    const blockedLiveDemo = await httpJson(LIVE_PORT_5000, "/auth/login", {
+      method: "POST",
+      body: { email: "aarav.sharma@eduraksh.edu.in", password: "demo123" },
+    });
+    assert.ok(
+      blockedLiveDemo.status === 401 || blockedLiveDemo.status === 403,
+      `Expected live demo login to be blocked (401/403), got ${blockedLiveDemo.status}`
+    );
+    const mobileDisabledAnon = await httpJson(LIVE_PORT_5000, "/auth/mobile-otp/request", {
+      method: "POST",
+      body: { mobile: "+919810012345" },
+    });
+    assert.ok(
+      mobileDisabledAnon.status === 401 || mobileDisabledAnon.status === 503,
+      `Expected 401 or 503 on mobile OTP when unauthenticated/disabled, got ${mobileDisabledAnon.status}`
+    );
+    return;
+  }
+
   const demoLogin = await httpJson(LIVE_PORT_5000, "/auth/login", {
     method: "POST",
     body: { email: "aarav.sharma@eduraksh.edu.in", password: "demo123" },
