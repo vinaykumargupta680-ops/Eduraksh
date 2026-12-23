@@ -41,7 +41,7 @@ const riskTrendSnapshotSchema = new mongoose.Schema(
     isDemo: { type: Boolean, default: false, index: true },
     dataOrigin: {
       type: String,
-      enum: ["registered", "demo", "synthetic_test", "uncertain"],
+      enum: ["registered", "demo", "synthetic_test", "uncertain", "mixed"],
       index: true,
     },
     retentionExpiresAt: {
