@@ -161,6 +161,27 @@ export function classifyStudentProvenance(student, inst = null, user = null) {
     reasons.push("synthetic QA fixture under eduraksh.edu.in");
   }
 
+  const hasGoogleOrGmail =
+    Boolean(user && Array.isArray(user.authProviders) && user.authProviders.includes("google")) ||
+    Boolean(user?.googleSub) ||
+    email.endsWith("@gmail.com");
+
+  if (!hasGoogleOrGmail && inst?.id !== "inst-1797357501125-129530") {
+    if (
+      (name === "Tara Desai" && /^tara\.desai\.\d+@eduraksh\.edu\.in$/.test(email)) ||
+      (name === "Nikhil Patwardhan" && /^nikhil\.patwardhan\.[0-9a-f]+@eduraksh\.edu\.in$/.test(email)) ||
+      (/^Ananya Roy(-Updated)?$/.test(name) && /^ananya\.roy\.\d+@eduraksh\.edu\.in$/.test(email)) ||
+      (["Vikram Alpha", "Priya Beta"].includes(name) && /^(vikram\.alpha|priya\.beta)\.[0-9a-f]+@eduraksh\.edu\.in$/.test(email)) ||
+      (["Riya Verma", "Doc QA Stu"].includes(name) && /^(fresh\.stu|doc\.stu)\.\d+@eduraksh\.edu\.in$/.test(email)) ||
+      (name === "Ishaan Chatterjee" && /^stu\.edit\.\d+@eduraksh\.edu\.in$/.test(email)) ||
+      (name === "Kiran Kulkarni" && /^real\.unlinked\.\d+@student\.edu$/.test(email)) ||
+      (name === "Kabir Sengupta" && /^persist\.stu\.\d+@student-portal\.edu$/.test(email)) ||
+      (name === "Meera Subramanian" && /^real\.isolation\.\d+@student\.edu$/.test(email))
+    ) {
+      reasons.push("legacy E2E test script provenance (paired name + generated epoch email)");
+    }
+  }
+
   if (reasons.length > 0) {
     return { bucket: "confirmed_synthetic_test", reasons };
   }
@@ -210,6 +231,30 @@ export function classifyInstitutionProvenance(institution) {
     return {
       bucket: "registered_real",
       reasons: ["Explicit dataOrigin=registered"],
+    };
+  }
+  const instName = String(institution?.name || "");
+  const aisheCode = String(institution?.aisheCode || "");
+  const officerEmail = String(institution?.nodalOfficer?.email || "").toLowerCase();
+  if (
+    institution?.id !== "inst-1797357501125-129530" &&
+    !officerEmail.endsWith("@gmail.com") &&
+    ((aisheCode.startsWith("DEMO-INST-") &&
+      /^(dean\.navodaya|dean\.alpha|dean\.beta|pending\.dean|dean\.qa|doc\.dean)\.\d+@eduraksh\.edu\.in$/.test(officerEmail)) ||
+      (/^Dean Record[AB] Institute of Technology$/.test(instName) &&
+        /^dean\.rec[ab]\.\d+@eduraksh\.edu\.in$/.test(officerEmail)) ||
+      (/^Horizon Technical University \d{6}$/.test(instName) &&
+        /^real\.dean\.\d+@example-univ\.edu$/.test(officerEmail)) ||
+      (/^Deccan Robotics Institute \d+$/.test(instName) &&
+        /^persist\.col\.\d+@college-portal\.edu$/.test(officerEmail)) ||
+      (/^Deccan School of Sciences \d{6}$/.test(instName) &&
+        /^dean\.credits\.\d+@example-tech\.edu$/.test(officerEmail)) ||
+      (/^Cross Isolation Campus \d{6}$/.test(instName) &&
+        /^addrec\.cross\.\d+@example\.edu$/.test(officerEmail)))
+  ) {
+    return {
+      bucket: "confirmed_synthetic_test",
+      reasons: ["Legacy E2E test institution provenance (paired name/AISHE + generated officer email)"],
     };
   }
   return {

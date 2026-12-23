@@ -64,6 +64,20 @@ export function deriveTestMongoUri(baseUri = env.mongodbUri, testDbName = "edura
 }
 
 export async function connectTestDatabase(testDbName = "eduraksh_test") {
-  const testUri = deriveTestMongoUri(env.mongodbUri, testDbName);
-  return connectDatabase(testUri);
+  const cleanTarget = String(testDbName || "").trim();
+  if (!cleanTarget || cleanTarget.toLowerCase() === "eduraksh") {
+    throw new Error(
+      `Safety abort: connectTestDatabase refused forbidden target "${cleanTarget}".`
+    );
+  }
+  const testUri = deriveTestMongoUri(env.mongodbUri, cleanTarget);
+  const conn = await connectDatabase(testUri);
+  const actualDb = String(conn?.db?.databaseName || "").trim();
+  if (!actualDb || actualDb.toLowerCase() === "eduraksh" || actualDb !== cleanTarget) {
+    await mongoose.disconnect().catch(() => {});
+    throw new Error(
+      `Safety abort: connectTestDatabase expected "${cleanTarget}", connected to "${actualDb}".`
+    );
+  }
+  return conn;
 }
