@@ -197,7 +197,7 @@ export default function Login() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialGoogleStatus, initialLinkEmail]);
 
   // Handle Google OAuth callback query parameters once
   useEffect(() => {

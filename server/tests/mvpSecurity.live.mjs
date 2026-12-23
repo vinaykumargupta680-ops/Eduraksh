@@ -289,7 +289,7 @@ async function main() {
 
     const dupAttempts = await DuplicateAttempt.find({ sourceRoute: { $regex: /apaar-verify/ } }).lean();
     assert.ok(dupAttempts.length >= 1, "Concurrent duplicate race MUST record DuplicateAttempt");
-    const dupAlerts = await IntelligenceAlert.find({ category: "Duplicate APAAR", riskCategory: "Critical" }).lean();
+    const dupAlerts = await IntelligenceAlert.find({ category: "Duplicate Identity", riskCategory: "Critical" }).lean();
     assert.ok(dupAlerts.length >= 1, "Concurrent duplicate race MUST generate Critical IntelligenceAlert");
 
     // 6. Dual-Key APAAR Hash Ring Compatibility (Existing Verified Snapshots Remain Valid Across Future Rotation)
