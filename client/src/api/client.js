@@ -86,8 +86,16 @@ export const apaarApi = {
     return res.data;
   },
 
+  async getGoogleLinkContext() {
+    const res = await api.get("/auth/google/link-context");
+    return res.data;
+  },
+
   async linkGoogleAccount(linkToken, password) {
-    const res = await api.post("/auth/google/link", { linkToken, password });
+    const res = await api.post("/auth/google/link", {
+      ...(linkToken ? { linkToken } : {}),
+      password,
+    });
     if (res.data?.csrfToken) setCsrfToken(res.data.csrfToken);
     return res.data;
   },

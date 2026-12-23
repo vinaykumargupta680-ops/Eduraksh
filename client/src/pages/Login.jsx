@@ -118,7 +118,7 @@ export default function Login() {
 
   // Google Link Challenge State
   const [googleLinkToken] = useState(initialLinkToken);
-  const [googleLinkEmail] = useState(initialLinkEmail);
+  const [googleLinkEmail, setGoogleLinkEmail] = useState(initialLinkEmail);
   const [googleLinkPassword, setGoogleLinkPassword] = useState("");
   const [providers, setProviders] = useState({
     googleEnabled: true,
@@ -186,6 +186,14 @@ export default function Login() {
         if (active && res) setProviders(res);
       })
       .catch(() => {});
+    if (initialGoogleStatus === "link_required" && !initialLinkEmail) {
+      apaarApi
+        .getGoogleLinkContext()
+        .then((ctx) => {
+          if (active && ctx?.email) setGoogleLinkEmail(ctx.email);
+        })
+        .catch(() => {});
+    }
     return () => {
       active = false;
     };
