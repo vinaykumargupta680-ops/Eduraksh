@@ -9,6 +9,18 @@ import { getSmsProviderStatus, isSmsProviderConfigured, sendSmsOtp } from "../sr
 import { buildSafeSessionUser } from "../src/middleware/auth.js";
 import { errorHandler, sanitizePublicError } from "../src/middleware/errorHandler.js";
 import {
+  validateAndDecodeDataUrl,
+  validateDocumentMagicBytes,
+} from "../src/middleware/upload.js";
+import {
+  computeKeyedApaarHmac,
+  verifyApaarHashMatch,
+} from "../src/services/integrityService.js";
+import {
+  maskVerificationToken,
+  sanitizeDownloadFilename,
+} from "../src/utils/apaar.js";
+import {
   createPkceChallenge,
   setGoogleTestOverrides,
   validateGoogleOnboardingInput,
@@ -469,5 +481,66 @@ describe("Eduraksh Google OAuth, OTP & Cookie Security Units", () => {
       /ssl|openssl|0A000438|tlsv1|rec_layer/i.test(sentBody?.message || ""),
       false
     );
+  });
+
+  it("enforces Fast-Track MVP COOKIE_SECRET, CORS wildcard rejection, magic-byte validation, and dual-key rotation ring", () => {
+    assert.throws(
+      () =>
+        assessSecretPolicy({
+          nodeEnv: "production",
+          jwtSecret: "a".repeat(48),
+          sessionSecret: "s".repeat(48),
+          sessionSecretExplicit: true,
+          cookieSecret: "s".repeat(48),
+          cookieSecretExplicit: false,
+          otpHmacSecret: "b".repeat(48),
+          otpHmacExplicit: true,
+          apaarHmacSecret: "c".repeat(48),
+          apaarHmacExplicit: true,
+        }),
+      /COOKIE_SECRET must be explicitly configured/i
+    );
+
+    assert.throws(
+      () =>
+        assessSecretPolicy({
+          nodeEnv: "production",
+          jwtSecret: "a".repeat(48),
+          sessionSecret: "s".repeat(48),
+          sessionSecretExplicit: true,
+          cookieSecret: "k".repeat(48),
+          cookieSecretExplicit: true,
+          otpHmacSecret: "b".repeat(48),
+          otpHmacExplicit: true,
+          apaarHmacSecret: "c".repeat(48),
+          apaarHmacExplicit: true,
+          clientOrigins: ["*"],
+        }),
+      /CLIENT_ORIGIN must not contain wildcard/i
+    );
+
+    // Magic-byte verification blocks disguised scripts
+    assert.equal(validateDocumentMagicBytes(Buffer.from("%PDF-1.7"), "application/pdf"), true);
+    assert.equal(validateDocumentMagicBytes(Buffer.from("<script>alert(1)</script>"), "application/pdf"), false);
+    assert.equal(validateDocumentMagicBytes(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), "image/png"), true);
+    assert.throws(
+      () =>
+        validateAndDecodeDataUrl(
+          `data:application/pdf;base64,${Buffer.from("<svg onload=alert(1)>").toString("base64")}`,
+          "application/pdf"
+        ),
+      /signature does not match/i
+    );
+
+    // Masking & filename sanitization
+    assert.equal(maskVerificationToken("er-1234567890abcdef"), "er-1234...cdef");
+    assert.equal(sanitizeDownloadFilename('../../bad";name=x.pdf'), 'bad__name=x.pdf');
+
+    // Dual-key ring preserves previous APAAR digests
+    const prevKey = "previous-secret-at-least-32-characters!";
+    const nextKey = "current-secret-at-least-32-characters!!";
+    const digest = computeKeyedApaarHmac("901234567890", prevKey);
+    assert.equal(verifyApaarHashMatch(digest, "901234567890", [nextKey, prevKey]), true);
+    assert.equal(verifyApaarHashMatch(digest, "901234567890", [nextKey]), false);
   });
 });
