@@ -1255,6 +1255,7 @@ router.post("/google/verify-token", checkAllowedOrigin, loginLimiter, async (req
     const googleProfile = await verifyGoogleIdToken({
       idToken,
       expectedNonce,
+      enforceReplayGuard: true,
     });
 
     const outcome = await resolveGoogleIdentity({

@@ -16,6 +16,7 @@ import {
   createId,
   isValidApaar,
   normalizeGradingConfig,
+  sanitizeHistoricalTokenText,
 } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
@@ -35,6 +36,12 @@ export const stripMongoMeta = (doc) => {
   delete copy.apaarHashKeyId;
   delete copy.emailVerificationToken;
   delete copy.passwordResetToken;
+  if (typeof copy.target === "string") {
+    copy.target = sanitizeHistoricalTokenText(copy.target);
+  }
+  if (typeof copy.details === "string") {
+    copy.details = sanitizeHistoricalTokenText(copy.details);
+  }
   return copy;
 };
 
@@ -294,7 +301,15 @@ export async function hydrateStudents(studentDocs, instituteMap) {
       backlogs: s.backlogs || [],
       certificates: s.certificates || [],
       security: s.security || { twoFactorEnabled: false, accessActivity: [] },
-      recentActivity: s.recentActivity || [],
+      recentActivity: (s.recentActivity || []).map((act) => ({
+        ...act,
+        ...(typeof act?.detail === "string"
+          ? { detail: sanitizeHistoricalTokenText(act.detail) }
+          : {}),
+        ...(typeof act?.title === "string"
+          ? { title: sanitizeHistoricalTokenText(act.title) }
+          : {}),
+      })),
       apaarVerification,
       institutionVerification,
       officialVerification,

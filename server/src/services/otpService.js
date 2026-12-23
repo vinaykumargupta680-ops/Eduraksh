@@ -80,115 +80,187 @@ export async function createOtpChallenge({
   }
 
   const now = new Date();
-  const latestChallenge = await OtpChallenge.findOne({
-    email: normalizedEmail,
-    purpose,
-  })
-    .sort({ createdAt: -1 })
-    .lean();
+  const sentinelId = `cd:${purpose}:${normalizedEmail}`;
+  const lockExpiry = new Date(now.getTime() + 10_000);
+  let acquiredSentinel = false;
 
-  if (latestChallenge && new Date(latestChallenge.cooldownUntil) > now) {
-    const retryAfterSeconds = Math.max(
-      1,
-      Math.ceil(
-        (new Date(latestChallenge.cooldownUntil).getTime() - now.getTime()) /
-          1000
-      )
-    );
-    const err = new HttpError(
-      429,
-      `Please wait ${retryAfterSeconds}s before requesting another OTP.`
-    );
-    err.retryAfterSeconds = retryAfterSeconds;
-    throw err;
-  }
+  try {
+    try {
+      await OtpChallenge.findOneAndUpdate(
+        {
+          id: sentinelId,
+          $or: [
+            { invalidatedAt: { $lte: now } },
+            { invalidatedAt: null },
+            { invalidatedAt: { $exists: false } },
+          ],
+        },
+        {
+          $set: {
+            email: normalizedEmail,
+            purpose,
+            otpHash: "cooldown-lock",
+            attempts: OTP_MAX_ATTEMPTS,
+            maxAttempts: OTP_MAX_ATTEMPTS,
+            expiresAt: now,
+            cooldownUntil: now,
+            invalidatedAt: lockExpiry,
+            isSynthetic: true,
+          },
+          $setOnInsert: { id: sentinelId },
+        },
+        { upsert: true }
+      );
+      acquiredSentinel = true;
+    } catch (lockErr) {
+      if (lockErr?.code === 11000) {
+        const latestLocked = await OtpChallenge.findOne({
+          email: normalizedEmail,
+          purpose,
+          id: { $not: /^cd:/ },
+        })
+          .sort({ createdAt: -1 })
+          .lean();
+        const remainingSec =
+          latestLocked && new Date(latestLocked.cooldownUntil) > now
+            ? Math.max(
+                1,
+                Math.ceil(
+                  (new Date(latestLocked.cooldownUntil).getTime() -
+                    now.getTime()) /
+                    1000
+                )
+              )
+            : 60;
+        const rateErr = new HttpError(
+          429,
+          `Please wait ${remainingSec}s before requesting another OTP.`
+        );
+        rateErr.retryAfterSeconds = remainingSec;
+        throw rateErr;
+      }
+      throw lockErr;
+    }
 
-  // Invalidate any previous unused OTP challenges for the same email + purpose
-  await OtpChallenge.updateMany(
-    {
+    const latestChallenge = await OtpChallenge.findOne({
       email: normalizedEmail,
       purpose,
-      usedAt: null,
-      invalidatedAt: null,
-    },
-    { $set: { invalidatedAt: now } }
-  );
+      id: { $not: /^cd:/ },
+    })
+      .sort({ createdAt: -1 })
+      .lean();
 
-  const challengeId = createId("otp");
-  const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MS);
-  const cooldownUntil = new Date(now.getTime() + OTP_COOLDOWN_MS);
-  const clientBindHash = buildClientBindHash(req, sessionId);
+    if (latestChallenge && new Date(latestChallenge.cooldownUntil) > now) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil(
+          (new Date(latestChallenge.cooldownUntil).getTime() - now.getTime()) /
+            1000
+        )
+      );
+      const err = new HttpError(
+        429,
+        `Please wait ${retryAfterSeconds}s before requesting another OTP.`
+      );
+      err.retryAfterSeconds = retryAfterSeconds;
+      throw err;
+    }
 
-  if (isSynthetic) {
+    // Invalidate any previous unused OTP challenges for the same email + purpose
+    await OtpChallenge.updateMany(
+      {
+        email: normalizedEmail,
+        purpose,
+        id: { $not: /^cd:/ },
+        usedAt: null,
+        invalidatedAt: null,
+      },
+      { $set: { invalidatedAt: now } }
+    );
+
+    const challengeId = createId("otp");
+    const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MS);
+    const cooldownUntil = new Date(now.getTime() + OTP_COOLDOWN_MS);
+    const clientBindHash = buildClientBindHash(req, sessionId);
+
+    if (isSynthetic) {
+      await OtpChallenge.create({
+        id: challengeId,
+        email: normalizedEmail,
+        purpose,
+        userId: null,
+        sessionId: null,
+        otpHash: crypto.randomBytes(32).toString("hex"),
+        attempts: 0,
+        maxAttempts: OTP_MAX_ATTEMPTS,
+        expiresAt,
+        cooldownUntil,
+        clientBindHash,
+        pendingData: null,
+        isSynthetic: true,
+      });
+
+      return {
+        challengeId,
+        expiresInSeconds: Math.floor(OTP_EXPIRY_MS / 1000),
+        cooldownSeconds: Math.floor(OTP_COOLDOWN_MS / 1000),
+      };
+    }
+
+    const otp = generateSixDigitOtp();
+    const otpHash = hashOtpValue({
+      challengeId,
+      email: normalizedEmail,
+      purpose,
+      otp,
+    });
+
     await OtpChallenge.create({
       id: challengeId,
       email: normalizedEmail,
       purpose,
-      userId: null,
-      sessionId: null,
-      otpHash: crypto.randomBytes(32).toString("hex"),
+      userId,
+      sessionId,
+      otpHash,
       attempts: 0,
       maxAttempts: OTP_MAX_ATTEMPTS,
       expiresAt,
       cooldownUntil,
       clientBindHash,
-      pendingData: null,
-      isSynthetic: true,
+      pendingData,
+      isSynthetic: false,
     });
+
+    try {
+      await sendOtpEmail({
+        to: normalizedEmail,
+        otp,
+        purpose,
+        recipientName,
+        expiryMinutes: Math.floor(OTP_EXPIRY_MS / 60000),
+      });
+    } catch (err) {
+      // Allow immediate retry if SMTP delivery itself fails
+      await OtpChallenge.updateOne(
+        { id: challengeId },
+        { $set: { invalidatedAt: new Date(), cooldownUntil: now } }
+      );
+      throw err;
+    }
 
     return {
       challengeId,
       expiresInSeconds: Math.floor(OTP_EXPIRY_MS / 1000),
       cooldownSeconds: Math.floor(OTP_COOLDOWN_MS / 1000),
     };
+  } finally {
+    if (acquiredSentinel) {
+      await OtpChallenge.updateOne(
+        { id: sentinelId },
+        { $set: { invalidatedAt: new Date(0) } }
+      ).catch(() => {});
+    }
   }
-
-  const otp = generateSixDigitOtp();
-  const otpHash = hashOtpValue({
-    challengeId,
-    email: normalizedEmail,
-    purpose,
-    otp,
-  });
-
-  await OtpChallenge.create({
-    id: challengeId,
-    email: normalizedEmail,
-    purpose,
-    userId,
-    sessionId,
-    otpHash,
-    attempts: 0,
-    maxAttempts: OTP_MAX_ATTEMPTS,
-    expiresAt,
-    cooldownUntil,
-    clientBindHash,
-    pendingData,
-    isSynthetic: false,
-  });
-
-  try {
-    await sendOtpEmail({
-      to: normalizedEmail,
-      otp,
-      purpose,
-      recipientName,
-      expiresMinutes: Math.floor(OTP_EXPIRY_MS / 60000),
-    });
-  } catch (err) {
-    // Allow immediate retry if SMTP delivery itself fails
-    await OtpChallenge.updateOne(
-      { id: challengeId },
-      { $set: { invalidatedAt: new Date(), cooldownUntil: now } }
-    );
-    throw err;
-  }
-
-  return {
-    challengeId,
-    expiresInSeconds: Math.floor(OTP_EXPIRY_MS / 1000),
-    cooldownSeconds: Math.floor(OTP_COOLDOWN_MS / 1000),
-  };
 }
 
 export async function consumeOtpChallenge({

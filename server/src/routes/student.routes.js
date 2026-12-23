@@ -61,10 +61,12 @@ import {
   isValidApaar,
   isValidEmail,
   maskApaarId,
+  maskVerificationToken,
   normalizeGradingConfig,
   normalizeSemesterKey,
   parseSubjectsInput,
   sanitizeDownloadFilename,
+  sanitizeHistoricalTokenText,
 } from "../utils/apaar.js";
 import { HttpError } from "../utils/httpError.js";
 
@@ -664,7 +666,13 @@ router.get("/:id", requireAuth, requireStudentAccess(), async (req, res, next) =
     ]);
 
     const activeTokenDoc = tokens.find((t) => new Date(t.expiresAt) > new Date());
-    const verificationHistory = historyRaw.map(stripMongoMeta);
+    const verificationHistory = historyRaw.map((h) => {
+      const clean = stripMongoMeta(h);
+      if (clean?.token) {
+        clean.token = maskVerificationToken(clean.token);
+      }
+      return clean;
+    });
     const pendingInstDoc = student.pendingInstituteId
       ? await Institution.findOne({ id: student.pendingInstituteId })
           .select("id name code status")
