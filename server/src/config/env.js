@@ -279,6 +279,41 @@ export function assessSecretPolicy({
   };
 }
 
+export function validateProductionRuntimeConfig({
+  nodeEnv: targetEnv = nodeEnv,
+  clientOrigins: targetOrigins = parsedOrigins,
+  googleEnabled = false,
+  googleRedirectUri: targetRedirectUri = "",
+  cookieSameSite: targetSameSite = "lax",
+} = {}) {
+  const cleanEnv = String(targetEnv || "development").trim().toLowerCase();
+  const warnings = [];
+  const errors = [];
+  if (!["development", "test"].includes(cleanEnv)) {
+    if (!Array.isArray(targetOrigins) || targetOrigins.length === 0) {
+      errors.push("CLIENT_ORIGIN must list at least one explicit HTTPS origin in production.");
+    } else {
+      for (const origin of targetOrigins) {
+        if (origin === "*" || /^http:\/\/(localhost|127\.0\.0\.1)/i.test(origin) || !origin.startsWith("https://")) {
+          warnings.push(`Production CLIENT_ORIGIN entry should be HTTPS and non-local: ${origin}`);
+        }
+      }
+    }
+    if (googleEnabled && (!targetRedirectUri || !targetRedirectUri.startsWith("https://") || /localhost|127\.0\.0\.1/i.test(targetRedirectUri))) {
+      errors.push("GOOGLE_REDIRECT_URI must be an HTTPS public callback URL in production.");
+    }
+    if (
+      Array.isArray(targetOrigins) &&
+      targetOrigins.some((o) => o.startsWith("https://")) &&
+      targetSameSite !== "none" &&
+      !String(process.env.COOKIE_DOMAIN || "").trim()
+    ) {
+      warnings.push("Cross-origin HTTPS deployments (e.g., Vercel -> Render) generally require COOKIE_SAMESITE=none.");
+    }
+  }
+  return { ok: errors.length === 0, errors, warnings };
+}
+
 const secretAudit = assessSecretPolicy({
   nodeEnv,
   jwtSecret,
@@ -357,15 +392,36 @@ export const env = {
     60 * 1000,
     Number(process.env.SESSION_ROTATE_INTERVAL_MS || 15 * 60 * 1000)
   ),
-  cookieSameSite: (process.env.COOKIE_SAMESITE || "lax").trim().toLowerCase(),
+  cookieSameSite: (
+    process.env.COOKIE_SAMESITE ||
+    (!isDevOrTestEnv && parsedOrigins.some((o) => o.startsWith("https://"))
+      ? "none"
+      : "lax")
+  )
+    .trim()
+    .toLowerCase(),
   cookieDomain: (process.env.COOKIE_DOMAIN || "").trim() || undefined,
   demoMode,
   enableDemoReset:
     demoMode && process.env.ALLOW_DEMO_RESET !== "false",
   secretAudit,
+  runtimeDeploymentAudit: validateProductionRuntimeConfig({
+    nodeEnv,
+    clientOrigins: parsedOrigins,
+    googleEnabled: Boolean(googleClientId && googleClientSecret),
+    googleRedirectUri,
+    cookieSameSite: (
+      process.env.COOKIE_SAMESITE ||
+      (!isDevOrTestEnv && parsedOrigins.some((o) => o.startsWith("https://"))
+        ? "none"
+        : "lax")
+    )
+      .trim()
+      .toLowerCase(),
+  }),
   clientOrigins: [...new Set(parsedOrigins)],
   primaryClientOrigin: parsedOrigins[0] || "http://localhost:5173",
-  uploadDir: path.join(SERVER_ROOT, "uploads"),
+  uploadDir: (process.env.UPLOAD_DIR || "").trim() || path.join(SERVER_ROOT, "uploads"),
   google: {
     clientId: googleClientId,
     clientSecret: googleClientSecret,

@@ -1,0 +1,72 @@
+services:
+  - type: web
+    name: eduraksh-api
+    runtime: node
+    rootDir: server
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_MODE
+        value: "false"
+      - key: ALLOW_DEMO_RESET
+        value: "false"
+      - key: DISABLE_AUTO_SEED
+        value: "true"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: JWT_EXPIRES_IN
+        value: 12h
+      - key: SESSION_TTL_MS
+        value: "43200000"
+      - key: SESSION_ROTATE_INTERVAL_MS
+        value: "900000"
+      - key: ALLOW_LEGACY_APAAR_V1
+        value: "true"
+      - key: APAAR_HMAC_KEY_ID
+        value: v2
+      - key: APAAR_GATEWAY_ENABLED
+        value: "false"
+      - key: AICTE_API_ENABLED
+        value: "false"
+      - key: SMS_ENABLED
+        value: "false"
+      - key: INTELLIGENCE_SCAN_INTERVAL_MS
+        value: "0"
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: COOKIE_SECRET
+        sync: false
+      - key: OTP_HMAC_SECRET
+        sync: false
+      - key: APAAR_HMAC_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
